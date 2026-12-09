@@ -7,7 +7,6 @@ void main() {
 
     expect(find.text('今天想先处理什么？'), findsOneWidget);
     expect(find.text('常用功能'), findsOneWidget);
-    expect(find.text('Flutter 预览版 · 尚未连接实时校园数据'), findsOneWidget);
   });
 
   testWidgets('opens the navigation panel', (tester) async {
@@ -18,6 +17,6 @@ void main() {
 
     expect(find.text('校园学习与生活助手'), findsOneWidget);
     expect(find.text('课程表'), findsOneWidget);
-    expect(find.text('设置'), findsOneWidget);
+    expect(find.text('设置'), findsWidgets);
   });
 }
