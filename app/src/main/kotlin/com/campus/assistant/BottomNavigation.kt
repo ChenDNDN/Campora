@@ -104,13 +104,14 @@ private val destinations = listOf(
                         lineTo(9f,21f); lineTo(5f,21f)
                         quadraticBezierTo(3f,21f,3f,19f); close()
                     }
-                    if(selected) drawPath(house,color) else drawPath(house,color,style=stroke)
+                    if(selected) drawPath(house,color)
+                    drawPath(house,color,style=stroke)
                 }
                 "schedule" -> {
                     val rect=Size(18f,17f)
                     val start=Offset(3f,4.5f)
                     if(selected) drawRoundRect(color,start,rect,CornerRadius(3f,3f))
-                    else drawRoundRect(color,start,rect,CornerRadius(3f,3f),style=stroke)
+                    drawRoundRect(color,start,rect,CornerRadius(3f,3f),style=stroke)
                     val ink=if(selected) cutout else color
                     drawLine(color,Offset(8f,2.5f),Offset(8f,6.5f),2f,StrokeCap.Round)
                     drawLine(color,Offset(16f,2.5f),Offset(16f,6.5f),2f,StrokeCap.Round)
@@ -120,7 +121,7 @@ private val destinations = listOf(
                 }
                 else -> {
                     for(x in listOf(6.8f,17.2f)) for(y in listOf(6.8f,17.2f))
-                        if(selected) drawCircle(color,3.5f,Offset(x,y)) else drawCircle(color,3.5f,Offset(x,y),style=stroke)
+                        if(selected) drawCircle(color,4.45f,Offset(x,y)) else drawCircle(color,3.5f,Offset(x,y),style=stroke)
                 }
             }
         }

@@ -1,6 +1,12 @@
 package com.campus.assistant
 
 import android.app.Activity
+import android.app.UiModeManager
+import android.os.Build
+import android.view.ViewTreeObserver
+import android.graphics.drawable.ColorDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -75,7 +81,52 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { CampusApp() }
+        // Hold the first real frame until the saved theme and initial system insets
+        // have both arrived. Do not draw a transient default theme/layout.
+        val decor=window.decorView
+        var themeReady=false
+        var insetsPass=false
+        val started=android.os.SystemClock.uptimeMillis()
+        decor.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw():Boolean {
+                val insets=ViewCompat.getRootWindowInsets(decor)
+                val timedOut=android.os.SystemClock.uptimeMillis()-started>1500L
+                if(!themeReady || (insets==null && !timedOut)) {
+                    decor.postInvalidateOnAnimation()
+                    return false
+                }
+                if(!insetsPass) {
+                    insetsPass=true
+                    decor.postInvalidateOnAnimation()
+                    return false
+                }
+                if(decor.viewTreeObserver.isAlive) decor.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+        setContent {
+            val vm:CampusViewModel=viewModel()
+            val savedMode by vm.theme.collectAsStateWithLifecycle()
+            val mode=savedMode
+            if(mode!=null) {
+                val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
+                SideEffect {
+                    window.setBackgroundDrawable(ColorDrawable(if(dark) 0xFF101010.toInt() else android.graphics.Color.WHITE))
+                    themeReady=true
+                }
+                LaunchedEffect(mode) {
+                    if(Build.VERSION.SDK_INT>=31) {
+                        val manager=getSystemService(UiModeManager::class.java)
+                        manager?.setApplicationNightMode(when(mode) {
+                            "dark" -> UiModeManager.MODE_NIGHT_YES
+                            "light" -> UiModeManager.MODE_NIGHT_NO
+                            else -> UiModeManager.MODE_NIGHT_AUTO
+                        })
+                    }
+                }
+                CampusApp(vm,mode)
+            }
+        }
     }
 
     override fun onStop() {
@@ -109,9 +160,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun CampusApp(vm:CampusViewModel = viewModel()) {
+@Composable fun CampusApp(vm:CampusViewModel,mode:String) {
     val data by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
-    val mode by vm.theme.collectAsStateWithLifecycle(); val campus by vm.campus.collectAsStateWithLifecycle()
+    val campus by vm.campus.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
@@ -222,8 +273,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
-                    val topSpace=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+78.dp
-                    val navBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val topSpace=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp
+                    val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                     val bottomSpace=navBottom+98.dp
                     Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {

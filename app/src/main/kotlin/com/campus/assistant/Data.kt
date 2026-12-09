@@ -79,7 +79,7 @@ class CampusRepository(private val context: Context) {
     private val mutex = Mutex()
     private val _data = MutableStateFlow(JSONObject())
     val data = _data.asStateFlow()
-    val theme = context.settings.data.map { it[stringPreferencesKey("theme")] ?: "system" }
+    val theme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
@@ -110,7 +110,7 @@ class CampusRepository(private val context: Context) {
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     val data = repo.data
-    val theme = repo.theme.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"system")
+    val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }

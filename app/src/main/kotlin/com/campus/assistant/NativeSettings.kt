@@ -98,6 +98,7 @@ private val appIconVector: ImageVector by lazy {
     }.build()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit
@@ -111,25 +112,46 @@ private val appIconVector: ImageVector by lazy {
     var searching by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val imeBottom=WindowInsets.ime.getBottom(LocalDensity.current)
+    val density=LocalDensity.current
+    val imeBottom=WindowInsets.ime.getBottom(density)
+    val imeSource=WindowInsets.imeAnimationSource.getBottom(density)
+    val imeTarget=WindowInsets.imeAnimationTarget.getBottom(density)
     var imePeak by remember { mutableIntStateOf(0) }
     var searchHadFocus by remember { mutableStateOf(false) }
-    // The X-button transition is the canonical close animation. IME dismissal
-    // requests exactly the same state change rather than scaling by IME height.
-    fun closeSearch() {
+    var closeRequested by remember { mutableStateOf(false) }
+    // Both X and native keyboard dismissal converge at the actual IME hide
+    // transition. The same state drives the width, alpha, scale and translation.
+    fun finishSearchClose() {
         if(!searching) return
         searching=false
+        closeRequested=false
         searchHadFocus=false
         imePeak=0
         query=""
         focusManager.clearFocus(force=true)
-        keyboard?.hide()
     }
-    LaunchedEffect(searching,imeBottom) {
+    fun closeSearch() {
+        if(!searching || closeRequested) return
+        if(imeBottom>0 || imeTarget>0) {
+            closeRequested=true
+            keyboard?.hide()
+        } else {
+            finishSearchClose()
+        }
+    }
+    LaunchedEffect(searching,imeBottom,imeSource,imeTarget) {
         if(searching) {
-            if(imeBottom>imePeak) imePeak=imeBottom
-            // Trigger at the beginning of a downward IME animation, not its end.
-            else if(imePeak>0 && imeBottom<imePeak) closeSearch()
+            imePeak=maxOf(imePeak,imeBottom,imeSource)
+            if(imePeak>0 && (imeTarget==0 && (imeSource>0 || imeBottom==0) || imeBottom<imePeak)) {
+                finishSearchClose()
+            }
+        }
+    }
+    // A hardware keyboard or a rejected IME hide must not strand the X button.
+    LaunchedEffect(closeRequested) {
+        if(closeRequested) {
+            kotlinx.coroutines.delay(500)
+            if(closeRequested) finishSearchClose()
         }
     }
     LaunchedEffect(section) {
@@ -310,7 +332,7 @@ private val appIconVector: ImageVector by lazy {
                 BasicTextField(query,{query=it},singleLine=true,
                     modifier=Modifier.weight(1f).onFocusChanged {
                         if(it.isFocused && pageSection==section && !searching) {
-                            imePeak=0; searchHadFocus=true; searching=true
+                            imePeak=0; closeRequested=false; searchHadFocus=true; searching=true
                         }
                         else if(searchHadFocus && searching) closeSearch()
                     },
@@ -329,7 +351,7 @@ private val appIconVector: ImageVector by lazy {
                         scaleY=0.7f+0.3f*searchExpansion
                         translationX=size.width*(1f-searchExpansion)*0.35f
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                    .campusClickable(enabled=searching && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
+                    .campusClickable(enabled=searching && !closeRequested && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
