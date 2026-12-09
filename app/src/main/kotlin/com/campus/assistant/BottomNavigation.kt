@@ -50,11 +50,15 @@ private val destinations = listOf(
         else -> "services"
     }
     val bg=MaterialTheme.colorScheme.background
-    Row(
+    Column(Modifier.fillMaxWidth()) {
+        // Only the transition above the bar is translucent. The bar and system
+        // navigation area keep the original solid background.
+        Box(Modifier.fillMaxWidth().height(16.dp)
+            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg)))
+        Row(
         Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent,0.30f to bg.copy(alpha=0.57f),0.72f to bg.copy(alpha=0.84f),1f to bg.copy(alpha=0.94f)))
+            .background(bg)
             .navigationBarsPadding()
-            .padding(top=16.dp)
             .height(62.dp)
             .padding(horizontal=18.dp)
             .selectableGroup(),
@@ -83,6 +87,7 @@ private val destinations = listOf(
                     BottomGlyph(item.route,active,MaterialTheme.colorScheme.onSurface)
                 }
             }
+        }
         }
     }
 }

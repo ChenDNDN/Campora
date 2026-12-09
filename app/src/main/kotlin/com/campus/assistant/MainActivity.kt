@@ -27,6 +27,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.Job
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -102,56 +110,65 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val mode by vm.theme.collectAsStateWithLifecycle(); val campus by vm.campus.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     val nav = rememberNavController(); val entry by nav.currentBackStackEntryAsState(); val route = entry?.destination?.route ?: "home"
-    val context = LocalContext.current; val scope = rememberCoroutineScope(); val drawer = rememberDrawerState(DrawerValue.Closed)
+    val context = LocalContext.current; val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val drawerWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
+    var drawerProgress by remember { mutableFloatStateOf(0f) }
+    var drawerAnimation by remember { mutableStateOf<Job?>(null) }
+    fun settleDrawer(open:Boolean,velocity:Float=0f) {
+        drawerAnimation?.cancel()
+        if(open) { focusManager.clearFocus(); keyboard?.hide() }
+        drawerAnimation=scope.launch {
+            animate(initialValue=drawerProgress,targetValue=if(open) 1f else 0f,
+                initialVelocity=velocity/drawerWidthPx,
+                animationSpec=spring(dampingRatio=0.85f,stiffness=440f)) { value,_ ->
+                drawerProgress=value.coerceIn(0f,1f)
+            }
+            drawerProgress=if(open) 1f else 0f
+        }
+    }
+    val dragState=rememberDraggableState { delta ->
+        drawerProgress=(drawerProgress+delta/drawerWidthPx).coerceIn(0f,1f)
+    }
     val snackbar = remember { SnackbarHostState() }; val haptic = LocalHapticFeedback.current
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
     var reopenMenuOnSettingsBack by rememberSaveable { mutableStateOf(false) }
     fun go(key:String) {
-        if(key=="settings" && route!="settings") reopenMenuOnSettingsBack=drawer.isOpen
+        if(key=="settings" && route!="settings") reopenMenuOnSettingsBack=drawerProgress>0.5f
         if(key != route) nav.navigate(key) { launchSingleTop=true }
-        scope.launch { drawer.close() }
+        settleDrawer(false)
     }
     fun exitSettings() {
         val reopen=reopenMenuOnSettingsBack
         reopenMenuOnSettingsBack=false
         nav.popBackStack()
-        if(reopen) scope.launch { drawer.open() }
+        if(reopen) settleDrawer(true)
     }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
     CampusTheme(mode) {
-        val drawerWidth = LocalConfiguration.current.screenWidthDp.dp
-        val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
-        val drawerProgress by remember(drawer, drawerWidthPx) {
-            derivedStateOf {
-                val offset = runCatching { drawer.currentOffset }.getOrElse {
-                    if (drawer.isOpen) 0f else -drawerWidthPx
-                }
-                if (drawerWidthPx > 0f && offset.isFinite())
-                    (1f + offset / drawerWidthPx).coerceIn(0f, 1f)
-                else 0f
-            }
-        }
-        BackHandler(enabled=drawer.isOpen && route!="settings") { scope.launch { drawer.close() } }
+        val menuProgress=if(route=="settings") 0f else drawerProgress
+        BackHandler(enabled=menuProgress>0f) { settleDrawer(false) }
         BackHandler(enabled=route=="settings") { exitSettings() }
-        ModalNavigationDrawer(drawerState=drawer,gesturesEnabled=route!="settings",
-            scrimColor=Color.Transparent,drawerContent={
-            ModalDrawerSheet(
-                modifier=Modifier.width(drawerWidth),
-                drawerShape=RoundedCornerShape(0.dp),
-                windowInsets=WindowInsets(0,0,0,0),
-                drawerContainerColor=if(android.os.Build.VERSION.SDK_INT >= 31) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha=0.92f),
-                drawerTonalElevation=0.dp
-            ) {
-                CampusGlassMenu(
-                    routes=routes, route=route,
-                    onGo=::go, onClose={scope.launch{drawer.close()}}
-                )
-            }
-        }) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .draggable(state=dragState,orientation=Orientation.Horizontal,enabled=route!="settings",
+                onDragStarted={
+                    drawerAnimation?.cancel()
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                },
+                onDragStopped={ velocity ->
+                    val open=when {
+                        velocity>600f -> true
+                        velocity < -600f -> false
+                        else -> drawerProgress>=0.5f
+                    }
+                    settleDrawer(open,velocity)
+                })) {
             Scaffold(
-                modifier=Modifier.spatialBlur(drawerProgress),
+                modifier=Modifier.fillMaxSize().spatialBlur(menuProgress),
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
@@ -176,7 +193,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
                     }
                     if(route!="settings") CampusFloatingHeader(
-                        onMenu={haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);scope.launch{drawer.open()}},
+                        onMenu={haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);settleDrawer(true)},
                         onGo=::go
                     )
                     if(route!="settings") Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -191,6 +208,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     }
                 })
+            if(menuProgress>0f) {
+                // A stationary full-screen hit target blocks the page even during partial drags.
+                // Do not consume changes here: the parent horizontal draggable must still settle.
+                Box(Modifier.matchParentSize().pointerInput(Unit) {
+                    awaitPointerEventScope { while(true) { awaitPointerEvent() } }
+                })
+                CampusGlassMenu(routes=routes,route=route,progress=menuProgress,
+                    onGo=::go,onClose={settleDrawer(false)})
+            }
         }
         if(pending!=null) AlertDialog(onDismissRequest=vm::cancelImport,title={Text("导入旧版备份？")},text={Text("将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。")},confirmButton={TextButton(onClick=vm::confirmImport){Text("导入")}},dismissButton={TextButton(onClick=vm::cancelImport){Text("取消")}})
     }

@@ -14,3 +14,7 @@
 | 安装、覆盖升级、数据迁移 | 未测试 |
  
 历史记录：https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170。新提交的测试结论以对应 Actions 为准。Debug APK 可安装性不代表签名一致或覆盖升级成功。
+
+## 2026-12-09 界面回归检查（待真机）
+- PR #2 单元测试、Lint、Debug APK 及签名和包版本验证已通过：https://github.com/ChenDNDN/campus-assistant/actions/runs/48252565696
+- 新任务真机验收：浅色底栏实色及顶缘渐变；部分侧滑后纵向手势不影响主页；底部按钮随进度显示且固定于两侧；半开和全开无白色分界线；设置搜索通过系统返回、失焦或关闭键退出后 X 消失。深色和低 API 回退同时检查。未测试不标为通过。
