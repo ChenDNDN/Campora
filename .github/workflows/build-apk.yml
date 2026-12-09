@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+  pull_request:
+    branches: [main, master]
 permissions:
   contents: read
 jobs:
@@ -21,19 +23,16 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
       - name: Read version
         run: |
           echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
       - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
-      - name: Lint (non-blocking)
-        continue-on-error: true
-        run: gradle :app:lintDebug --no-daemon --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Lint
+        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Verify and stage APK
         run: |
           BT="$ANDROID_HOME/build-tools/36.0.0"

@@ -1,0 +1,9 @@
+# 项目状态
+
+基准：1.0.0 / VersionCode 1，包名 com.campus.assistant。主开发者 ChatGPT，辅助开发者 Claude。
+历史验证基准：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`，[Actions 48246103170](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170)。
+- 单元测试通过；Debug APK 构建、签名、包名和版本、ZIP 完整性验证通过；[Artifact](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170/artifacts/16256004717)。
+- 实际 Lint 失败：MainActivity.kt 的 Scaffold content padding 未使用。历史 workflow 设置非阻断，故总体绿色不等于全部检查通过。
+- 本次拟修复 Scaffold padding，改用 Wrapper、PR CI、阻断 Lint。以本 PR 对应 Actions 的实际结果为准，不能提前认定修复已验证。
+- 真机、覆盖升级、上传 APK 与 CI 产物一致性仍待验证。Debug 临时签名不保证跨 runner 安装升级；稳定发布签名需所有者安全配置。
+- 功能状态见 KNOWN_ISSUES.md；新品牌图标禁止北邮蓝作为设计基础，尚未选择最终方案。

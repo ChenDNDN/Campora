@@ -1,4 +1,4 @@
 # Campus Design System
 
-规范以 [CLAUDE.md](../CLAUDE.md) 的“设计”章节为准。当前实现位于 `MainActivity.kt` 的 `CampusTheme` 等处，尚未抽出独立设计系统模块；深色为近黑体系，浅色为白/浅灰，品牌色 `#003399`。
+规范以 [AGENTS.md](../AGENTS.md) 的“设计”章节为准。当前实现位于 `MainActivity.kt` 的 `CampusTheme` 等处，尚未抽出独立设计系统模块；深色为近黑体系，浅色为白/浅灰，当前旧版 UI 强调色 `#003399`，并非新品牌方案；新应用图标不得以北邮蓝为设计基础，独立配色待所有者确认。
 具体视觉参数待所有者提供的截图/录屏后细化。

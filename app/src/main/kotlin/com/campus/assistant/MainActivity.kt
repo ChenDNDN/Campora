@@ -155,10 +155,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
-                content={ _ ->
+                content={ innerPadding ->
                     val topSpace=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+78.dp
                     val bottomSpace=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+78.dp
-                    Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 NavHost(navController=nav,startDestination="home",modifier=Modifier.fillMaxSize().imePadding().then(if(route!="settings") Modifier.spatialBlur(1f,top=true) else Modifier),enterTransition={fadeIn(tween(120))},exitTransition={fadeOut(tween(90))},popEnterTransition={fadeIn(tween(120))},popExitTransition={fadeOut(tween(90))}) {
                     composable("home") { Home(data,campus,::go) }
