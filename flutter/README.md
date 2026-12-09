@@ -3,7 +3,7 @@
 独立的 Flutter Android 预览工程，与仓库根目录的 Kotlin 原生版本并存。
 
 - App 名称：Campus Assistant
-- Android applicationId / namespace：\`com.campus.assistant.flutter\`
+- Android applicationId / namespace：`com.campus.assistant.flutter`
 - Flutter/Dart：Flutter stable channel
 - 版本：0.1.0（versionCode 1）
 - UI：纯 Flutter 原生 Widget，无 WebView、HTML 或网页套壳
@@ -13,22 +13,22 @@
 
 需要 Flutter stable、Android SDK、JDK 17。
 
-\`\`\`powershell
+```powershell
 cd flutter
 flutter doctor
 flutter pub get
 flutter analyze
 flutter test
 flutter run
-\`\`\`
+```
 
 构建 Debug APK：
 
-\`\`\`powershell
+```powershell
 flutter build apk --debug
-\`\`\`
+```
 
-APK 路径：\`build\\app\\outputs\\flutter-apk\\app-debug.apk\`
+APK 路径：`build\\app\\outputs\\flutter-apk\\app-debug.apk`
 
 ## 当前预览范围
 
