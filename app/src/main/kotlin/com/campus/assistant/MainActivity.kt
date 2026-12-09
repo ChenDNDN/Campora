@@ -218,10 +218,11 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
                     val topSpace=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+78.dp
-                    val bottomSpace=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+78.dp
+                    val navBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val bottomSpace=navBottom+98.dp
                     Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
-                NavHost(navController=nav,startDestination="home",modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true),enterTransition={fadeIn(tween(120))},exitTransition={fadeOut(tween(90))},popEnterTransition={fadeIn(tween(120))},popExitTransition={fadeOut(tween(90))}) {
+                NavHost(navController=nav,startDestination="home",modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),enterTransition={fadeIn(tween(120))},exitTransition={fadeOut(tween(90))},popEnterTransition={fadeIn(tween(120))},popExitTransition={fadeOut(tween(90))}) {
                     composable("home") { Home(data,campus,::go) }
                     composable("schedule") { Schedule(data,::open) }
                     composable("grades") { Grades(data,::open) }
@@ -252,14 +253,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                 })
             if(menuProgress>0f) {
-                CampusGlassMenu(routes=routes,route=route,progress=menuProgress,
+                CampusGlassMenu(routes=routes,progress=menuProgress,
                     onGo=::go,onClose={settleDrawer(false)})
             }
             // Register after NavHost, so system back closes the drawer before navigation.
             BackHandler(enabled=menuProgress>0f && !settingsOpen) { settleDrawer(false) }
             BackHandler(enabled=settingsOpen) { exitSettings() }
             AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
-                enter=fadeIn(tween(240)),exit=fadeOut(tween(210))) {
+                enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
+                exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
                 Box(Modifier.fillMaxSize().imePadding().pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {

@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
 internal val LocalPageTop=staticCompositionLocalOf { 12.dp }
@@ -50,16 +51,18 @@ uniform shader image;
 uniform float2 extent;
 uniform float topMode;
 uniform float headerHeight;
+uniform float bottomHeight;
+uniform float bottomSolid;
 half4 main(float2 p) {
     float weight = topMode > 0.5
-        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),smoothstep(extent.y-headerHeight,extent.y-headerHeight*0.35,p.y))
+        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),smoothstep(extent.y-bottomHeight,extent.y-bottomSolid,p.y))
         : 1.0-smoothstep(0.0,extent.x,p.x);
     return image.eval(p)*half(clamp(weight,0.0,1.0));
 }
 """
 
 @RequiresApi(33)
-private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float):NativeEffect {
+private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float,bottomHeight:Float,bottomSolid:Float):NativeEffect {
     val weak=if(top) NativeEffect.createOffsetEffect(0f,0f)
         else NativeEffect.createBlurEffect(17f*density*p,17f*density*p,Shader.TileMode.CLAMP)
     val r=(if(top) 15f else 44f)*density*p
@@ -68,17 +71,19 @@ private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,head
     mask.setFloatUniform("extent",w,h)
     mask.setFloatUniform("topMode",if(top) 1f else 0f)
     mask.setFloatUniform("headerHeight",header)
+    mask.setFloatUniform("bottomHeight",bottomHeight)
+    mask.setFloatUniform("bottomSolid",bottomSolid)
     val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),strong)
     return NativeEffect.createBlendModeEffect(weak,masked,BlendMode.SRC_OVER)
 }
 
-internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
+internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp):Modifier {
     if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
     return graphicsLayer {
         if(size.width>1f && size.height>1f) {
             val r=(if(top) 15.dp else 34.dp).toPx()*progress
             val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx())
+                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx())
             }.getOrElse {
                 NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
@@ -118,7 +123,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
     }
 }
 
-@Composable internal fun CampusGlassMenu(routes:Map<String,String>,route:String,progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
+@Composable internal fun CampusGlassMenu(routes:Map<String,String>,progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val ink=MaterialTheme.colorScheme.onSurface
@@ -136,7 +141,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
     val buttonAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
     val density=LocalDensity.current
     val closeLatest by rememberUpdatedState(onClose)
-    val selection=ink.copy(alpha=if(light) 0.075f else 0.13f)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
     Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
         .pointerInput(Unit) { detectTapGestures(onTap={closeLatest()}) }) {
@@ -154,7 +158,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
                 Box(Modifier.height(62.dp),contentAlignment=Alignment.CenterStart) {
                     Row(Modifier.widthIn(max=230.dp).fillParentMaxWidth(0.64f).height(56.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if(route==id) selection else Color.Transparent)
                         .clickable(enabled=interactive,role=Role.Button){onGo(id)}
                         .padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
                         BottomGlyph(id,false,ink)
@@ -167,10 +170,9 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
             items(other.filter { it.second.contains(query,true) }) { (id,label) ->
                 Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
                     Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
-                        .background(if(route==id) selection else Color.Transparent)
                         .clickable(enabled=interactive,role=Role.Button){onGo(id)}
                         .padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
-                        Text(label,fontSize=18.sp,color=ink,fontWeight=if(route==id) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(label,fontSize=18.sp,color=ink,fontWeight=FontWeight.Normal)
                     }
                 }
             }
