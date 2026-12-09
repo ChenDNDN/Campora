@@ -28,7 +28,7 @@ flutter run
 flutter build apk --debug
 ```
 
-APK 路径：`build\\app\\outputs\\flutter-apk\\app-debug.apk`
+APK 路径：`build\app\outputs\flutter-apk\app-debug.apk`
 
 ## 当前预览范围
 
