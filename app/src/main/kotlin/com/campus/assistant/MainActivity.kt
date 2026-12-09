@@ -172,7 +172,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val scheduleNav=rememberNavController()
     val moreNav=rememberNavController()
     val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; else->homeNav }
-    val entry by nav.currentBackStackEntryAsState()
+    val entry=key(activeTab) { nav.currentBackStackEntryAsState().value }
     val route=entry?.destination?.route ?: activeTab
     val tabState=rememberSaveableStateHolder()
     val context = LocalContext.current; val scope = rememberCoroutineScope()
@@ -208,16 +208,18 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             settingsOpen=true
             return
         }
-        if(BusinessNavigation.isTab(key)) {
-            activeTab=key
-        } else {
-            val external=BusinessNavigation.external(key)
-            if(external!=null) open(external)
-            else if(BusinessNavigation.isInternal(key) && key!=route) {
-                if(!nav.popBackStack(key,inclusive=false)) nav.navigate(key) { launchSingleTop=true }
-            }
+        val external=BusinessNavigation.external(key)
+        if(external!=null) open(external)
+        else if(BusinessNavigation.isInternal(key) && key!=route) {
+            if(!nav.popBackStack(key,inclusive=false)) nav.navigate(key) { launchSingleTop=true }
         }
         settleDrawer(false)
+    }
+    fun goFromDrawer(key:String) {
+        if(BusinessNavigation.isTab(key)) {
+            activeTab=key
+            settleDrawer(false)
+        } else go(key)
     }
     fun exitSettings() {
         focusManager.clearFocus()
@@ -336,7 +338,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 })
             if(menuProgress>0f) {
                 CampusGlassMenu(progress=menuProgress,
-                    onGo=::go,onClose={settleDrawer(false)})
+                    onGo=::goFromDrawer,onClose={settleDrawer(false)})
             }
             // Register after NavHost, so system back closes the drawer before navigation.
             BackHandler(enabled=!settingsOpen && menuProgress==0f && activeTab!="home" && route==activeTab) { activeTab="home" }
@@ -398,7 +400,7 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
         val date=runCatching { LocalDate.parse(row.text("time").take(10)) }.getOrNull()
         if(date!=null && !date.isBefore(today())) date to row else null
     }.sortedBy { it.first }.take(3).map { it.second }
-    item { Panel { Text("离线数据 · 原生迁移预览",fontWeight=FontWeight.SemiBold); Text("以下信息来自已导入备份或内置参考资料，不代表实时查询。",fontSize=13.sp); Line("导入备份",action={go("settings")}) } }
+    item { Panel { Text("离线数据 · 原生迁移预览",fontWeight=FontWeight.SemiBold); Text("以下信息来自已导入备份或内置参考资料，不代表实时查询。",fontSize=13.sp); Line("前往设置导入备份",action={go("settings")}) } }
     item { Panel {
         Line("今日课程",if(currentWeek!=null) "第 ${currentWeek} 周" else "未获取当前学期周次",{go("schedule")})
         if(courses.isEmpty()) Text(if(schedule==null) "尚未导入课表" else if(currentWeek==null) "不在备份学期范围内" else "备份中今日无课程",fontSize=13.sp)
