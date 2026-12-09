@@ -10,7 +10,6 @@ void main() {
 }
 
 const _ink = Color(0xFF242424);
-const _muted = Color(0xFF777773);
 const _lightCanvas = Color(0xFFF7F7F5);
 const _darkCanvas = Color(0xFF171717);
 
@@ -801,6 +800,7 @@ class _NavigationPanelState extends State<_NavigationPanel> {
                       selectedTileColor: scheme.surfaceContainerHighest,
                       leading: Icon(item.icon, size: 21),
                       title: Text(item.title),
+                      subtitle: Text(item.description),
                       onTap: () => widget.onNavigate(item.id),
                     ),
                 ],
