@@ -24,6 +24,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -114,7 +116,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
     }
 }
 
-@Composable internal fun CampusGlassMenu(routes:Map<String,String>,route:String,onGo:(String)->Unit,onClose:()->Unit) {
+@Composable internal fun CampusGlassMenu(routes:Map<String,String>,route:String,progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val ink=MaterialTheme.colorScheme.onSurface
@@ -126,8 +128,17 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val primary=listOf("home" to "主页","schedule" to "课程表","services" to "更多")
     val other=routes.filterKeys { it !in listOf("home","schedule","services","settings") }.toList()
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp),
+    val interactive=progress>=0.995f
+    val textOpacity=(progress*1.6f).coerceIn(0f,1f)
+    val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
+    val buttonAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
+    val density=LocalDensity.current
+    Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))) {
+        LazyColumn(Modifier.fillMaxSize().graphicsLayer {
+                translationX=-(1f-progress)*size.width*0.38f
+                alpha=textOpacity
+            }.padding(horizontal=18.dp),
+            userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
             if(searching) item {
                 OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(bottom=12.dp),
@@ -137,23 +148,34 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
                 Row(Modifier.height(62.dp).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
                     BottomGlyph(id,false,ink)
                     Spacer(Modifier.width(20.dp))
-                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable{onGo(id)}.padding(vertical=7.dp),
+                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled=interactive){onGo(id)}.padding(vertical=7.dp),
                         fontSize=25.sp,fontWeight=FontWeight.Medium,color=ink)
                 }
             }
             item { Text("校园与学习",Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
             items(other.filter { it.second.contains(query,true) }) { (id,label) ->
                 Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
-                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable{onGo(id)}.padding(vertical=6.dp),
+                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled=interactive){onGo(id)}.padding(vertical=6.dp),
                         fontSize=18.sp,color=ink,fontWeight=if(route==id) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
+        // The footer is independent of the translated list. Fade the full-width
+        // background in place, so no moving rectangular edge can cross the screen.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .height(safeBottom+88.dp)
+            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*buttonAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f)))
+            .graphicsLayer {
+                alpha=buttonAlpha
+                translationY=with(density){(8.dp*(1f-buttonAlpha)).toPx()}
+                scaleX=0.96f+0.04f*buttonAlpha
+                scaleY=0.96f+0.04f*buttonAlpha
+            }
+            .blur((1f-buttonAlpha)*8.dp)
             .navigationBarsPadding().padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            Surface(onClick=onClose,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary) {
+            Surface(onClick=onClose,enabled=interactive,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary) {
                 Row(Modifier.height(52.dp).padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
                     Icon(Icons.Default.ArrowBack,"返回当前页面")
                     Spacer(Modifier.width(10.dp))
@@ -163,10 +185,10 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
             Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),onClick={searching=!searching;if(!searching)query=""}) {
+                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),enabled=interactive,onClick={searching=!searching;if(!searching)query=""}) {
                     Icon(Icons.Outlined.Search,"搜索菜单",tint=ink,modifier=Modifier.size(27.dp))
                 }
-                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),onClick={onGo("settings")}) {
+                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),enabled=interactive,onClick={onGo("settings")}) {
                     Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
                 }
             }

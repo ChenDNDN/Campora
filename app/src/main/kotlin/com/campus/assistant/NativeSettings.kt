@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.background
@@ -51,11 +52,22 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     var searching by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
+    val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
+    var imeWasVisible by remember { mutableStateOf(false) }
+    var searchHadFocus by remember { mutableStateOf(false) }
     fun closeSearch() {
         query=""
         searching=false
+        imeWasVisible=false
+        searchHadFocus=false
         focusManager.clearFocus()
         keyboard?.hide()
+    }
+    LaunchedEffect(searching,imeVisible) {
+        if(searching) {
+            if(imeVisible) imeWasVisible=true
+            else if(imeWasVisible) closeSearch()
+        }
     }
     LaunchedEffect(section) {
         if(section.isNotEmpty()) closeSearch()
@@ -172,10 +184,13 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
                 Spacer(Modifier.width(14.dp))
                 BasicTextField(query,{query=it},singleLine=true,
-                    modifier=Modifier.weight(1f).onFocusChanged{if(it.isFocused) searching=true},
+                    modifier=Modifier.weight(1f).onFocusChanged {
+                        if(it.isFocused) { searchHadFocus=true; searching=true }
+                        else if(searchHadFocus && searching) closeSearch()
+                    },
                     textStyle=TextStyle(color=ink,fontSize=17.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={keyboard?.hide()}),
+                    keyboardActions=KeyboardActions(onSearch={closeSearch()}),
                     decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
             }
             AnimatedVisibility(visible=searching,enter=expandHorizontally()+fadeIn(),exit=shrinkHorizontally()+fadeOut()) {
