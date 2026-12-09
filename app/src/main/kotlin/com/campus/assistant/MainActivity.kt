@@ -155,7 +155,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
-                content={ insets ->
+                content={ _ ->
                     val topSpace=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()+78.dp
                     val bottomSpace=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+78.dp
                     Box(Modifier.fillMaxSize()) {
@@ -172,7 +172,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     composable("services") { Services(reference,::open) }
                     composable("weather") { Weather(data,campus) }
                     composable("personal") { Personal(data) }
-                    composable("settings") { NativeSettings(data,mode,campus,vm,{import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},{export.launch("北邮小助手-备份-${today()}.json")},::open,::exitSettings) }
+                    composable("settings") { NativeSettings(data,mode,campus,vm,{import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},{export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings) }
                 }
                     }
                     if(route!="settings") CampusFloatingHeader(
