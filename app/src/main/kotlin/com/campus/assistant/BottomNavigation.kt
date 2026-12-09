@@ -53,8 +53,8 @@ private val destinations = listOf(
     Column(Modifier.fillMaxWidth()) {
         // Only the transition above the bar is translucent. The bar and system
         // navigation area keep the original solid background.
-        Box(Modifier.fillMaxWidth().height(16.dp)
-            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg)))
+        Box(Modifier.fillMaxWidth().height(36.dp)
+            .background(Brush.verticalGradient(0f to bg.copy(alpha=0f),0.18f to bg.copy(alpha=0.07f),0.36f to bg.copy(alpha=0.24f),0.55f to bg.copy(alpha=0.56f),0.75f to bg.copy(alpha=0.86f),1f to bg)))
         Row(
         Modifier.fillMaxWidth()
             .background(bg)

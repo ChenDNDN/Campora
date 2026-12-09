@@ -1,12 +1,16 @@
 package com.campus.assistant
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
@@ -47,30 +51,38 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     data:JSONObject,mode:String,campus:String,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit
 ) {
-    var section by rememberSaveable { mutableStateOf("") }
+    var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
+    val section=sectionStack.last()
+    fun openSection(value:String) {
+        if(section!=value) sectionStack=ArrayList(sectionStack+value)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val imeVisible=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    var imeWasVisible by remember { mutableStateOf(false) }
+    val imeBottom=WindowInsets.ime.getBottom(LocalDensity.current)
+    var imePeak by remember { mutableIntStateOf(0) }
     var searchHadFocus by remember { mutableStateOf(false) }
+    // The X-button transition is the canonical close animation. IME dismissal
+    // requests exactly the same state change rather than scaling by IME height.
     fun closeSearch() {
-        query=""
+        if(!searching) return
         searching=false
-        imeWasVisible=false
         searchHadFocus=false
-        focusManager.clearFocus()
+        imePeak=0
+        query=""
+        focusManager.clearFocus(force=true)
         keyboard?.hide()
     }
-    LaunchedEffect(searching,imeVisible) {
+    LaunchedEffect(searching,imeBottom) {
         if(searching) {
-            if(imeVisible) imeWasVisible=true
-            else if(imeWasVisible) closeSearch()
+            if(imeBottom>imePeak) imePeak=imeBottom
+            // Trigger at the beginning of a downward IME animation, not its end.
+            else if(imePeak>0 && imeBottom<imePeak) closeSearch()
         }
     }
     LaunchedEffect(section) {
-        if(section.isNotEmpty()) closeSearch()
+        if(section.isNotEmpty() && searching) closeSearch()
     }
     val dark=MaterialTheme.colorScheme.background!=Color.White
     val bg=if(dark) Color.Black else Color.White
@@ -80,20 +92,20 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val muted=if(dark) Color(0xFFB5B5B5) else Color(0xFF6F6F6F)
     val modeLabel=when(mode) {"dark"->"深色";"light"->"浅色";else->"跟随系统"}
     val campusLabel=if(campus=="xitucheng") "西土城路校区" else "沙河校区"
-    fun back(){ if(section.isNotEmpty()) section="" else if(searching) closeSearch() else onBack() }
+    fun back(){ if(sectionStack.size>1) sectionStack=ArrayList(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }
     BackHandler(enabled=section.isNotEmpty() || searching){back()}
     val auth={open("https://auth.bupt.edu.cn/authserver/login?service=https%3A%2F%2Fucloud.bupt.edu.cn")}
     val groups=listOf(
         listOf(
-            SettingEntry("账户",Icons.Default.AccountCircle,trailing=data.optString("nickname").ifBlank{"未登录"}){section="账户"},
+            SettingEntry("账户",Icons.Default.AccountCircle,trailing=data.optString("nickname").ifBlank{"未登录"}){openSection("账户")},
             SettingEntry("学校统一身份认证",Icons.Default.Refresh){auth()}
         ),
-        listOf(SettingEntry("常规",Icons.Default.Settings,"界面、显示与常用校区"){section="常规"}),
+        listOf(SettingEntry("常规",Icons.Default.Settings,"界面、显示与常用校区"){openSection("常规")}),
         listOf(
-            SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){section="外观"},
-            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){section="常用校区"},
-            SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){section="数据管理"},
-            SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){section="关于"}
+            SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
+            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
+            SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")},
+            SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
         )
     )
     val displayed=if(query.isBlank()) groups else {
@@ -106,24 +118,37 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val searchExpansion by animateFloatAsState(
+        targetValue=if(searching) 1f else 0f,
+        animationSpec=tween(260),label="shared X-button search animation"
+    )
     Box(Modifier.fillMaxSize().background(bg)) {
+        AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
+            transitionSpec={
+                val forward=targetState.size>initialState.size
+                val incoming=slideInHorizontally(tween(300)){if(forward) it/3 else -it/5}+fadeIn(tween(240))
+                val outgoing=slideOutHorizontally(tween(260)){if(forward) -it/5 else it/3}+fadeOut(tween(210))
+                (incoming togetherWith outgoing).using(SizeTransform(clip=true))
+            },label="settings page") { stack ->
+        val pageSection=stack.last()
+        Box(Modifier.fillMaxSize().background(bg)) {
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true),
             contentPadding=PaddingValues(start=17.dp,end=17.dp,top=safeTop+90.dp,
-                bottom=safeBottom+if(section.isEmpty()) 105.dp else 24.dp),
+                bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(30.dp)
         ) {
-            if(section.isEmpty()) {
+            if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
                 if(displayed.isEmpty()) item { Text("没有匹配的设置",color=muted,modifier=Modifier.padding(16.dp)) }
-            } else when(section) {
+            } else when(pageSection) {
                 "账户" -> {
                     item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,"通过浏览器完成登录",action=auth)),panel,outline,ink,muted) }
                     item { Text("已导入昵称：${data.optString("nickname").ifBlank{"未提供"}}\nQQ 登录与原生账户同步尚未迁移。",color=muted,fontSize=14.sp) }
                 }
                 "常规" -> item { SettingsGroup(listOf(
-                    SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){section="外观"},
-                    SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){section="常用校区"}
+                    SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
+                    SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")}
                 ),panel,outline,ink,muted) }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
@@ -168,16 +193,16 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape).background(panel).clickable{back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
-            Text(section.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-            if(section.isEmpty()) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).background(panel).clickable{section="关于"},contentAlignment=Alignment.Center) {
+            Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).background(panel).clickable{openSection("关于")},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.Info,"关于",tint=ink,modifier=Modifier.size(25.dp))
             }
         }
-        if(section.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
             .navigationBarsPadding().padding(start=13.dp,end=13.dp,top=24.dp,bottom=12.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).height(52.dp).animateContentSize()
+            Row(Modifier.weight(1f).height(52.dp)
                 .clip(RoundedCornerShape(50)).background(panel)
                 .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
@@ -185,7 +210,9 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 Spacer(Modifier.width(14.dp))
                 BasicTextField(query,{query=it},singleLine=true,
                     modifier=Modifier.weight(1f).onFocusChanged {
-                        if(it.isFocused) { searchHadFocus=true; searching=true }
+                        if(it.isFocused && pageSection==section && !searching) {
+                            imePeak=0; searchHadFocus=true; searching=true
+                        }
                         else if(searchHadFocus && searching) closeSearch()
                     },
                     textStyle=TextStyle(color=ink,fontSize=17.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
@@ -193,15 +220,22 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     keyboardActions=KeyboardActions(onSearch={closeSearch()}),
                     decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
             }
-            AnimatedVisibility(visible=searching,enter=expandHorizontally()+fadeIn(),exit=shrinkHorizontally()+fadeOut()) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Spacer(Modifier.width(12.dp))
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                        .clickable{closeSearch()},contentAlignment=Alignment.Center) {
-                        Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
-                    }
+            if(searchExpansion>0f) Box(
+                Modifier.width(64.dp*searchExpansion).height(52.dp).clip(RoundedCornerShape(50)),
+                contentAlignment=Alignment.CenterEnd
+            ) {
+                Box(Modifier.requiredSize(52.dp).graphicsLayer {
+                        alpha=searchExpansion
+                        scaleX=0.7f+0.3f*searchExpansion
+                        scaleY=0.7f+0.3f*searchExpansion
+                        translationX=size.width*(1f-searchExpansion)*0.35f
+                    }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
+                    .clickable(enabled=searching && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
+        }
+        }
         }
     }
 }

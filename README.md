@@ -3,10 +3,10 @@
 面向高校学生的原生 Android 校园服务应用，当前首个支持的学校为北京邮电大学。
 
 - Application ID：`com.campus.assistant`
-- 版本：1.0.2（VersionCode 3，待固定签名发布）
+- 版本：1.0.3（VersionCode 4，待固定签名发布）
 - 技术栈：Kotlin、Jetpack Compose、Material 3，无 WebView
 
-## 当前状态（1.0.2）
+## 当前状态（1.0.3）
 本版本由历史项目“北邮小助手（原生预览 0.3.7）”迁移而来，是工程标准化版本，**不是**功能完整版本。
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
