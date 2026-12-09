@@ -3,6 +3,7 @@ package com.campus.assistant
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.core.view.WindowCompat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.selection.selectable
@@ -79,7 +80,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable private fun CampusTheme(mode:String, content:@Composable () -> Unit) {
     val dark = mode == "dark" || mode == "system" && isSystemInDarkTheme()
     val view = LocalView.current
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     SideEffect {
         activity?.window?.let { window ->
             WindowCompat.getInsetsController(window, view).apply {
