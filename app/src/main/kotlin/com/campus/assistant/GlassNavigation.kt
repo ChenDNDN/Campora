@@ -172,7 +172,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
                 scaleX=0.96f+0.04f*buttonAlpha
                 scaleY=0.96f+0.04f*buttonAlpha
             }
-            .blur((1f-buttonAlpha)*8.dp)
+            .blur(8.dp*(1f-buttonAlpha))
             .navigationBarsPadding().padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Surface(onClick=onClose,enabled=interactive,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary) {
