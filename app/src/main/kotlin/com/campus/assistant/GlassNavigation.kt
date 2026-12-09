@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -87,7 +89,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
 
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit) {
     val bg=MaterialTheme.colorScheme.background
-    val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.94f)
+    val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
@@ -133,7 +135,11 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
     val buttonAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
     val density=LocalDensity.current
-    Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))) {
+    val closeLatest by rememberUpdatedState(onClose)
+    val selection=ink.copy(alpha=if(light) 0.075f else 0.13f)
+    // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
+    Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
+        .pointerInput(Unit) { detectTapGestures(onTap={closeLatest()}) }) {
         LazyColumn(Modifier.fillMaxSize().graphicsLayer {
                 translationX=-(1f-progress)*size.width*0.38f
                 alpha=textOpacity
@@ -145,18 +151,27 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
                     singleLine=true,placeholder={Text("搜索功能")},shape=RoundedCornerShape(28.dp))
             }
             items(primary.filter { it.second.contains(query,true) }) { (id,label) ->
-                Row(Modifier.height(62.dp).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    BottomGlyph(id,false,ink)
-                    Spacer(Modifier.width(20.dp))
-                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled=interactive){onGo(id)}.padding(vertical=7.dp),
-                        fontSize=25.sp,fontWeight=FontWeight.Medium,color=ink)
+                Box(Modifier.height(62.dp),contentAlignment=Alignment.CenterStart) {
+                    Row(Modifier.widthIn(max=230.dp).fillParentMaxWidth(0.64f).height(56.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if(route==id) selection else Color.Transparent)
+                        .clickable(enabled=interactive,role=Role.Button){onGo(id)}
+                        .padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
+                        BottomGlyph(id,false,ink)
+                        Spacer(Modifier.width(20.dp))
+                        Text(label,fontSize=25.sp,fontWeight=FontWeight.Medium,color=ink)
+                    }
                 }
             }
             item { Text("校园与学习",Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
             items(other.filter { it.second.contains(query,true) }) { (id,label) ->
                 Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
-                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled=interactive){onGo(id)}.padding(vertical=6.dp),
-                        fontSize=18.sp,color=ink,fontWeight=if(route==id) FontWeight.SemiBold else FontWeight.Normal)
+                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
+                        .background(if(route==id) selection else Color.Transparent)
+                        .clickable(enabled=interactive,role=Role.Button){onGo(id)}
+                        .padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
+                        Text(label,fontSize=18.sp,color=ink,fontWeight=if(route==id) FontWeight.SemiBold else FontWeight.Normal)
+                    }
                 }
             }
         }

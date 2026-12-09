@@ -1,3 +1,11 @@
+# 最新交接 1.0.2
+
+2026-12-09 | ChatGPT | chatgpt/menu-gesture-settings-1.0.2
+- PR #4 的 1.0.1 代码及固定签名规范已合并；PR CI 48256042843 成功，但尚无固定签名发布证明。
+- 本次版本 1.0.2 / 3：手势方向锁、空白点按关闭、圆角命中区域、系统返回优先级、实色顶栏按钮、设置原地淡入淡出。截图比例及约 240ms 动画为依据录屏推定，需真机比对。
+- 添加 DrawerGestureTest。新 PR CI 结果以 Actions 为准。发布必须使用已固定 Secrets，不以 Debug APK 替代。
+- Claude 同步本分支及 PR；合并后以 main 为准。
+
 # 最新交接：版本与固定签名
 
 2026-12-09 | ChatGPT | chatgpt/stable-signing-versioning
