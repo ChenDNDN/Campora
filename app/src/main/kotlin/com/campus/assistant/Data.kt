@@ -1,0 +1,122 @@
+package com.campus.assistant
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.OffsetDateTime
+
+internal val LEGACY_BACKUP_APPS = setOf("cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "com.campus.assistant")
+
+private val Context.settings by preferencesDataStore("campus_settings")
+private const val LIMIT = 2 * 1024 * 1024
+fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { getInt(it) }
+fun JSONObject.text(key: String): String = optString(key, "").takeUnless { it == "null" }.orEmpty()
+
+object BackupCodec {
+    // Structural subset of legacy validation. Preserve unknown fields rather than silently deleting them.
+    fun decode(bytes: ByteArray): JSONObject {
+        require(bytes.size <= LIMIT) { "备份超过 2 MB" }
+        val root = JSONObject(bytes.toString(Charsets.UTF_8))
+        require(root.optString("app") in LEGACY_BACKUP_APPS && root.optInt("schemaVersion") == 1) { "不支持的备份格式" }
+        val data = root.getJSONObject("data")
+        fun array(parent: JSONObject, key: String, max: Int): JSONArray {
+            if (parent.isNull(key)) return JSONArray()
+            return parent.getJSONArray(key).also { require(it.length() <= max) { "$key 数量超过限制" } }
+        }
+        listOf("tasks", "materials", "reservations", "posts", "favorites").forEach { array(data, it, 1000) }
+        require(data.isNull("academicSchedule") || data.optJSONObject("academicSchedule") != null)
+        data.optJSONObject("academicSchedule")?.let { s ->
+            require(s.text("source") == "bupt-undergraduate" && s.optInt("schemaVersion") == 1)
+            val start = LocalDate.parse(s.getString("termStart")); val total = s.getInt("weeks")
+            AcademicLogic.week(start, start, total)
+            val seen = mutableSetOf<String>()
+            array(s,"courses",500).also { a -> require(a.objects().size == a.length()) }.objects().forEach { c ->
+                require(c.text("source") == "official" && c.text("name").isNotBlank() && c.text("id").isNotBlank() && seen.add(c.text("id")))
+                require(c.getInt("day") in 1..7 && AcademicLogic.validSlots(c.getInt("startSlot"), c.getInt("endSlot"), c.getString("start"), c.getString("end")))
+                require(c.getJSONArray("weeks").ints().let { it.isNotEmpty() && it.all { w -> w in 1..total } })
+            }
+        }
+        listOf("examSnapshot" to "exams", "gradeSnapshot" to "grades", "assignmentSnapshot" to "assignments").forEach { (key,kind) ->
+            require(data.isNull(key) || data.optJSONObject(key) != null)
+            data.optJSONObject(key)?.let { s ->
+                require(s.text("kind") == kind && s.text("source") == if (kind == "assignments") "bupt-ucloud" else "bupt-mobile-$kind")
+                require(s.text("accountLabel").matches(Regex("\\*{4}[A-Za-z0-9]{0,4}")))
+                OffsetDateTime.parse(s.getString("fetchedAt"))
+                if (kind == "grades") array(s,"terms",40).objects().forEach { array(it,"items",500) }
+                else array(s,"items",if(kind == "exams") 500 else 1000)
+            }
+        }
+        array(data,"classroomSnapshots",2).objects().forEach { s ->
+            require(s.text("source") == "bupt-mobile-classrooms" && s.text("kind") == "rooms" && s.text("campus") in setOf("shahe","xitucheng"))
+            LocalDate.parse(s.getString("date")); array(s,"periods",32).objects().forEach { array(it,"rooms",3000) }
+        }
+        return data
+    }
+    fun encode(data: JSONObject): ByteArray = JSONObject().put("app","com.campus.assistant").put("schemaVersion",1)
+        .put("version","0.3.7-native-preview").put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
+}
+
+class CampusRepository(private val context: Context) {
+    private val file = AtomicFile(File(context.filesDir, "native_backup_v1.json"))
+    private val mutex = Mutex()
+    private val _data = MutableStateFlow(JSONObject())
+    val data = _data.asStateFlow()
+    val theme = context.settings.data.map { it[stringPreferencesKey("theme")] ?: "system" }
+    val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
+    suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
+    suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
+    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
+    suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)
+            while(true) { val n = input.read(buf); if(n < 0) break; require(out.size()+n <= LIMIT) { "备份超过 2 MB" }; out.write(buf,0,n) }
+            out.toByteArray()
+        } ?: error("无法打开文件")
+        BackupCodec.decode(bytes)
+    }
+    suspend fun replace(value: JSONObject) = withContext(Dispatchers.IO) { mutex.withLock {
+        val bytes = BackupCodec.encode(value); BackupCodec.decode(bytes)
+        val stream = file.startWrite(); try { stream.write(bytes); file.finishWrite(stream) } catch(e:Exception) { file.failWrite(stream); throw e }
+        _data.value = JSONObject(value.toString())
+    } }
+    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) { mutex.withLock {
+        val bytes = BackupCodec.encode(_data.value); require(bytes.size <= LIMIT)
+        context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(bytes) } ?: error("无法写入文件")
+    } }
+}
+class CampusViewModel(app: Application): AndroidViewModel(app) {
+    private val repo = CampusRepository(app)
+    val data = repo.data
+    val theme = repo.theme.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"system")
+    val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
+    private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
+    private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
+    private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()
+    init { run { repo.load(); _reference.value = repo.reference() } }
+    private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
+    fun theme(value:String) = run { repo.setTheme(value) }
+    fun campus(value:String) = run { repo.setCampus(value) }
+    fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
+    fun cancelImport() { _pending.value = null }
+    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份（未认证）" } }
+    fun export(uri:Uri) = run { repo.export(uri); _message.value = "备份已导出" }
+    fun clearMessage() { _message.value = "" }
+}

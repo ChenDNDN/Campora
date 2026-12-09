@@ -1,0 +1,129 @@
+package com.campus.assistant
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private data class BottomDestination(val route:String,val label:String)
+private val destinations = listOf(
+    BottomDestination("home","首页"),
+    BottomDestination("schedule","课程表"),
+    BottomDestination("services","校园服务")
+)
+
+@Composable internal fun CampusBottomNav(route:String, onSelect:(String)->Unit) {
+    val selected = when(route) {
+        "home" -> "home"
+        "schedule","grades","exams","assignments","rooms" -> "schedule"
+        "settings","personal" -> ""
+        else -> "services"
+    }
+    val bg=MaterialTheme.colorScheme.background
+    Row(
+        Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent,0.30f to bg.copy(alpha=0.57f),0.72f to bg.copy(alpha=0.84f),1f to bg.copy(alpha=0.94f)))
+            .navigationBarsPadding()
+            .padding(top=16.dp)
+            .height(62.dp)
+            .padding(horizontal=18.dp)
+            .selectableGroup(),
+        verticalAlignment=Alignment.CenterVertically
+    ) {
+        destinations.forEach { item ->
+            val active = selected==item.route
+            val interaction=remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(if(pressed) 0.88f else 1f,spring(dampingRatio=0.64f,stiffness=520f),label="tab press")
+            val pillScale by animateFloatAsState(if(active) 1f else 0.84f,spring(dampingRatio=0.72f,stiffness=480f),label="selection")
+            val pill by animateColorAsState(
+                if(active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                animationSpec=spring(), label="navigation pill"
+            )
+            Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+                Box(
+                    Modifier.width(74.dp).height(48.dp)
+                        .graphicsLayer { scaleX=scale*pillScale; scaleY=scale*pillScale }
+                        .clip(RoundedCornerShape(50))
+                        .background(pill)
+                        .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})
+                        .semantics { contentDescription=item.label },
+                    contentAlignment=Alignment.Center
+                ) {
+                    BottomGlyph(item.route,active,MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun BottomGlyph(route:String,selected:Boolean,color:Color) {
+    val cutout=MaterialTheme.colorScheme.surfaceVariant
+    Canvas(Modifier.size(26.dp)) {
+        scale(size.width / 24f,size.height / 24f,pivot=Offset.Zero) {
+            val stroke=Stroke(width=1.9f,cap=StrokeCap.Round,join=StrokeJoin.Round)
+            when(route) {
+                "home" -> {
+                    val house=Path().apply {
+                        moveTo(3f,10f); lineTo(11f,3.1f)
+                        quadraticBezierTo(12f,2.3f,13f,3.1f)
+                        lineTo(21f,10f); lineTo(21f,19f)
+                        quadraticBezierTo(21f,21f,19f,21f)
+                        lineTo(15f,21f); lineTo(15f,15f)
+                        quadraticBezierTo(15f,14f,14f,14f)
+                        lineTo(10f,14f); quadraticBezierTo(9f,14f,9f,15f)
+                        lineTo(9f,21f); lineTo(5f,21f)
+                        quadraticBezierTo(3f,21f,3f,19f); close()
+                    }
+                    if(selected) drawPath(house,color) else drawPath(house,color,style=stroke)
+                }
+                "schedule" -> {
+                    val rect=Size(18f,17f)
+                    val start=Offset(3f,4.5f)
+                    if(selected) drawRoundRect(color,start,rect,CornerRadius(3f,3f))
+                    else drawRoundRect(color,start,rect,CornerRadius(3f,3f),style=stroke)
+                    val ink=if(selected) cutout else color
+                    drawLine(color,Offset(8f,2.5f),Offset(8f,6.5f),2f,StrokeCap.Round)
+                    drawLine(color,Offset(16f,2.5f),Offset(16f,6.5f),2f,StrokeCap.Round)
+                    drawLine(ink,Offset(5f,9.5f),Offset(19f,9.5f),1.5f,StrokeCap.Round)
+                    for(x in listOf(7.5f,12f,16.5f)) for(y in listOf(13f,17f))
+                        drawRoundRect(ink,Offset(x-1.25f,y-1.1f),Size(2.5f,2.2f),CornerRadius(0.5f,0.5f))
+                }
+                else -> {
+                    for(x in listOf(6.8f,17.2f)) for(y in listOf(6.8f,17.2f))
+                        if(selected) drawCircle(color,3.5f,Offset(x,y)) else drawCircle(color,3.5f,Offset(x,y),style=stroke)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,175 @@
+package com.campus.assistant
+
+import android.os.Build
+import android.graphics.RuntimeShader
+import android.graphics.BlendMode
+import android.graphics.RenderEffect as NativeEffect
+import android.graphics.Shader
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+internal val LocalPageTop=staticCompositionLocalOf { 12.dp }
+internal val LocalPageBottom=staticCompositionLocalOf { 12.dp }
+
+// Two native Gaussian blur branches are composited with a continuous alpha mask.
+private const val gradientMask = """
+uniform shader image;
+uniform float2 extent;
+uniform float topMode;
+uniform float headerHeight;
+half4 main(float2 p) {
+    float weight = topMode > 0.5
+        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),smoothstep(extent.y-headerHeight,extent.y-headerHeight*0.35,p.y))
+        : 1.0-smoothstep(0.0,extent.x,p.x);
+    return image.eval(p)*half(clamp(weight,0.0,1.0));
+}
+"""
+
+@RequiresApi(33)
+private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float):NativeEffect {
+    val weak=if(top) NativeEffect.createOffsetEffect(0f,0f)
+        else NativeEffect.createBlurEffect(17f*density*p,17f*density*p,Shader.TileMode.CLAMP)
+    val r=(if(top) 15f else 44f)*density*p
+    val strong=NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+    val mask=RuntimeShader(gradientMask)
+    mask.setFloatUniform("extent",w,h)
+    mask.setFloatUniform("topMode",if(top) 1f else 0f)
+    mask.setFloatUniform("headerHeight",header)
+    val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),strong)
+    return NativeEffect.createBlendModeEffect(weak,masked,BlendMode.SRC_OVER)
+}
+
+internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false):Modifier {
+    if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
+    return graphicsLayer {
+        if(size.width>1f && size.height>1f) {
+            val r=(if(top) 15.dp else 34.dp).toPx()*progress
+            val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
+                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx())
+            }.getOrElse {
+                NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+            } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+            renderEffect=effect.asComposeRenderEffect()
+        }
+    }
+}
+
+@Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit) {
+    val bg=MaterialTheme.colorScheme.background
+    val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.94f)
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+        0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
+    )).statusBarsPadding().height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
+        Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
+            .background(pill).clickable(role=Role.Button,onClick=onMenu)
+            .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
+            val color=MaterialTheme.colorScheme.onSurface
+            Canvas(Modifier.size(24.dp)) {
+                drawLine(color,Offset(size.width*0.14f,size.height*0.32f),Offset(size.width*0.86f,size.height*0.32f),2.dp.toPx(),StrokeCap.Round)
+                drawLine(color,Offset(size.width*0.14f,size.height*0.65f),Offset(size.width*0.59f,size.height*0.65f),2.dp.toPx(),StrokeCap.Round)
+            }
+        }
+        Box(Modifier.align(Alignment.TopEnd)) {
+            Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill),
+                verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick={onGo("rooms")}) { Icon(Icons.Default.Search,"搜索空闲教室") }
+                IconButton(onClick={expanded=true}) { Icon(Icons.Default.MoreVert,"更多操作") }
+            }
+            DropdownMenu(expanded,{expanded=false}) {
+                listOf("grades" to "成绩查询","exams" to "考试安排","assignments" to "学校作业","map" to "校园地图","bus" to "校际班车").forEach { (id,label) ->
+                    DropdownMenuItem(text={Text(label)},onClick={expanded=false;onGo(id)})
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun CampusGlassMenu(routes:Map<String,String>,route:String,onGo:(String)->Unit,onClose:()->Unit) {
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val ink=MaterialTheme.colorScheme.onSurface
+    val bg=MaterialTheme.colorScheme.background
+    val light=bg==Color.White
+    val capsule=if(light) Color.White.copy(alpha=0.96f) else Color(0xFF303030).copy(alpha=0.96f)
+    val capsuleBorder=if(light) Color(0xFFE9E9E9) else Color(0xFF494949)
+    val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val primary=listOf("home" to "主页","schedule" to "课程表","services" to "更多")
+    val other=routes.filterKeys { it !in listOf("home","schedule","services","settings") }.toList()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp),
+            contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
+            if(searching) item {
+                OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(bottom=12.dp),
+                    singleLine=true,placeholder={Text("搜索功能")},shape=RoundedCornerShape(28.dp))
+            }
+            items(primary.filter { it.second.contains(query,true) }) { (id,label) ->
+                Row(Modifier.height(62.dp).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    BottomGlyph(id,false,ink)
+                    Spacer(Modifier.width(20.dp))
+                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable{onGo(id)}.padding(vertical=7.dp),
+                        fontSize=25.sp,fontWeight=FontWeight.Medium,color=ink)
+                }
+            }
+            item { Text("校园与学习",Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
+            items(other.filter { it.second.contains(query,true) }) { (id,label) ->
+                Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
+                    Text(label,Modifier.clip(RoundedCornerShape(8.dp)).clickable{onGo(id)}.padding(vertical=6.dp),
+                        fontSize=18.sp,color=ink,fontWeight=if(route==id) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f)))
+            .navigationBarsPadding().padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Surface(onClick=onClose,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary) {
+                Row(Modifier.height(52.dp).padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.ArrowBack,"返回当前页面")
+                    Spacer(Modifier.width(10.dp))
+                    Text("返回",fontSize=16.sp,fontWeight=FontWeight.Medium)
+                }
+            }
+            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
+                .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
+                verticalAlignment=Alignment.CenterVertically) {
+                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),onClick={searching=!searching;if(!searching)query=""}) {
+                    Icon(Icons.Outlined.Search,"搜索菜单",tint=ink,modifier=Modifier.size(27.dp))
+                }
+                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),onClick={onGo("settings")}) {
+                    Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
+                }
+            }
+        }
+    }
+}
