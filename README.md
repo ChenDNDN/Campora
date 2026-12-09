@@ -27,4 +27,6 @@ keytool -genkeypair -v -keystore campus-release.jks -alias campus -keyalg RSA -k
 base64 -w0 campus-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
 ```
 
-长期开发规范见 [CLAUDE.md](CLAUDE.md)。
+Debug APK：`./gradlew :app:assembleDebug`；GitHub Actions 同时运行单元测试、Lint 与产物验证。Debug 签名不保证跨构建覆盖升级。
+
+共享开发规范见 [AGENTS.md](AGENTS.md)，Claude 入口见 [CLAUDE.md](CLAUDE.md)，实时状态见 [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md)。
