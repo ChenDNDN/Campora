@@ -93,7 +93,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){section="外观"},
             SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){section="常用校区"},
             SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){section="数据管理"},
-            SettingEntry("关于",Icons.Default.Info,trailing="0.3.7"){section="关于"}
+            SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){section="关于"}
         )
     )
     val displayed=if(query.isBlank()) groups else {
@@ -156,7 +156,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 "关于" -> item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                        Text("0.3.7-native-preview",color=muted)
+                        Text(BuildConfig.VERSION_NAME,color=muted)
                         Text("原生迁移预览版。实时同步、提醒、QQ 登录、扫码、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
                     }
                 }

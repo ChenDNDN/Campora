@@ -1,3 +1,10 @@
+# 最新交接：版本与固定签名
+
+2026-12-09 | ChatGPT | chatgpt/stable-signing-versioning
+- 用户要求默认补丁 +1（1.0.9 后是 1.0.10）及稳定覆盖安装；新版本 1.0.1 / 2，关于页使用实际版本号。
+- PR #3 已合并，CI 48254911533 通过；本次新增版本检查、可信 main 固定签名发布与证书指纹门禁，PR 不再交付临时签名 APK。所有者需配置 Secrets，不能凭 APK 恢复旧私钥；真机升级未测试。
+- 读取 docs/SIGNING.md；新 PR CI 与 main 发布状态以 Actions 为准。
+
 # 开发交接
 
 2026-12-09 | ChatGPT（主开发者） | 分支 chatgpt/refine-drawer-and-search
