@@ -1,5 +1,7 @@
 # Campus Assistant — 长期开发指令
 
+> 协同流程（分支、PR、同步、交接）以 [AGENTS.md](AGENTS.md) 为准：ChatGPT 主导，Claude 辅助；Claude 使用 `claude/*` 分支并提交 PR，不得直接改 main、不得强制推送。
+
 项目所有者即产品负责人。开发者直接修改代码、构建、测试并交付 APK，不只给教程或方案。
 
 ## 固定参数
