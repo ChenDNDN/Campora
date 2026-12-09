@@ -15,19 +15,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
-private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val action:()->Unit)
+private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
 private val appIconVector: ImageVector by lazy {
     ImageVector.Builder(
@@ -99,7 +99,7 @@ private val appIconVector: ImageVector by lazy {
 }
 
 @Composable internal fun NativeSettings(
-    data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,vm:CampusViewModel,
+    data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit
 ) {
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
@@ -152,6 +152,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("学校统一身份认证",Icons.Default.Refresh){auth()}
         ),
         listOf(
+            SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
             SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
             SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
             SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
@@ -201,7 +202,7 @@ private val appIconVector: ImageVector by lazy {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
                         listOf("system" to "跟随系统","light" to "浅色","dark" to "深色").forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
-                            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).clickable{vm.theme(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).campusClickable{vm.theme(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
                                 if(mode==id) Icon(Icons.Default.Check,"已选中",tint=ink)
                             }
@@ -210,7 +211,6 @@ private val appIconVector: ImageVector by lazy {
                 }
                 "应用图标" -> item {
                     val context=LocalContext.current
-                    val haptic=LocalHapticFeedback.current
                     val activeOnDisk=remember(pageSection) { AppIconSwitcher.currentActive(context) }
                     val pendingApply=appIcon!=activeOnDisk
                     val cardSurface=if(dark) Color(0xFF1C1C1C) else Color.White
@@ -225,8 +225,7 @@ private val appIconVector: ImageVector by lazy {
                                             .clip(RoundedCornerShape(22.dp))
                                             .background(cardSurface)
                                             .border(if(selected) 2.dp else 1.dp,borderColor,RoundedCornerShape(22.dp))
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            .campusClickable {
                                                 vm.appIcon(option)
                                             }
                                             .padding(vertical=18.dp,horizontal=12.dp),
@@ -259,7 +258,7 @@ private val appIconVector: ImageVector by lazy {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
                         listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区").forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
-                            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).clickable{vm.campus(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min=60.dp).campusClickable{vm.campus(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
                                 if(campus==id) Icon(Icons.Default.Check,"已选中",tint=ink)
                             }
@@ -290,11 +289,11 @@ private val appIconVector: ImageVector by lazy {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape).background(panel).clickable{back()},contentAlignment=Alignment.Center) {
+            Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).background(panel).clickable{openSection("关于")},contentAlignment=Alignment.Center) {
+            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).background(panel).campusClickable{openSection("关于")},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.Info,"关于",tint=ink,modifier=Modifier.size(25.dp))
             }
         }
@@ -330,7 +329,7 @@ private val appIconVector: ImageVector by lazy {
                         scaleY=0.7f+0.3f*searchExpansion
                         translationX=size.width*(1f-searchExpansion)*0.35f
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                    .clickable(enabled=searching && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
+                    .campusClickable(enabled=searching && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
@@ -344,7 +343,11 @@ private val appIconVector: ImageVector by lazy {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(29.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(29.dp))) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
-            Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(onClick=e.action).padding(horizontal=17.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            val actionModifier=if(e.checked!=null) Modifier.toggleable(
+                value=e.checked,role=Role.Switch,interactionSource=rememberCampusPressSource(),
+                indication=LocalIndication.current,onValueChange={e.action()}
+            ) else Modifier.campusClickable(onClick=e.action)
+            Row(Modifier.fillMaxWidth().heightIn(min=59.dp).then(actionModifier).padding(horizontal=17.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(e.icon,null,tint=ink,modifier=Modifier.size(25.dp))
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
@@ -353,7 +356,8 @@ private val appIconVector: ImageVector by lazy {
                 }
                 if(e.trailing.isNotEmpty()) Text(e.trailing,fontSize=14.sp,color=muted,modifier=Modifier.padding(start=6.dp))
                 Spacer(Modifier.width(7.dp))
-                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+                if(e.checked!=null) Switch(checked=e.checked,onCheckedChange=null)
+                else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
             }
         }
     }

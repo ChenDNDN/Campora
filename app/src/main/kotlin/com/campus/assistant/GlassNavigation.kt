@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -26,8 +27,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,7 +99,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
     )).statusBarsPadding().height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
         Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
-            .background(pill).clickable(role=Role.Button,onClick=onMenu)
+            .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
             val color=MaterialTheme.colorScheme.onSurface
             Canvas(Modifier.size(24.dp)) {
@@ -111,12 +110,12 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         Box(Modifier.align(Alignment.TopEnd)) {
             Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill),
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick={onGo("rooms")}) { Icon(Icons.Default.Search,"搜索空闲教室") }
-                IconButton(onClick={expanded=true}) { Icon(Icons.Default.MoreVert,"更多操作") }
+                IconButton(interactionSource=rememberCampusPressSource(),onClick={onGo("rooms")}) { Icon(Icons.Default.Search,"搜索空闲教室") }
+                IconButton(interactionSource=rememberCampusPressSource(),onClick={expanded=true}) { Icon(Icons.Default.MoreVert,"更多操作") }
             }
             DropdownMenu(expanded,{expanded=false}) {
                 listOf("grades" to "成绩查询","exams" to "考试安排","assignments" to "学校作业","map" to "校园地图","bus" to "校际班车").forEach { (id,label) ->
-                    DropdownMenuItem(text={Text(label)},onClick={expanded=false;onGo(id)})
+                    DropdownMenuItem(interactionSource=rememberCampusPressSource(),text={Text(label)},onClick={expanded=false;onGo(id)})
                 }
             }
         }
@@ -139,7 +138,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     val textOpacity=(progress*1.6f).coerceIn(0f,1f)
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
     val buttonAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
-    val density=LocalDensity.current
     val closeLatest by rememberUpdatedState(onClose)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
     Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
@@ -158,7 +156,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                 Box(Modifier.height(62.dp),contentAlignment=Alignment.CenterStart) {
                     Row(Modifier.widthIn(max=230.dp).fillParentMaxWidth(0.64f).height(56.dp)
                         .clip(RoundedCornerShape(50))
-                        .clickable(enabled=interactive,role=Role.Button){onGo(id)}
+                        .campusClickable(enabled=interactive,role=Role.Button){onGo(id)}
                         .padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically) {
                         BottomGlyph(id,false,ink)
                         Spacer(Modifier.width(20.dp))
@@ -170,7 +168,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             items(other.filter { it.second.contains(query,true) }) { (id,label) ->
                 Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
                     Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
-                        .clickable(enabled=interactive,role=Role.Button){onGo(id)}
+                        .campusClickable(enabled=interactive,role=Role.Button){onGo(id)}
                         .padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
                         Text(label,fontSize=18.sp,color=ink,fontWeight=FontWeight.Normal)
                     }
@@ -183,32 +181,42 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             .height(safeBottom+88.dp)
             .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*buttonAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .graphicsLayer {
-                alpha=buttonAlpha
-                translationY=with(density){(8.dp*(1f-buttonAlpha)).toPx()}
-                scaleX=0.96f+0.04f*buttonAlpha
-                scaleY=0.96f+0.04f*buttonAlpha
-            }
-            .blur(8.dp*(1f-buttonAlpha))
+            .graphicsLayer { alpha=buttonAlpha }
             .navigationBarsPadding().padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            Surface(onClick=onClose,enabled=interactive,shape=RoundedCornerShape(50),color=MaterialTheme.colorScheme.primary) {
-                Row(Modifier.height(52.dp).padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowBack,"返回当前页面")
-                    Spacer(Modifier.width(10.dp))
-                    Text("返回",fontSize=16.sp,fontWeight=FontWeight.Medium)
-                }
+            val returnSource=rememberCampusPressSource()
+            val returnPressed by returnSource.collectIsPressedAsState()
+            val primaryColor=MaterialTheme.colorScheme.primary
+            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50))
+                .background(primaryColor)
+                .background(if(returnPressed) Color.Black.copy(alpha=0.13f) else Color.Transparent)
+                .clickable(enabled=interactive,role=Role.Button,interactionSource=returnSource,indication=null,onClick=onClose)
+                .padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
+                val foreground=MaterialTheme.colorScheme.onPrimary
+                Icon(Icons.Default.ArrowBack,"返回当前页面",tint=foreground)
+                Spacer(Modifier.width(10.dp))
+                Text("返回",fontSize=16.sp,fontWeight=FontWeight.Medium,color=foreground)
             }
             Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),enabled=interactive,onClick={searching=!searching;if(!searching)query=""}) {
+                DrawerFooterButton(interactive,light,{searching=!searching;if(!searching)query=""}) {
                     Icon(Icons.Outlined.Search,"搜索菜单",tint=ink,modifier=Modifier.size(27.dp))
                 }
-                IconButton(modifier=Modifier.width(56.dp).fillMaxHeight(),enabled=interactive,onClick={onGo("settings")}) {
+                DrawerFooterButton(interactive,light,{onGo("settings")}) {
                     Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
                 }
             }
         }
     }
+}
+
+@Composable private fun DrawerFooterButton(enabled:Boolean,light:Boolean,onClick:()->Unit,content:@Composable ()->Unit) {
+    val source=rememberCampusPressSource()
+    val pressed by source.collectIsPressedAsState()
+    val overlay=if(light) Color.Black.copy(alpha=0.10f) else Color.White.copy(alpha=0.12f)
+    Box(Modifier.width(56.dp).fillMaxHeight().clip(CircleShape)
+        .background(if(pressed) overlay else Color.Transparent)
+        .clickable(enabled=enabled,role=Role.Button,interactionSource=source,indication=null,onClick=onClick),
+        contentAlignment=Alignment.Center) { content() }
 }

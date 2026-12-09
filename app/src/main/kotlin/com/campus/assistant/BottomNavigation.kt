@@ -2,10 +2,7 @@ package com.campus.assistant
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
@@ -66,18 +63,15 @@ private val destinations = listOf(
     ) {
         destinations.forEach { item ->
             val active = selected==item.route
-            val interaction=remember { MutableInteractionSource() }
+            val interaction=rememberCampusPressSource()
             val pressed by interaction.collectIsPressedAsState()
-            val scale by animateFloatAsState(if(pressed) 0.88f else 1f,spring(dampingRatio=0.64f,stiffness=520f),label="tab press")
-            val pillScale by animateFloatAsState(if(active) 1f else 0.84f,spring(dampingRatio=0.72f,stiffness=480f),label="selection")
             val pill by animateColorAsState(
-                if(active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                if(active || pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
                 animationSpec=spring(), label="navigation pill"
             )
             Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                 Box(
                     Modifier.width(74.dp).height(48.dp)
-                        .graphicsLayer { scaleX=scale*pillScale; scaleY=scale*pillScale }
                         .clip(RoundedCornerShape(50))
                         .background(pill)
                         .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})

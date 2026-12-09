@@ -3,6 +3,7 @@ package com.campus.assistant
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.annotation.DrawableRes
 
 /**
@@ -88,19 +89,25 @@ object AppIconSwitcher {
         return runCatching {
             val pm = context.packageManager
             val pkg = context.packageName
-            pm.setComponentEnabledSetting(
-                ComponentName(pkg, transition.enableAlias),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
-            transition.disableAliases.forEach { alias ->
-                pm.setComponentEnabledSetting(
-                    ComponentName(pkg, alias),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
+            if(Build.VERSION.SDK_INT>=33) {
+                pm.setComponentEnabledSettings(
+                    listOf(PackageManager.ComponentEnabledSetting(
+                        ComponentName(pkg, transition.enableAlias),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
+                    )) + transition.disableAliases.map { alias ->
+                        PackageManager.ComponentEnabledSetting(ComponentName(pkg,alias),
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP)
+                    }
                 )
+            } else {
+                pm.setComponentEnabledSetting(ComponentName(pkg,transition.enableAlias),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,PackageManager.DONT_KILL_APP)
+                transition.disableAliases.forEach { alias ->
+                    pm.setComponentEnabledSetting(ComponentName(pkg,alias),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP)
+                }
             }
             true
-        }.getOrDefault(false)
+        }.getOrElse { staged=target; false }
     }
 }
