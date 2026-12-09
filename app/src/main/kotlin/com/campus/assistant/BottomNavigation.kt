@@ -39,6 +39,7 @@ private val destinations = listOf(
     BottomDestination("services","校园服务")
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusBottomNav(route:String, onSelect:(String)->Unit) {
     val selected = when(route) {
         "home" -> "home"
@@ -55,7 +56,7 @@ private val destinations = listOf(
         Row(
         Modifier.fillMaxWidth()
             .background(bg)
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
             .height(62.dp)
             .padding(horizontal=18.dp)
             .selectableGroup(),

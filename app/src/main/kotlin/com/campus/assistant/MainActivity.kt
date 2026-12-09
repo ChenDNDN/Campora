@@ -159,7 +159,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=Color(0xFF101010),surface=Color(0xFF101010),surfaceVariant=Color(0xFF292929),onSurface=Color(0xFFF1F1F1),onBackground=Color(0xFFF1F1F1),onSurfaceVariant=Color(0xFFBBBBBB),outlineVariant=Color(0xFF353535)) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
     MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
 }
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable fun CampusApp(vm:CampusViewModel,mode:String) {
     val data by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
     val campus by vm.campus.collectAsStateWithLifecycle()

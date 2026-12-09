@@ -91,13 +91,14 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit) {
     val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
-    )).statusBarsPadding().height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
+    )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
         Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
             .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
@@ -122,6 +123,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlassMenu(routes:Map<String,String>,progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -130,8 +132,8 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     val light=bg==Color.White
     val capsule=if(light) Color.White.copy(alpha=0.96f) else Color(0xFF303030).copy(alpha=0.96f)
     val capsuleBorder=if(light) Color(0xFFE9E9E9) else Color(0xFF494949)
-    val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+    val safeBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     val primary=listOf("home" to "主页","schedule" to "课程表","services" to "更多")
     val other=routes.filterKeys { it !in listOf("home","schedule","services","settings") }.toList()
     val interactive=progress>=0.995f
@@ -182,7 +184,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*buttonAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .graphicsLayer { alpha=buttonAlpha }
-            .navigationBarsPadding().padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             val returnSource=rememberCampusPressSource()
             val returnPressed by returnSource.collectIsPressedAsState()
