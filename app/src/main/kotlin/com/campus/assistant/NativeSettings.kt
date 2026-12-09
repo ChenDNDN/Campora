@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
@@ -119,8 +120,8 @@ private val appIconVector: ImageVector by lazy {
     var imePeak by remember { mutableIntStateOf(0) }
     var searchHadFocus by remember { mutableStateOf(false) }
     var closeRequested by remember { mutableStateOf(false) }
-    // Both X and native keyboard dismissal converge at the actual IME hide
-    // transition. The same state drives the width, alpha, scale and translation.
+    var hadSoftIme by remember { mutableStateOf(false) }
+    val keyboardExtent=maxOf(imePeak,imeBottom,imeSource,imeTarget)
     fun finishSearchClose() {
         if(!searching) return
         searching=false
@@ -130,32 +131,33 @@ private val appIconVector: ImageVector by lazy {
         query=""
         focusManager.clearFocus(force=true)
     }
+    // Both paths wait for the same native IME inset timeline. X is only a hide request.
     fun closeSearch() {
         if(!searching || closeRequested) return
-        if(imeBottom>0 || imeTarget>0) {
+        if(keyboardExtent>0) {
             closeRequested=true
             keyboard?.hide()
-        } else {
-            finishSearchClose()
-        }
+        } else finishSearchClose()
     }
     LaunchedEffect(searching,imeBottom,imeSource,imeTarget) {
         if(searching) {
-            imePeak=maxOf(imePeak,imeBottom,imeSource)
-            if(imePeak>0 && (imeTarget==0 && (imeSource>0 || imeBottom==0) || imeBottom<imePeak)) {
-                finishSearchClose()
-            }
+            imePeak=maxOf(imePeak,imeBottom,imeSource,imeTarget)
+            if(imeBottom>0 || imeTarget>0) hadSoftIme=true
+            if(hadSoftIme && imeBottom==0 && imeTarget==0) finishSearchClose()
         }
     }
-    // A hardware keyboard or a rejected IME hide must not strand the X button.
     LaunchedEffect(closeRequested) {
         if(closeRequested) {
-            kotlinx.coroutines.delay(500)
-            if(closeRequested) finishSearchClose()
+            kotlinx.coroutines.delay(900)
+            // Retry is available if the OS rejected the hide, not an early independent close.
+            if(closeRequested) closeRequested=false
         }
     }
     LaunchedEffect(section) {
-        if(section.isNotEmpty() && searching) closeSearch()
+        if(section.isNotEmpty() && searching) {
+            keyboard?.hide()
+            finishSearchClose()
+        }
     }
     val dark=MaterialTheme.colorScheme.background!=Color.White
     val bg=if(dark) Color.Black else Color.White
@@ -192,10 +194,15 @@ private val appIconVector: ImageVector by lazy {
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val searchExpansion by animateFloatAsState(
-        targetValue=if(searching) 1f else 0f,
-        animationSpec=tween(260),label="shared X-button search animation"
+    val fallbackExpansion by animateFloatAsState(
+        targetValue=if(searching && keyboardExtent==0 && !hadSoftIme) 1f else 0f,
+        animationSpec=tween(260),label="search without soft keyboard"
     )
+    val searchExpansion=when {
+        searching && keyboardExtent>0 -> imeSearchExpansion(imeBottom,keyboardExtent)
+        hadSoftIme || keyboardExtent>0 -> 0f
+        else -> fallbackExpansion
+    }
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -332,9 +339,9 @@ private val appIconVector: ImageVector by lazy {
                 BasicTextField(query,{query=it},singleLine=true,
                     modifier=Modifier.weight(1f).onFocusChanged {
                         if(it.isFocused && pageSection==section && !searching) {
-                            imePeak=0; closeRequested=false; searchHadFocus=true; searching=true
+                            imePeak=0; hadSoftIme=false; closeRequested=false; searchHadFocus=true; searching=true
                         }
-                        else if(searchHadFocus && searching) closeSearch()
+                        else if(searchHadFocus && searching && keyboardExtent==0 && !hadSoftIme) closeSearch()
                     },
                     textStyle=TextStyle(color=ink,fontSize=17.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
@@ -351,7 +358,7 @@ private val appIconVector: ImageVector by lazy {
                         scaleY=0.7f+0.3f*searchExpansion
                         translationX=size.width*(1f-searchExpansion)*0.35f
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                    .campusClickable(enabled=searching && !closeRequested && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
+                    .clickable(enabled=searching && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
