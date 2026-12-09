@@ -2,6 +2,7 @@ package com.campus.assistant
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -14,10 +15,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,17 +45,61 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
-private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val action:()->Unit)
+private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val action:()->Unit)
+
+private val appIconVector: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "AppIconSetting",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(7.5f, 3.5f)
+            lineTo(16.5f, 3.5f)
+            quadTo(20.5f, 3.5f, 20.5f, 7.5f)
+            lineTo(20.5f, 16.5f)
+            quadTo(20.5f, 20.5f, 16.5f, 20.5f)
+            lineTo(7.5f, 20.5f)
+            quadTo(3.5f, 20.5f, 3.5f, 16.5f)
+            lineTo(3.5f, 7.5f)
+            quadTo(3.5f, 3.5f, 7.5f, 3.5f)
+            close()
+        }
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(12f, 8.2f)
+            curveTo(9.9f, 8.2f, 8.2f, 9.9f, 8.2f, 12f)
+            curveTo(8.2f, 14.1f, 9.9f, 15.8f, 12f, 15.8f)
+            curveTo(14.1f, 15.8f, 15.8f, 14.1f, 15.8f, 12f)
+            curveTo(15.8f, 9.9f, 14.1f, 8.2f, 12f, 8.2f)
+            close()
+        }
+    }.build()
+}
 
 @Composable internal fun NativeSettings(
-    data:JSONObject,mode:String,campus:String,vm:CampusViewModel,
+    data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit
 ) {
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
@@ -100,16 +151,16 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             SettingEntry("账户",Icons.Default.AccountCircle,trailing=data.optString("nickname").ifBlank{"未登录"}){openSection("账户")},
             SettingEntry("学校统一身份认证",Icons.Default.Refresh){auth()}
         ),
-        listOf(SettingEntry("常规",Icons.Default.Settings,"界面、显示与常用校区"){openSection("常规")}),
         listOf(
             SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
+            SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
             SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
             SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")},
             SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
         )
     )
     val displayed=if(query.isBlank()) groups else {
-        val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
+        val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
             if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",Icons.Default.List,action=importBackup))
             if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",Icons.Default.Share,action=exportBackup))
@@ -146,10 +197,6 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,"通过浏览器完成登录",action=auth)),panel,outline,ink,muted) }
                     item { Text("已导入昵称：${data.optString("nickname").ifBlank{"未提供"}}\nQQ 登录与原生账户同步尚未迁移。",color=muted,fontSize=14.sp) }
                 }
-                "常规" -> item { SettingsGroup(listOf(
-                    SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
-                    SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")}
-                ),panel,outline,ink,muted) }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
                         listOf("system" to "跟随系统","light" to "浅色","dark" to "深色").forEachIndexed { i,(id,label) ->
@@ -159,6 +206,53 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                                 if(mode==id) Icon(Icons.Default.Check,"已选中",tint=ink)
                             }
                         }
+                    }
+                }
+                "应用图标" -> item {
+                    val context=LocalContext.current
+                    val haptic=LocalHapticFeedback.current
+                    val activeOnDisk=remember(pageSection) { AppIconSwitcher.currentActive(context) }
+                    val pendingApply=appIcon!=activeOnDisk
+                    val cardSurface=if(dark) Color(0xFF1C1C1C) else Color.White
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp)).padding(16.dp)) {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                                AppIconOption.entries.forEach { option ->
+                                    val selected=appIcon==option
+                                    val borderColor by animateColorAsState(if(selected) ink else outline,label="iconOptionBorder")
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(cardSurface)
+                                            .border(if(selected) 2.dp else 1.dp,borderColor,RoundedCornerShape(22.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                vm.appIcon(option)
+                                            }
+                                            .padding(vertical=18.dp,horizontal=12.dp),
+                                        horizontalAlignment=Alignment.CenterHorizontally
+                                    ) {
+                                        Image(
+                                            painter=painterResource(option.previewRes),
+                                            contentDescription="${option.label}应用图标",
+                                            contentScale=ContentScale.Crop,
+                                            modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(1.dp,outline.copy(alpha=0.6f),RoundedCornerShape(22.dp))
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                            Text(option.label,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
+                                            if(selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if(pendingApply) "已选择「${appIcon.label}」图标，返回桌面后生效；部分桌面可能需要几秒刷新。"
+                            else "选择后将在返回桌面时更新桌面图标；部分桌面可能需要几秒刷新。",
+                            color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=6.dp)
+                        )
                     }
                 }
                 "常用校区" -> item {
@@ -180,6 +274,12 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 }
                 "关于" -> item {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Image(
+                            painter=painterResource(appIcon.previewRes),
+                            contentDescription="Campus Assistant 图标",
+                            contentScale=ContentScale.Crop,
+                            modifier=Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).border(1.dp,outline,RoundedCornerShape(16.dp))
+                        )
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
                         Text("原生迁移预览版。实时同步、提醒、QQ 登录、扫码、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)

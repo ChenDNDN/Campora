@@ -80,8 +80,10 @@ class CampusRepository(private val context: Context) {
     val data = _data.asStateFlow()
     val theme = context.settings.data.map { it[stringPreferencesKey("theme")] ?: "system" }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
     suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
+    suspend fun setAppIcon(value:AppIconOption) { context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id } }
     suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
     suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
     suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
@@ -107,6 +109,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val data = repo.data
     val theme = repo.theme.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"system")
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
+    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
     private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()
@@ -114,6 +117,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run { repo.setCampus(value) }
+    fun appIcon(value:AppIconOption) { AppIconSwitcher.stage(value); run { repo.setAppIcon(value) } }
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
     fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份（未认证）" } }

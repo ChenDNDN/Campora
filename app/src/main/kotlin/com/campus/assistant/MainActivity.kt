@@ -79,6 +79,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { CampusApp() }
     }
+
+    override fun onStop() {
+        super.onStop()
+        AppIconSwitcher.applyStagedIfNeeded(applicationContext)
+    }
 }
 private val brand = Color(0xFF003399)
 private val routes = linkedMapOf("home" to "Campus Assistant", "schedule" to "课程表", "grades" to "成绩查询", "exams" to "考试安排", "assignments" to "学校作业", "rooms" to "空闲教室", "map" to "校园地图", "bus" to "校际班车", "services" to "校园服务", "weather" to "天气缓存", "personal" to "个人记录", "settings" to "设置")
@@ -109,6 +114,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable fun CampusApp(vm:CampusViewModel = viewModel()) {
     val data by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
     val mode by vm.theme.collectAsStateWithLifecycle(); val campus by vm.campus.collectAsStateWithLifecycle()
+    val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     val nav = rememberNavController(); val entry by nav.currentBackStackEntryAsState(); val route = entry?.destination?.route ?: "home"
     val context = LocalContext.current; val scope = rememberCoroutineScope()
@@ -265,7 +271,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Box(Modifier.fillMaxSize().imePadding().pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
-                    NativeSettings(data,mode,campus,vm,
+                    NativeSettings(data,mode,campus,appIcon,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings)
                 }

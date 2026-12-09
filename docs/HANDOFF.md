@@ -1,3 +1,15 @@
+# 最新交接 1.0.4
+
+2026-12-10 | Claude（经所有者授权直接合并 main） | claude/app-icon-switcher-1.0.4 -> main
+- 基于 `main` `7727a93`，所有者已配置完成 5 项固定签名仓库 Secrets，并明确授权本次直接合并 `main` 触发正式发布构建。
+- 修改内容：
+  - 将所有者提供的两套品牌图标生成为完整 Adaptive Icon（`#101917` 深色默认 / `#F6F4EF` 浅色背景、66dp 安全区前景、`monochrome` 单色层、`mdpi`–`xxxhdpi` 回退与 `drawable-nodpi` 预览图）。
+  - `AndroidManifest.xml` 拆分为 `.LauncherDark`（默认启用）与 `.LauncherLight` 两个 `activity-alias`，新增 `AppIcon.kt`（DataStore 持久化 + `onStop()` 延迟切换，先启用新别名再禁用旧别名）。
+  - `NativeSettings.kt` 移除「常规」入口及子页，在「外观」下方新增独立「应用图标」入口与并排卡片子页，支持底部搜索；「关于」页顶部联动显示当前图标。
+  - 版本递增至 `1.0.4` / `versionCode = 5`，新增 `AppIconTest`。
+- 实际测试结果：本地无 Android SDK，编译/Lint/单测/固定签名验证均以本次推送 `main` 后的 GitHub Actions 为准；iQOO 13 / OriginOS 真机图标渲染、切换延迟与首次固定签名迁移**未测试**。
+- 已知提醒：从历史随机 Debug 签名包迁移至本固定签名版需先应用内导出备份并一次性卸载旧版；更换 `activity-alias` 可能使部分桌面已有快捷方式图标延迟刷新或需重放。
+
 # 最新交接 1.0.3
 
 2026-12-09 | ChatGPT | chatgpt/settings-motion-1.0.3
