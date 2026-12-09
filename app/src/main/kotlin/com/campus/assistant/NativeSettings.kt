@@ -61,41 +61,24 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val imeBottom=WindowInsets.ime.getBottom(LocalDensity.current)
-    val imeVisible=imeBottom>0
     var imePeak by remember { mutableIntStateOf(0) }
-    var closingSearch by remember { mutableStateOf(false) }
-    var imeDrivenCloseComplete by remember { mutableStateOf(false) }
     var searchHadFocus by remember { mutableStateOf(false) }
-    // Both X and system keyboard dismissal converge on the same IME-driven progress.
-    fun finishSearch() {
-        imeDrivenCloseComplete=imePeak>0
+    // The X-button transition is the canonical close animation. IME dismissal
+    // requests exactly the same state change rather than scaling by IME height.
+    fun closeSearch() {
+        if(!searching) return
         searching=false
-        closingSearch=false
         searchHadFocus=false
         imePeak=0
         query=""
         focusManager.clearFocus(force=true)
-    }
-    fun closeSearch() {
-        if(!searching) return
-        if(imeVisible || imePeak>0) {
-            if(!closingSearch) {
-                closingSearch=true
-                keyboard?.hide()
-            }
-            // Insets, not the button click, drive the collapse.
-            if(!imeVisible) finishSearch()
-        } else {
-            keyboard?.hide()
-            finishSearch()
-        }
+        keyboard?.hide()
     }
     LaunchedEffect(searching,imeBottom) {
         if(searching) {
             if(imeBottom>imePeak) imePeak=imeBottom
-            if(imePeak>0 && imeBottom<imePeak) closingSearch=true
-            if(imePeak>0 && imeBottom==0) finishSearch()
-            else if(imeBottom>=imePeak && imeBottom>0) closingSearch=false
+            // Trigger at the beginning of a downward IME animation, not its end.
+            else if(imePeak>0 && imeBottom<imePeak) closeSearch()
         }
     }
     LaunchedEffect(section) {
@@ -135,10 +118,10 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val fallbackExpansion by animateFloatAsState(if(searching) 1f else 0f,tween(260),label="search expansion")
-    // Use actual IME height during either closing path, with a fallback for hardware keyboards.
-    val searchExpansion=if(imePeak>0 && searching) (imeBottom.toFloat()/imePeak).coerceIn(0f,1f)
-        else if(imeDrivenCloseComplete && !searching) 0f else fallbackExpansion
+    val searchExpansion by animateFloatAsState(
+        targetValue=if(searching) 1f else 0f,
+        animationSpec=tween(260),label="shared X-button search animation"
+    )
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -228,7 +211,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 BasicTextField(query,{query=it},singleLine=true,
                     modifier=Modifier.weight(1f).onFocusChanged {
                         if(it.isFocused && pageSection==section && !searching) {
-                            imeDrivenCloseComplete=false; searchHadFocus=true; searching=true
+                            imePeak=0; searchHadFocus=true; searching=true
                         }
                         else if(searchHadFocus && searching) closeSearch()
                     },
@@ -247,7 +230,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                         scaleY=0.7f+0.3f*searchExpansion
                         translationX=size.width*(1f-searchExpansion)*0.35f
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                    .clickable(enabled=searching && !closingSearch && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
+                    .clickable(enabled=searching && pageSection==section){closeSearch()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
