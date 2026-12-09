@@ -259,7 +259,7 @@ class _AssistantShellState extends State<AssistantShell> {
                   duration: const Duration(milliseconds: 220),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _drawerOpen = false),
+                    onTap: () => _navigate('home'),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                       child: ColoredBox(
@@ -280,9 +280,9 @@ class _AssistantShellState extends State<AssistantShell> {
               child: IgnorePointer(
                 ignoring: !_drawerOpen,
                 child: _NavigationPanel(
-                  currentPage: _page,
                   onNavigate: _navigate,
                   onNewChat: _newChat,
+                  onBlankTap: () => _navigate('home'),
                   onSettings: () => setState(() {
                     _drawerOpen = false;
                     _settingsOpen = true;
@@ -653,15 +653,15 @@ class _Composer extends StatelessWidget {
 
 class _NavigationPanel extends StatefulWidget {
   const _NavigationPanel({
-    required this.currentPage,
     required this.onNavigate,
     required this.onNewChat,
+    required this.onBlankTap,
     required this.onSettings,
   });
 
-  final String currentPage;
   final ValueChanged<String> onNavigate;
   final VoidCallback onNewChat;
+  final VoidCallback onBlankTap;
   final VoidCallback onSettings;
 
   @override
@@ -686,10 +686,13 @@ class _NavigationPanelState extends State<_NavigationPanel> {
             item.title.toLowerCase().contains(_query.trim().toLowerCase()))
         .toList();
 
-    return Material(
-      color: scheme.surface,
-      child: SafeArea(
-        child: Column(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onBlankTap,
+      child: Material(
+        color: scheme.surface,
+        child: SafeArea(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Padding(
@@ -791,17 +794,50 @@ class _NavigationPanelState extends State<_NavigationPanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: <Widget>[
                   for (final item in matches)
-                    ListTile(
-                      dense: true,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 7,
                       ),
-                      selected: widget.currentPage == item.id,
-                      selectedTileColor: scheme.surfaceContainerHighest,
-                      leading: Icon(item.icon, size: 21),
-                      title: Text(item.title),
-                      subtitle: Text(item.description),
-                      onTap: () => widget.onNavigate(item.id),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          SizedBox(
+                            width: 42,
+                            child: Icon(
+                              item.icon,
+                              size: 21,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => widget.onNavigate(item.id),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 7,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(item.title),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.description,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -819,6 +855,7 @@ class _NavigationPanelState extends State<_NavigationPanel> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
