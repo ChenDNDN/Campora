@@ -111,11 +111,11 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         Box(Modifier.align(Alignment.TopEnd)) {
             Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill),
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(interactionSource=rememberCampusPressSource(),onClick={onGo("rooms")}) { Icon(Icons.Default.Search,"搜索空闲教室") }
+                IconButton(interactionSource=rememberCampusPressSource(),onClick={onGo("search")}) { Icon(Icons.Default.Search,"搜索功能") }
                 IconButton(interactionSource=rememberCampusPressSource(),onClick={expanded=true}) { Icon(Icons.Default.MoreVert,"更多操作") }
             }
             DropdownMenu(expanded,{expanded=false}) {
-                listOf("grades" to "成绩查询","exams" to "考试安排","assignments" to "学校作业","map" to "校园地图","bus" to "校际班车").forEach { (id,label) ->
+                (BusinessNavigation.groups.map { it.route to it.title }+listOf("settings" to "设置")).forEach { (id,label) ->
                     DropdownMenuItem(interactionSource=rememberCampusPressSource(),text={Text(label)},onClick={expanded=false;onGo(id)})
                 }
             }
@@ -124,7 +124,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusGlassMenu(routes:Map<String,String>,progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
+@Composable internal fun CampusGlassMenu(progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val ink=MaterialTheme.colorScheme.onSurface
@@ -134,8 +134,8 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     val capsuleBorder=if(light) Color(0xFFE9E9E9) else Color(0xFF494949)
     val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    val primary=listOf("home" to "主页","schedule" to "课程表","services" to "更多")
-    val other=routes.filterKeys { it !in listOf("home","schedule","services","settings") }.toList()
+    val primary=BusinessNavigation.tabs.map { it.route to it.title }
+    val groups=if(searching) listOf("搜索结果" to BusinessNavigation.search(query).map { it.route }) else BusinessNavigation.drawerGroups
     val interactive=progress>=0.995f
     val textOpacity=(progress*1.6f).coerceIn(0f,1f)
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
@@ -154,7 +154,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                 OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(bottom=12.dp),
                     singleLine=true,placeholder={Text("搜索功能")},shape=RoundedCornerShape(28.dp))
             }
-            items(primary.filter { it.second.contains(query,true) }) { (id,label) ->
+            items(if(searching) emptyList() else primary) { (id,label) ->
                 Box(Modifier.height(62.dp),contentAlignment=Alignment.CenterStart) {
                     Row(Modifier.widthIn(max=230.dp).fillParentMaxWidth(0.64f).height(56.dp)
                         .clip(RoundedCornerShape(50))
@@ -166,13 +166,16 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                     }
                 }
             }
-            item { Text("校园与学习",Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
-            items(other.filter { it.second.contains(query,true) }) { (id,label) ->
-                Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
-                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
-                        .campusClickable(enabled=interactive,role=Role.Button){onGo(id)}
-                        .padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
-                        Text(label,fontSize=18.sp,color=ink,fontWeight=FontWeight.Normal)
+            groups.forEach { (label,ids) ->
+                item { Text(label,Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
+                if(ids.isEmpty()) item { Text("没有匹配的功能",Modifier.padding(start=30.dp),color=ink) }
+                items(ids,key={it}) { id ->
+                    Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
+                        Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
+                            .campusClickable(enabled=interactive,role=Role.Button){onGo(id)}
+                            .padding(horizontal=18.dp),contentAlignment=Alignment.CenterStart) {
+                            Text(BusinessNavigation.titles.getValue(id),fontSize=18.sp,color=ink,fontWeight=FontWeight.Normal)
+                        }
                     }
                 }
             }

@@ -179,8 +179,12 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
             SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
             SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
-            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
-            SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")},
+            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")}
+        ),
+        listOf(
+            SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")}
+        ),
+        listOf(
             SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
         )
     )
@@ -220,7 +224,21 @@ private val appIconVector: ImageVector by lazy {
             verticalArrangement=Arrangement.spacedBy(30.dp)
         ) {
             if(pageSection.isEmpty()) {
-                items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
+                items(displayed) { group ->
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(query.isBlank()) {
+                            val heading=when(group.firstOrNull()?.title) {
+                                "账户"->"账户"
+                                "触觉反馈"->"应用偏好"
+                                "数据管理"->"数据管理"
+                                "关于"->"关于"
+                                else->""
+                            }
+                            if(heading.isNotBlank()) Text(heading,color=muted,fontSize=13.sp,modifier=Modifier.padding(start=12.dp))
+                        }
+                        SettingsGroup(group,panel,outline,ink,muted)
+                    }
+                }
                 if(displayed.isEmpty()) item { Text("没有匹配的设置",color=muted,modifier=Modifier.padding(16.dp)) }
             } else when(pageSection) {
                 "账户" -> {

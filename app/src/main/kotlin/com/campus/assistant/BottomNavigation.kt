@@ -36,17 +36,12 @@ private data class BottomDestination(val route:String,val label:String)
 private val destinations = listOf(
     BottomDestination("home","首页"),
     BottomDestination("schedule","课程表"),
-    BottomDestination("services","校园服务")
+    BottomDestination("services","更多")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusBottomNav(route:String, onSelect:(String)->Unit) {
-    val selected = when(route) {
-        "home" -> "home"
-        "schedule","grades","exams","assignments","rooms" -> "schedule"
-        "settings","personal" -> ""
-        else -> "services"
-    }
+    val selected=route
     val bg=MaterialTheme.colorScheme.background
     Column(Modifier.fillMaxWidth()) {
         // Only the transition above the bar is translucent. The bar and system
