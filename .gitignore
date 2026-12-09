@@ -8,6 +8,10 @@ local.properties
 
 scratch/
 *.base64
-local.properties
 .kotlin/
 *.hprof
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/

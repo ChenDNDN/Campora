@@ -19,3 +19,13 @@ PR #4 已合并（21f7ccbb8b0e8e42dd497d8649d6f6d884fe6b74），其 PR CI 482560
 
 ## 1.0.3
 1.0.2 已合并，临时 Debug 预览构建成功；新版本 1.0.3/4 修改菜单样式与设置动画，CI/真机验证待完成。固定签名状态待确认。
+
+
+## Flutter 预览版 0.1.0（独立应用）
+- 新增独立工程目录 `flutter/`，不覆盖 Kotlin 原生工程。
+- Android applicationId / namespace：`com.campus.assistant.flutter`；版本 0.1.0 / VersionCode 1。
+- 使用 Flutter + Dart 原生 Widget，ChatGPT 风格对话首页、侧栏、校园功能预览页、设置和主题切换。
+- 配色使用中性灰阶，不使用北邮蓝 `#003399`。
+- 真实学校认证、教务数据、地图迁移、班车实时信息和云同步尚未接入。
+- GitHub Actions 工作流：`.github/workflows/flutter-preview.yml`；Flutter analyze、widget tests、Debug APK 构建结果待本次 PR Actions 验证。
+- 本次真机安装与 iQOO 13 视觉验收尚未进行。

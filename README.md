@@ -1,32 +1,49 @@
 # Campus Assistant（校园助手）
 
-面向高校学生的原生 Android 校园服务应用，当前首个支持的学校为北京邮电大学。
+面向高校学生的校园学习与生活助手，当前首个支持的学校为北京邮电大学。
 
-- Application ID：`com.campus.assistant`
-- 版本：1.0.3（VersionCode 4，待固定签名发布）
-- 技术栈：Kotlin、Jetpack Compose、Material 3，无 WebView
+仓库并存两套可独立安装的 Android 工程：
 
-## 当前状态（1.0.3）
-本版本由历史项目“北邮小助手（原生预览 0.3.7）”迁移而来，是工程标准化版本，**不是**功能完整版本。
+| 工程 | 目录 | Android 包名 | 技术栈 | 定位 |
+|---|---|---|---|---|
+| Kotlin 原生版 | `app/` | `com.campus.assistant` | Kotlin、Jetpack Compose、Material 3 | 原生主工程 |
+| Flutter 预览版 | `flutter/` | `com.campus.assistant.flutter` | Flutter、Dart | 独立 UI 与交互预览 |
+
+两套工程使用不同包名，不会相互覆盖安装。Flutter 预览版不修改原生工程的包名、版本和签名配置。
+
+## Kotlin 原生版
+
+当前版本：1.0.3（VersionCode 4，待固定签名发布）。
+
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
-## 构建
-需要 JDK 17 与 Android SDK 36。
+需要 JDK 17 与 Android SDK 36：
 
-```
+```powershell
 ./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
 ./gradlew :app:assembleRelease
 ```
 
-未配置签名时 release 产物为未签名 APK，不可安装。签名通过环境变量 `CAMPUS_KEYSTORE_PATH`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`、`CAMPUS_KEY_PASSWORD` 提供；
-CI 使用仓库 Secrets `CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`、`CAMPUS_KEY_PASSWORD`。
+正式 APK 的固定签名规则见 [docs/SIGNING.md](docs/SIGNING.md)。
 
-生成密钥示例（密钥文件切勿提交）：
-```
-keytool -genkeypair -v -keystore campus-release.jks -alias campus -keyalg RSA -keysize 4096 -validity 36500
-base64 -w0 campus-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
+## Flutter 预览版
+
+当前版本：0.1.0（VersionCode 1）。使用 Flutter 原生 Widget 绘制，不使用 WebView。
+
+```powershell
+cd flutter
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+flutter build apk --debug
 ```
 
-Debug APK 仅用于 CI。正式 APK 只从可信 main 固定签名发布，未配置签名或证书不一致时禁止上传。版本默认补丁 +1、versionCode +1。详细配置见 [docs/SIGNING.md](docs/SIGNING.md)。
+Debug APK 路径：`flutter/build/app/outputs/flutter-apk/app-debug.apk`。
+
+预览版包含 ChatGPT 风格对话首页、侧栏导航、校园功能页面、主题切换和校区设置。学校认证、实时课表/成绩/考试/作业、教室查询、地图、班车、QQ 登录与云同步尚未接入。详细说明见 [docs/FLUTTER_PREVIEW.md](docs/FLUTTER_PREVIEW.md)。
+
+## 开发协作
 
 共享开发规范见 [AGENTS.md](AGENTS.md)，Claude 入口见 [CLAUDE.md](CLAUDE.md)，实时状态见 [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md)。

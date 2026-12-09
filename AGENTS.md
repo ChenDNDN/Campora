@@ -12,15 +12,18 @@
 
 ## 固定参数
 - 应用名 Campus Assistant（校园助手），工程名 CampusAssistant
-- Application ID / Namespace / 根包名：`com.campus.assistant`（永久固定，未经所有者明确要求不得修改）
+- Kotlin 原生工程（`app/`）的 Application ID / Namespace / 根包名固定为 `com.campus.assistant`。
+- 独立 Flutter 预览工程（`flutter/`）使用 `com.campus.assistant.flutter`；这是所有者明确批准的独立预览包名，不得写回或覆盖 Kotlin 原生工程。
 - 版本从 1.0.0 / VersionCode 1 开始，按下方版本规范递增
 - APK 文件名 `Campus-Assistant-<versionName>.apk`
 - 新应用图标不得采用北邮蓝 `#003399` 作为设计基础；独立品牌图标及新全局配色由所有者确认。暂保留已有 UI 主题与学校专属真实标识，勿将现有颜色误作新品牌决策。
 - compileSdk 36 / targetSdk 36 / minSdk 26；主要测试设备 iQOO 13（Android 16、OriginOS）
-- CI：GitHub Actions，Ubuntu 24.04、JDK 17、Gradle 8.13（使用仓库 Gradle Wrapper）、Android SDK 36
+- 原生 CI：GitHub Actions，Ubuntu 24.04、JDK 17、Gradle 8.13（使用仓库 Gradle Wrapper）、Android SDK 36。
+- Flutter 预览 CI：GitHub Actions + Flutter stable，独立执行 analyze、widget tests 与 Debug APK 构建。
 
 ## 技术约束
-- Kotlin + Jetpack Compose + Material 3 + Navigation Compose，MVVM / Repository / StateFlow / Coroutines；按实际需要使用 Retrofit、OkHttp、DataStore、Room、Coil
+- Kotlin 原生工程（`app/`）：Jetpack Compose + Material 3 + Navigation Compose，MVVM / Repository / StateFlow / Coroutines；按实际需要使用 Retrofit、OkHttp、DataStore、Room、Coil。
+- Flutter 预览工程（`flutter/`）：Flutter + Dart，使用 Flutter Widget 绘制界面；Android applicationId / namespace 为 `com.campus.assistant.flutter`，不得使用 WebView 或网页套壳。
 - 禁止 WebView、HTML/CSS/JS 渲染、Electron、Ionic、Capacitor、Cordova 等网页套壳；外部链接与认证流程使用系统浏览器 / Custom Tabs
 - 禁止继续使用“基础 ZIP + Python 字符串补丁”开发模式，直接修改 Kotlin / Gradle / 资源
 - 不引入不必要的依赖；不在主线程做网络或磁盘耗时操作
@@ -49,7 +52,8 @@
 - 每一批交付给用户的实际修改默认递增补丁版本，1.0.0 → 1.0.1 → … → 1.0.9 → 1.0.10；补丁号是整数，不按小数或十进制进位。只有所有者明确要求才切换主/次版本。
 - 每个新交付版本的 versionCode 在上一个已合并版本基础上 +1，不得重复使用或回退；同一版本修复 CI 的重试不重复递增。维护文档/CI 而不交付新 APK 时可保持版本。
 - 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campus-Assistant-<versionName>.apk。
-- applicationId 固定为 com.campus.assistant，所有正式交付 APK 使用同一份持久签名密钥。签名证书 SHA-256 必须与已固定基准一致，不能自动生成或替换签名。
+- Kotlin 原生正式 APK 的 applicationId 固定为 `com.campus.assistant`，正式交付使用同一份持久签名密钥，签名证书 SHA-256 必须与已固定基准一致。
+- Flutter 预览 APK 独立使用 `com.campus.assistant.flutter`，当前仅构建 Debug 预览产物；不与原生版共享 applicationId、签名基准或覆盖升级承诺。
 - 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 

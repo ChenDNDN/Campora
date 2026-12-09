@@ -32,3 +32,12 @@
 - 各当前路由打开侧栏均无选中底色；底栏主体纯色，渐变与真实模糊无硬边界。
 - 设置搜索关闭：系统返回、X、失焦及 IME 收起，搜索宽度与 X 同步恢复。
 - 设置首页及所有内部子页从右侧渐入，返回反向，常规→外观/校区→返回常规；验证快速连续点击及深浅主题。
+
+
+## Flutter 预览版（0.1.0，待 CI）
+- `cd flutter && flutter pub get`
+- `flutter analyze`
+- `flutter test`
+- `flutter build apk --debug`
+- GitHub Actions：`.github/workflows/flutter-preview.yml`，上传 Debug APK Artifact。
+- CI 结果、真机安装、iQOO 13 的手势/动画/键盘适配均待验证。

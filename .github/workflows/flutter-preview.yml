@@ -1,0 +1,61 @@
+name: Flutter Preview APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "flutter/**"
+      - ".github/workflows/flutter-preview.yml"
+      - "docs/FLUTTER_PREVIEW.md"
+  push:
+    branches: [main]
+    paths:
+      - "flutter/**"
+      - ".github/workflows/flutter-preview.yml"
+      - "docs/FLUTTER_PREVIEW.md"
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-\${{ runner.os }}-\${{ hashFiles('flutter/pubspec.lock') }}
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Resolve dependencies
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: flutter
+        run: flutter analyze
+
+      - name: Widget tests
+        working-directory: flutter
+        run: flutter test
+
+      - name: Build Android Debug APK
+        working-directory: flutter
+        run: flutter build apk --debug
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Campus-Assistant-Flutter-Preview-0.1.0
+          path: flutter/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

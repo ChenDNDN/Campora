@@ -1,5 +1,13 @@
 # Changelog
 
+## Flutter Preview 0.1.0（独立 Android 应用，CI 待验证）
+- 新增 `flutter/` Flutter + Dart 预览工程，原 Kotlin 工程 `app/` 与其包名、版本、签名保持不变。
+- Flutter Android applicationId / namespace：`com.campus.assistant.flutter`。
+- 新增 ChatGPT 风格对话首页、左侧导航菜单、校园功能预览页、设置、浅色/深色/跟随系统主题。
+- 使用中性灰阶视觉，不采用北邮蓝；界面使用 Flutter Widget，不使用 WebView。
+- 新增 Flutter analyze、widget tests 与 Debug APK 构建工作流。
+- 真实校园数据、认证、云同步和真机验收尚未完成。
+
 ## 1.0.3 (VersionCode 4) — 待 CI
 - 侧栏菜单不显示当前路由选中背景或特殊字重，保持按钮命中范围。
 - 底栏纯色主体不变，独立渐变由 16dp 扩至 36dp；真实模糊遮罩按底栏及系统栏高度单独计算。
