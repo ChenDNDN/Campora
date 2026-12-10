@@ -80,7 +80,7 @@ class CampusRepository(private val context: Context) {
     private val _data = MutableStateFlow(JSONObject())
     val data = _data.asStateFlow()
     val theme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
-    val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "bupt") }
+    internal val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "bupt") }
     suspend fun setSchool(value:String) {
         require(CampusSchools.find(value)!=null)
         context.settings.edit { it[stringPreferencesKey("school")]=value }
