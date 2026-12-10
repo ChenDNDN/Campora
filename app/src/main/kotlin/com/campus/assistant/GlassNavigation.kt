@@ -7,7 +7,6 @@ import android.graphics.RenderEffect as NativeEffect
 import android.graphics.Shader
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -18,9 +17,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -268,13 +264,10 @@ internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):Pop
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
     val drawerAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
     val listState=rememberCampusListState("drawer")
-    var verticalDrag by remember { mutableStateOf(false) }
-    val scrollAlpha by animateFloatAsState(
-        if(listState.isScrollInProgress || verticalDrag) 0f else 1f,
-        animationSpec=tween(if(listState.isScrollInProgress || verticalDrag) 130 else 190,easing=FastOutSlowInEasing),
-        label="drawer footer scroll fade")
-    val buttonAlpha=drawerAlpha*scrollAlpha
-    val footerEnabled=interactive && !verticalDrag && !listState.isScrollInProgress && scrollAlpha>0.98f
+    // Footer is independent of vertical list scrolling; only drawer opening
+    // and closing control its opacity. Direct button press feedback remains.
+    val buttonAlpha=drawerAlpha
+    val footerEnabled=interactive
     val closeLatest by rememberUpdatedState(onClose)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
     Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
@@ -282,20 +275,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):Pop
         LazyColumn(Modifier.fillMaxSize().graphicsLayer {
                 translationX=-(1f-progress)*size.width*0.38f
                 alpha=textOpacity
-            }.padding(horizontal=18.dp).pointerInput(Unit) {
-                awaitEachGesture {
-                    val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                    try {
-                        do {
-                            val event=awaitPointerEvent(PointerEventPass.Initial)
-                            val change=event.changes.firstOrNull { it.id==down.id } ?: break
-                            val delta=change.position-down.position
-                            if(kotlin.math.abs(delta.y)>viewConfiguration.touchSlop &&
-                                kotlin.math.abs(delta.y)>kotlin.math.abs(delta.x)) verticalDrag=true
-                        } while(change.pressed)
-                    } finally { verticalDrag=false }
-                }
-            },
+            }.padding(horizontal=18.dp),
             state=listState,
             userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
