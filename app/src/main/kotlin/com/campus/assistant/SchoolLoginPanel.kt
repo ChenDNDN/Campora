@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.sp
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text(label,Modifier.padding(start=20.dp),fontSize=16.sp,color=muted)
     OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
-        modifier=Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).semantics { contentDescription=label },
-        textStyle=LocalTextStyle.current.copy(fontSize=17.sp),
+        modifier=Modifier.fillMaxWidth().settingsRowHeight().semantics { contentDescription=label },
+        textStyle=LocalTextStyle.current.copy(fontSize=16.sp),
         shape=RoundedCornerShape(50),
         colors=OutlinedTextFieldDefaults.colors(
             focusedContainerColor=fill,unfocusedContainerColor=fill,disabledContainerColor=fill,
@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.sp
         SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
         SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
-            modifier=Modifier.fillMaxWidth().heightIn(min=54.dp),
+            modifier=Modifier.fillMaxWidth().settingsRowHeight(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),

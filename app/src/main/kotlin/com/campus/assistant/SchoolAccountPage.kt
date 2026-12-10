@@ -25,28 +25,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val SchoolRowHeight=58.dp
+internal val SchoolRowHeight=SettingsCapsule.smallHeight
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
-    val shape=RoundedCornerShape(24.dp)
-    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,24.dp)
-        .clip(shape).background(panel).border(.5.dp,outline,shape),content=content)
+    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {
-    Row(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).padding(horizontal=20.dp,vertical=14.dp),
+    Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
         verticalAlignment=Alignment.CenterVertically) {
-        Text(label,fontSize=17.sp,color=ink)
+        Text(label,fontSize=16.sp,color=ink)
         Spacer(Modifier.width(12.dp))
-        Text(value,Modifier.weight(1f),fontSize=17.sp,color=ink,textAlign=TextAlign.End)
+        Text(value,Modifier.weight(1f),fontSize=16.sp,color=ink,textAlign=TextAlign.End)
     }
 }
 @Composable internal fun SchoolChoiceRow(school:CampusSchool,panel:Color,outline:Color,ink:Color,muted:Color,
     enabled:Boolean=true,onClick:()->Unit) {
-    val shape=RoundedCornerShape(50)
-    Row(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).clip(shape).background(panel).border(1.dp,outline,shape)
-        .campusClickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=20.dp,vertical=14.dp),
+    val shape=RoundedCornerShape(SettingsCapsule.corner)
+    Row(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel).border(1.dp,outline,shape)
+        .campusClickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
         verticalAlignment=Alignment.CenterVertically) {
-        Text("学校",fontSize=17.sp,color=ink)
+        Text("学校",fontSize=16.sp,color=ink)
         Spacer(Modifier.weight(1f))
         Text(school.name,fontSize=16.sp,color=muted)
         Spacer(Modifier.width(8.dp))
@@ -94,11 +92,11 @@ internal val SchoolRowHeight=58.dp
             Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
         SchoolChoiceRow(school,panel,outline,ink,muted,!busy) { confirmSwitch=true }
-        val shape=RoundedCornerShape(50)
-        Box(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).clip(shape).background(panel)
+        val shape=RoundedCornerShape(SettingsCapsule.corner)
+        Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
-            .padding(16.dp),contentAlignment=Alignment.Center) {
-            Text("退出认证",fontSize=17.sp,color=if(busy) muted else danger)
+            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),contentAlignment=Alignment.Center) {
+            Text("退出认证",fontSize=16.sp,color=if(busy) muted else danger)
         }
         if(status.isNotBlank() && (status.contains("失败") || sessionState=="会话已过期" || sessionState=="在线状态待确认"))
             Text(status,fontSize=13.sp,color=muted)
@@ -124,11 +122,11 @@ internal val SchoolRowHeight=58.dp
         AccountCard(panel,outline) {
             CampusSchools.supported.forEachIndexed { i,school ->
                 if(i>0) HorizontalDivider(Modifier.padding(horizontal=16.dp),color=outline)
-                Row(Modifier.fillMaxWidth().heightIn(min=72.dp)
+                Row(Modifier.fillMaxWidth().settingsRowHeight()
                     .campusClickable(enabled=!busy,role=Role.Button) {
                         if(authenticated && school.id!=selected.id) pending=school else onSelect(school.id,false)
-                    }.padding(horizontal=18.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text(school.name,Modifier.weight(1f),fontSize=18.sp,color=ink)
+                    }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
+                    Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
                     if(selected.id==school.id) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
                 }
             }

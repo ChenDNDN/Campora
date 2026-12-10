@@ -25,6 +25,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import android.view.TextureView
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -95,10 +96,12 @@ private fun Context.appPermissionSettings() {
         Text("相机 · "+if(granted) "已授权" else "未授权",style=MaterialTheme.typography.titleMedium)
         Text("仅用于扫一扫，离开扫码页面后释放相机。")
         OutlinedButton(onClick={if(granted) context.appPermissionSettings() else launcher.launch(Manifest.permission.CAMERA)},
-            interactionSource=rememberCampusPressSource()) { Text(if(granted) "管理相机权限" else "申请相机权限") }
+            modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true),
+            shape=RoundedCornerShape(SettingsCapsule.corner),interactionSource=rememberCampusPressSource()) { Text(if(granted) "管理相机权限" else "申请相机权限") }
         Text("网络 · 普通权限，无需手动授权")
         Text("文件 · 通过系统文件选择器访问，无需全盘存储权限")
-        OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("打开系统应用权限设置") }
+        OutlinedButton(onClick={context.appPermissionSettings()},modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true),
+            shape=RoundedCornerShape(SettingsCapsule.corner),interactionSource=rememberCampusPressSource()) { Text("打开系统应用权限设置") }
     }
 }
 
@@ -206,23 +209,35 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }
                 var resumed by remember(view) { mutableStateOf(false) }
                 var previewReady by remember(view) { mutableStateOf(false) }
+                var earlyResult by remember(view) { mutableStateOf<String?>(null) }
+                var revealFinished by remember(view) { mutableStateOf(false) }
                 DisposableEffect(view,owner,active) {
                     val observer=LifecycleEventObserver { _,event ->
                         if(event==Lifecycle.Event.ON_RESUME && active) {
-                            previewReady=false;resumed=true;view.resume()
+                            previewReady=false;revealFinished=false;earlyResult=null
+                            // Warm up the decoding worker while the camera is still covered.
+                            view.decodeContinuous(object:BarcodeCallback {
+                                override fun barcodeResult(value:BarcodeResult) {
+                                    if(activeNow && earlyResult==null) earlyResult=value.text
+                                }
+                                override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
+                            })
+                            resumed=true;view.resume()
                         }
                         if(event==Lifecycle.Event.ON_PAUSE) {
-                            resumed=false;previewReady=false;view.pause()
+                            resumed=false;previewReady=false;revealFinished=false
+                            view.stopDecoding();view.pause()
                         }
                     }
                     owner.lifecycle.addObserver(observer)
-                    if(!active) { resumed=false;view.pause() }
-                    onDispose { owner.lifecycle.removeObserver(observer);view.pause() }
+                    if(!active) { resumed=false;view.stopDecoding();view.pause() }
+                    onDispose { owner.lifecycle.removeObserver(observer);view.stopDecoding();view.pause() }
                 }
                 LaunchedEffect(view,resumed,active) {
                     if(resumed && active) {
                         previewReady=false
-                        val stability=PreviewStability()
+                        // Sample after decoder startup, so any startup stalls keep the cover opaque.
+                        val stability=PreviewStability(minimumFrames=12,minimumSpanMs=330,maximumGapMs=110)
                         while(!previewReady) {
                             // BarcodeView owns its TextureView listener. Observe its actual
                             // frame timestamps without replacing the library's callbacks.
@@ -239,13 +254,18 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     animationSpec=tween(if(previewReady) 300 else 0,easing=FastOutSlowInEasing),label="camera reveal")
                 LaunchedEffect(view,previewReady,resumed,active) {
                     if(previewReady && resumed && active) {
-                        // Keep decoding from racing the initial visual reveal.
-                        delay(300)
-                        view.decodeSingle(object:BarcodeCallback {
-                            override fun barcodeResult(value:BarcodeResult) { if(activeNow) { result=value.text;view.pause() } }
-                            override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
-                        })
-                    } else view.stopDecoding()
+                        // Wait for the real animation to settle, not another decoder startup.
+                        snapshotFlow { blackAlpha }.first { it<=0.001f }
+                        revealFinished=true
+                    }
+                }
+                LaunchedEffect(view,earlyResult,revealFinished,resumed,active) {
+                    val value=earlyResult
+                    if(value!=null && revealFinished && resumed && active) {
+                        view.stopDecoding()
+                        result=value
+                        view.pause()
+                    }
                 }
                 AndroidView(factory={view},modifier=Modifier.fillMaxSize())
                 if(blackAlpha>0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))

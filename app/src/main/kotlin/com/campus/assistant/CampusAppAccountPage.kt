@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.sp
         AccountCard(panel,outline) {
             listOf("QQ 登录","独立账户登录").forEachIndexed { i,label ->
                 if(i>0) HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
-                Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(horizontal=18.dp,vertical=14.dp),
+                Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                     verticalAlignment=Alignment.CenterVertically) {
-                    Text(label,Modifier.weight(1f),fontSize=17.sp,color=muted)
+                    Text(label,Modifier.weight(1f),fontSize=16.sp,color=muted)
                     Text("暂未开放",fontSize=14.sp,color=muted)
                 }
             }

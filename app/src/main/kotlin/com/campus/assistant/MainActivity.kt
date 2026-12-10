@@ -408,7 +408,6 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 else activity?.moveTaskToBack(true)
             }
             BackHandler(enabled=menuProgress>0f && !settingsOpen && !scannerShowing) { settleDrawer(false) }
-            BackHandler(enabled=settingsOpen && !scannerShowing) { exitSettings() }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
             AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
                 enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
@@ -419,7 +418,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }) {
                     NativeSettings(data,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings)
+                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing)
                 }
             }
             if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
