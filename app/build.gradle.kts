@@ -12,7 +12,7 @@ android {
         targetSdk = 36
         versionCode = 13
         versionName = "1.0.12"
-        val casHost=(System.getenv("CAMPUS_CAS_HOST") ?: "campus-assistant.invalid").trim().lowercase()
+        val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
         buildConfigField("String", "CAMPUS_CAS_HOST", "\"$casHost\"")

@@ -9,3 +9,5 @@
 4. 用本人学校账户在真机完成登录、多因素认证、回调、XML 属性验证、进程重启、重新校验、取消、错误票据、登出和切换账户测试。检查 Android App Links 验证状态。
 ## 状态
 浏览器保留自己的学校 SSO Cookie；应用不读取。CAS service ticket 单次验证，不是持久会话 token。应用 Keystore 加密保存最近校验身份、时间；本地状态不声称在线有效。学校过期后再次校验需要重新登录。清除本机身份不注销学校浏览器的其他会话。未来需学校授权接口或应用后端才能有可刷新在线会话。
+
+GitHub Actions 正式构建可通过仓库 Settings → Secrets and variables → Actions → Variables 新建 CAMPUS_CAS_HOST（仅在获批域名及 App Links 配置完成后）。

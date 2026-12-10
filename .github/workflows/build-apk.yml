@@ -58,6 +58,7 @@ jobs:
       - name: Build and verify fixed-signature release APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
+          CAMPUS_CAS_HOST: ${{ vars.CAMPUS_CAS_HOST }}
           CAMPUS_KEYSTORE_BASE64: ${{ secrets.CAMPUS_KEYSTORE_BASE64 }}
           CAMPUS_KEYSTORE_PASSWORD: ${{ secrets.CAMPUS_KEYSTORE_PASSWORD }}
           CAMPUS_KEY_ALIAS: ${{ secrets.CAMPUS_KEY_ALIAS }}
