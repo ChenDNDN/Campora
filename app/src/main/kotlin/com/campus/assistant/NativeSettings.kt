@@ -207,7 +207,6 @@ private val appIconVector: ImageVector by lazy {
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val imeVisible=imeBottom>0 || imeTarget>0
     // Opening always has one continuous progress source. On native hide both X
     // and system dismissal sample the same IME timeline, without restarting a tween.
     val openProgress by animateFloatAsState(
@@ -232,7 +231,7 @@ private val appIconVector: ImageVector by lazy {
         val pageSection=stack.last()
         Box(Modifier.fillMaxSize().background(bg)) {
         LazyColumn(
-            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepBottomBlur(imeVisible,hasBottomControls=pageSection.isEmpty())),
+            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
             contentPadding=PaddingValues(start=17.dp,end=17.dp,top=safeTop+90.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),

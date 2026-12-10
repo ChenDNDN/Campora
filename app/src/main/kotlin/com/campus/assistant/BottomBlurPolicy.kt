@@ -1,5 +1,5 @@
 package com.campus.assistant
 
-/** Only a standalone IME without app bottom controls suppresses bottom blur. */
-internal fun keepBottomBlur(imeVisible:Boolean,hasBottomControls:Boolean):Boolean =
-    !imeVisible || hasBottomControls
+/** Settings bottom blur belongs to the root search bar only.
+ *  Nested settings pages never use it, regardless of keyboard visibility. */
+internal fun keepSettingsBottomBlur(hasSearchBar:Boolean):Boolean = hasSearchBar

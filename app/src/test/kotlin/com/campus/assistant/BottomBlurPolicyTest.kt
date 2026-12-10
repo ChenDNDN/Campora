@@ -4,10 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BottomBlurPolicyTest {
-    @Test fun onlyStandaloneKeyboardSuppressesBlur() {
-        assertFalse(keepBottomBlur(true,false))
-        assertTrue(keepBottomBlur(false,false))
-        assertTrue(keepBottomBlur(true,true))
-        assertTrue(keepBottomBlur(false,true))
+    @Test fun rootSettingsWithSearchBarRetainsBottomBlur() {
+        assertTrue(keepSettingsBottomBlur(hasSearchBar=true))
+    }
+    @Test fun nestedSettingsWithoutSearchBarNeverUsesBottomBlur() {
+        assertFalse(keepSettingsBottomBlur(hasSearchBar=false))
     }
 }
