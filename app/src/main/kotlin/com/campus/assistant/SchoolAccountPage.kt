@@ -52,16 +52,8 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
     }
 }
 
-@Composable internal fun SchoolIdentityPage(
-    school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
-    panel:Color,outline:Color,ink:Color,muted:Color,
-    onSwitchSchool:()->Unit,onForget:()->Unit
-) {
-    var confirmClear by remember { mutableStateOf(false) }
-    var confirmSwitch by remember { mutableStateOf(false) }
-    val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-        Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
+@Composable internal fun SchoolIdentityHeader(school:CampusSchool,panel:Color,ink:Color,busy:Boolean=false) {
+    Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
             Box(Modifier.size(82.dp).clip(CircleShape),contentAlignment=Alignment.Center) {
@@ -86,6 +78,17 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
             if(busy) CircularProgressIndicator(Modifier.size(22.dp))
         }
+}
+
+@Composable internal fun SchoolIdentityPage(
+    school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
+    panel:Color,outline:Color,ink:Color,muted:Color,
+    onForget:()->Unit
+) {
+    var confirmClear by remember { mutableStateOf(false) }
+    val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+        SchoolIdentityHeader(school,panel,ink,busy)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AccountCard(panel,outline) {
                 AccountValue("姓名",identity?.name.orEmpty(),ink)
@@ -94,7 +97,6 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
             }
             Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
-        SchoolChoiceRow(school,panel,outline,ink,muted,!busy) { confirmSwitch=true }
         val shape=RoundedCornerShape(SettingsCapsule.corner)
         Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
@@ -104,11 +106,6 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
         if(status.isNotBlank() && (status.contains("失败") || sessionState=="会话已过期" || sessionState=="在线状态待确认"))
             Text(status,fontSize=13.sp,color=muted)
     }
-    if(confirmSwitch) SchoolConfirmationCard(
-        title="更换学校？",
-        message="切换到其他学校需要先退出当前学校认证。是否继续选择学校？重新选择当前学校不会退出认证。",
-        confirmLabel="继续选择",panel=panel,ink=ink,muted=muted,confirmInk=ink,
-        onDismiss={confirmSwitch=false},onConfirm={confirmSwitch=false;onSwitchSchool()})
     if(confirmClear) SchoolConfirmationCard(
         title="退出学校认证？",
         message="将清除本机保存的学校身份和会话凭据。不会影响 Campus Assistant 独立账户，也不会注销系统浏览器中的学校会话。",
@@ -116,42 +113,39 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
         onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }
 
+/** Shared compact school row used for both pickers and the overview. */
+@Composable internal fun SchoolListRow(school:CampusSchool,ink:Color,selected:Boolean=false,
+    showCheck:Boolean=true,enabled:Boolean=true,onClick:(()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth().settingsRowHeight()
+        .then(if(onClick!=null) Modifier.campusClickable(enabled=enabled,role=Role.Button,onClick=onClick) else Modifier)
+        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+        verticalAlignment=Alignment.CenterVertically) {
+        if(CampusSchools.isSelected(school.id)) {
+            val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
+            if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
+                modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
+            else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
+        if(showCheck && selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
+    }
+}
+
 @Composable internal fun SchoolSelectionPage(
-    letter:Char?,schools:List<CampusSchool>,selected:CampusSchool,authenticated:Boolean,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
-    onSelect:(String,Boolean)->Unit
+    letter:Char?,schools:List<CampusSchool>,selectedId:String,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
+    onSelect:(String)->Unit
 ) {
-    var pending by remember { mutableStateOf<CampusSchool?>(null) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(letter!=null) Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(start=SettingsCapsule.horizontal))
         AccountCard(panel,outline) {
             schools.forEachIndexed { i,school ->
                 if(i>0) HorizontalDivider(Modifier.padding(horizontal=16.dp),color=outline)
-                Row(Modifier.fillMaxWidth().settingsRowHeight()
-                    .campusClickable(enabled=!busy,role=Role.Button) {
-                        if(authenticated && school.id!=selected.id) pending=school else onSelect(school.id,false)
-                    }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                    if(CampusSchools.isSelected(school.id)) {
-                        val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
-                        if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
-                            modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
-                        else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
-                    if(selected.id==school.id) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
-                }
+                SchoolListRow(school,ink,selected=selectedId==school.id,enabled=!busy,onClick={onSelect(school.id)})
             }
         }
     }
-    pending?.let { school ->
-        val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
-        SchoolConfirmationCard(title="退出认证并更换学校？",
-            message=if(school.id=="none") "取消学校选择将退出当前学校认证。是否继续？" else "切换至"+school.name+"将退出当前学校认证。是否继续？",
-            confirmLabel="退出并切换",panel=panel,ink=ink,muted=muted,confirmInk=danger,
-            onDismiss={pending=null},onConfirm={pending=null;onSelect(school.id,true)})
-    }
 }
-
 
 @Composable internal fun SchoolConfirmationCard(
     title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
