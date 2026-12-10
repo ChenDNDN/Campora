@@ -9,7 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
@@ -69,7 +69,7 @@ internal val SchoolRowHeight=58.dp
                     "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),
                         contentDescription=school.name+"校徽",modifier=Modifier.fillMaxSize().padding(3.dp),
                         contentScale=ContentScale.Fit)
-                    else -> Icon(Icons.Default.School,school.name,tint=Color(0xFF555555),modifier=Modifier.size(46.dp))
+                    else -> Icon(Icons.Default.Home,school.name,tint=Color(0xFF555555),modifier=Modifier.size(46.dp))
                 }
             }
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
