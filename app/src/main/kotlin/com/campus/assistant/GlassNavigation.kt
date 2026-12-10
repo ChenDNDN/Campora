@@ -168,18 +168,16 @@ internal val scanGlyph:ImageVector by lazy {
 }
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
-/** Anchor the final-size card below its button, or above if space is tight.
- * Shadow padding may extend beyond the viewport but the visible card stays inside. */
-internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):PopupPositionProvider {
+/** Align the visible card with the trigger's top and right edges.
+ * Shadow padding does not change the visible anchor. */
+internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
     override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,
         layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
         val width=(popupContentSize.width-2*margin).coerceAtLeast(0)
         val height=(popupContentSize.height-2*margin).coerceAtLeast(0)
         val left=(anchorBounds.right-width).coerceIn(0,(windowSize.width-width).coerceAtLeast(0))
-        val below=anchorBounds.bottom+gap
-        val above=anchorBounds.top-gap-height
-        val top=(if(below+height<=windowSize.height) below else if(above>=0) above else below)
-            .coerceIn(0,(windowSize.height-height).coerceAtLeast(0))
+        val top=(if(anchorBounds.top+height<=windowSize.height) anchorBounds.top
+            else anchorBounds.bottom-height).coerceIn(0,(windowSize.height-height).coerceAtLeast(0))
         return IntOffset(left-margin,top-margin)
     }
 }
@@ -189,14 +187,14 @@ internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):Pop
 ) {
     val transition=updateTransition(state,label="floating overflow")
     val reveal by transition.animateFloat(
-        transitionSpec={tween(if(targetState) 180 else 140,easing=FastOutSlowInEasing)},
+        transitionSpec={tween(if(targetState) 200 else 160,easing=FastOutSlowInEasing)},
         label="overflow reveal"
     ) { if(it) 1f else 0f }
     if(state.currentState || state.targetState || !state.isIdle) {
         val padding=23.dp
         val density=androidx.compose.ui.platform.LocalDensity.current
         val anchor=remember(density) {
-            with(density) { CampusPopupAnchor(padding.roundToPx(),6.dp.roundToPx()) }
+            with(density) { CampusPopupAnchor(padding.roundToPx()) }
         }
         Popup(popupPositionProvider=anchor,onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,
@@ -207,19 +205,19 @@ internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):Pop
             val panel=if(dark) CampusPalette.darkControl else Color.White
             val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8)
             val interactive=state.targetState && state.isIdle
-            // Fixed layout, fully formed card; no width/height morph or window relocation.
+            // Keep the final card layout stable while revealing it from the trigger's top-right corner.
             Box(Modifier.graphicsLayer {
                 val p=reveal.coerceIn(0f,1f)
                 val pad=padding.toPx()
                 transformOrigin=TransformOrigin(
                     (1f-pad/size.width.coerceAtLeast(1f)).coerceIn(0f,1f),
                     (pad/size.height.coerceAtLeast(1f)).coerceIn(0f,1f))
-                scaleX=.96f+.04f*p
-                scaleY=.96f+.04f*p
+                scaleX=.90f+.10f*p
+                scaleY=.90f+.10f*p
                 alpha=p
             }.padding(padding)) {
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
-                    Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
+                    Column(Modifier.width(200.dp)
                         .campusShadow(CampusElevation.Menu,corner)
                         .clip(shape).background(panel).border(.5.dp,outline,shape),
                         content=content)

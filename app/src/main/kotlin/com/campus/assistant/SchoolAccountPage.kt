@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -64,12 +65,21 @@ internal val SchoolRowHeight=58.dp
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(82.dp).clip(CircleShape).background(Color.White),contentAlignment=Alignment.Center) {
+            val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+            Box(Modifier.size(82.dp).clip(CircleShape),contentAlignment=Alignment.Center) {
                 when(school.id) {
                     "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),
-                        contentDescription=school.name+"校徽",modifier=Modifier.fillMaxSize().padding(3.dp),
+                        contentDescription=school.name+"校徽",
+                        modifier=if(dark) Modifier.fillMaxSize().drawBehind {
+                            // The vector's outer crest radius is 44 in a 96-unit viewport.
+                            // Fill only inside the crest, not the surrounding transparent margin.
+                            drawCircle(Color.White,radius=size.minDimension*(43.5f/96f))
+                        } else Modifier.fillMaxSize().background(Color.White).padding(3.dp),
                         contentScale=ContentScale.Fit)
-                    else -> Icon(Icons.Default.Home,school.name,tint=Color(0xFF555555),modifier=Modifier.size(46.dp))
+                    else -> Box(Modifier.fillMaxSize().background(if(dark) panel else Color.White),
+                        contentAlignment=Alignment.Center) {
+                        Icon(Icons.Default.Home,school.name,tint=if(dark) ink else Color(0xFF555555),modifier=Modifier.size(46.dp))
+                    }
                 }
             }
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
@@ -92,16 +102,16 @@ internal val SchoolRowHeight=58.dp
         if(status.isNotBlank() && (status.contains("失败") || sessionState=="会话已过期" || sessionState=="在线状态待确认"))
             Text(status,fontSize=13.sp,color=muted)
     }
-    if(confirmSwitch) AlertDialog(onDismissRequest={confirmSwitch=false},
-        title={Text("更换学校？")},
-        text={Text("切换到其他学校需要先退出当前学校认证。是否继续选择学校？重新选择当前学校不会退出认证。")},
-        confirmButton={TextButton(onClick={confirmSwitch=false;onSwitchSchool()},interactionSource=rememberCampusPressSource()) { Text("继续选择") }},
-        dismissButton={TextButton(onClick={confirmSwitch=false},interactionSource=rememberCampusPressSource()) { Text("取消") }})
-    if(confirmClear) AlertDialog(onDismissRequest={confirmClear=false},
-        title={Text("退出学校认证？")},
-        text={Text("将清除本机保存的学校身份和会话凭据。不会影响 Campus Assistant 独立账户，也不会注销系统浏览器中的学校会话。")},
-        confirmButton={TextButton(onClick={confirmClear=false;onForget()},interactionSource=rememberCampusPressSource()) { Text("退出认证",color=danger) }},
-        dismissButton={TextButton(onClick={confirmClear=false},interactionSource=rememberCampusPressSource()) { Text("取消") }})
+    if(confirmSwitch) SchoolConfirmationCard(
+        title="更换学校？",
+        message="切换到其他学校需要先退出当前学校认证。是否继续选择学校？重新选择当前学校不会退出认证。",
+        confirmLabel="继续选择",panel=panel,ink=ink,muted=muted,confirmInk=ink,
+        onDismiss={confirmSwitch=false},onConfirm={confirmSwitch=false;onSwitchSchool()})
+    if(confirmClear) SchoolConfirmationCard(
+        title="退出学校认证？",
+        message="将清除本机保存的学校身份和会话凭据。不会影响 Campus Assistant 独立账户，也不会注销系统浏览器中的学校会话。",
+        confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=danger,
+        onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }
 
 @Composable internal fun SchoolSelectionPage(
@@ -125,9 +135,31 @@ internal val SchoolRowHeight=58.dp
         Text("目前仅支持北京邮电大学。",fontSize=14.sp,color=muted,modifier=Modifier.padding(horizontal=8.dp))
     }
     pending?.let { school ->
-        AlertDialog(onDismissRequest={pending=null},title={Text("退出认证并更换学校？")},
-            text={Text("切换至"+school.name+"将退出当前学校认证。是否继续？")},
-            confirmButton={TextButton(onClick={pending=null;onSelect(school.id,true)},interactionSource=rememberCampusPressSource()) { Text("退出并切换") }},
-            dismissButton={TextButton(onClick={pending=null},interactionSource=rememberCampusPressSource()) { Text("取消") }})
+        val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
+        SchoolConfirmationCard(title="退出认证并更换学校？",
+            message="切换至"+school.name+"将退出当前学校认证。是否继续？",
+            confirmLabel="退出并切换",panel=panel,ink=ink,muted=muted,confirmInk=danger,
+            onDismiss={pending=null},onConfirm={pending=null;onSelect(school.id,true)})
     }
+}
+
+
+@Composable private fun SchoolConfirmationCard(
+    title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
+    onDismiss:()->Unit,onConfirm:()->Unit
+) {
+    AlertDialog(
+        modifier=Modifier.campusShadow(CampusElevation.Modal,26.dp),
+        onDismissRequest=onDismiss,
+        shape=RoundedCornerShape(26.dp),containerColor=panel,tonalElevation=0.dp,
+        titleContentColor=ink,textContentColor=muted,
+        title={Text(title,fontWeight=FontWeight.SemiBold)},
+        text={Text(message)},
+        confirmButton={TextButton(onClick=onConfirm,interactionSource=rememberCampusPressSource()) {
+            Text(confirmLabel,color=confirmInk)
+        }},
+        dismissButton={TextButton(onClick=onDismiss,interactionSource=rememberCampusPressSource()) {
+            Text("取消",color=ink)
+        }}
+    )
 }
