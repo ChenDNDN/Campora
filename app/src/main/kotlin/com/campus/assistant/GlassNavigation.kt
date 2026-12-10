@@ -40,24 +40,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.SolidColor
@@ -86,16 +74,17 @@ uniform float topMode;
 uniform float headerHeight;
 uniform float bottomHeight;
 uniform float bottomSolid;
+uniform float bottomEnabled;
 half4 main(float2 p) {
     float weight = topMode > 0.5
-        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),smoothstep(extent.y-bottomHeight,extent.y-bottomSolid,p.y))
+        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),bottomEnabled*smoothstep(extent.y-bottomHeight,extent.y-bottomSolid,p.y))
         : 1.0-smoothstep(0.0,extent.x,p.x);
     return image.eval(p)*half(clamp(weight,0.0,1.0));
 }
 """
 
 @RequiresApi(33)
-private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float,bottomHeight:Float,bottomSolid:Float):NativeEffect {
+private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float,bottomHeight:Float,bottomSolid:Float,bottomEnabled:Boolean):NativeEffect {
     val weak=if(top) NativeEffect.createOffsetEffect(0f,0f)
         else NativeEffect.createBlurEffect(17f*density*p,17f*density*p,Shader.TileMode.CLAMP)
     val r=(if(top) 15f else 44f)*density*p
@@ -106,21 +95,23 @@ private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,head
     mask.setFloatUniform("headerHeight",header)
     mask.setFloatUniform("bottomHeight",bottomHeight)
     mask.setFloatUniform("bottomSolid",bottomSolid)
+    mask.setFloatUniform("bottomEnabled",if(bottomEnabled) 1f else 0f)
     val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),strong)
     return NativeEffect.createBlendModeEffect(weak,masked,BlendMode.SRC_OVER)
 }
 
-internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp):Modifier {
+internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true):Modifier {
     if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
     return graphicsLayer {
         if(size.width>1f && size.height>1f) {
             val r=(if(top) 15.dp else 34.dp).toPx()*progress
             val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx())
+                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
             }.getOrElse {
-                NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+                // Do not blur the entire page if the regional shader is unavailable.
+                if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
-            renderEffect=effect.asComposeRenderEffect()
+            renderEffect=effect?.asComposeRenderEffect()
         }
     }
 }
@@ -144,7 +135,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         }
         Box(Modifier.align(Alignment.TopEnd)) {
             val morphing=menuState.currentState || menuState.targetState || !menuState.isIdle
-            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner,if(morphing) 0f else 1f).clip(CircleShape).background(pill)
+            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
                 .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
                 contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
             CampusOverflowMenu(menuState) {
@@ -181,94 +172,61 @@ internal val scanGlyph:ImageVector by lazy {
 }
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
+/** Anchor the final-size card below its button, or above if space is tight.
+ * Shadow padding may extend beyond the viewport but the visible card stays inside. */
 internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):PopupPositionProvider {
     override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,
-        layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset =
-        IntOffset(anchorBounds.right-popupContentSize.width+margin,anchorBounds.top+gap-margin)
-}
-
-internal data class MenuMorphBounds(val left:Float,val width:Float,val height:Float)
-internal fun menuMorphBounds(fullWidth:Float,fullHeight:Float,base:Float,progress:Float):MenuMorphBounds {
-    val p=progress.coerceIn(0f,1f)
-    val w=minOf(fullWidth,base+(fullWidth-base)*p)
-    val h=minOf(fullHeight,base+(fullHeight-base)*p)
-    return MenuMorphBounds(fullWidth-w,w,h)
+        layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
+        val width=(popupContentSize.width-2*margin).coerceAtLeast(0)
+        val height=(popupContentSize.height-2*margin).coerceAtLeast(0)
+        val left=(anchorBounds.right-width).coerceIn(0,(windowSize.width-width).coerceAtLeast(0))
+        val below=anchorBounds.bottom+gap
+        val above=anchorBounds.top-gap-height
+        val top=(if(below+height<=windowSize.height) below else if(above>=0) above else below)
+            .coerceIn(0,(windowSize.height-height).coerceAtLeast(0))
+        return IntOffset(left-margin,top-margin)
+    }
 }
 
 @Composable internal fun CampusOverflowMenu(
-    state:MutableTransitionState<Boolean>,belowAnchor:Boolean=false,content:@Composable ColumnScope.()->Unit
+    state:MutableTransitionState<Boolean>,content:@Composable ColumnScope.()->Unit
 ) {
     val transition=updateTransition(state,label="floating overflow")
     val reveal by transition.animateFloat(
-        transitionSpec={tween(if(targetState) 220 else 170,easing=FastOutSlowInEasing)},
+        transitionSpec={tween(if(targetState) 180 else 140,easing=FastOutSlowInEasing)},
         label="overflow reveal"
     ) { if(it) 1f else 0f }
     if(state.currentState || state.targetState || !state.isIdle) {
         val padding=23.dp
         val density=androidx.compose.ui.platform.LocalDensity.current
-        val anchor=remember(density,belowAnchor) {
-            with(density) { CampusPopupAnchor(padding.roundToPx(),if(belowAnchor) 54.dp.roundToPx() else 0) }
+        val anchor=remember(density) {
+            with(density) { CampusPopupAnchor(padding.roundToPx(),6.dp.roundToPx()) }
         }
-        Popup(popupPositionProvider=anchor,
-            onDismissRequest={state.targetState=false},
+        Popup(popupPositionProvider=anchor,onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,
                 dismissOnClickOutside=true,clippingEnabled=false)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-            val corner=if(belowAnchor) 16.dp else CampusHeaderCorner
+            val corner=24.dp
+            val shape=RoundedCornerShape(corner)
             val panel=if(dark) CampusPalette.darkControl else Color.White
-            val start=MaterialTheme.colorScheme.surfaceVariant
             val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8)
-            val p=reveal.coerceIn(0f,1f)
-            val color=if(belowAnchor) panel else lerp(start,panel,p)
-            val contentAlpha=((p-.38f)/.62f).coerceIn(0f,1f)
-            val interactive=state.targetState && state.isIdle && p>=.999f
-            Box(Modifier.padding(padding)) {
-                Layout(
-                    modifier=Modifier.drawWithCache {
-                        val bounds=menuMorphBounds(size.width,size.height,CampusHeaderButtonSize.toPx(),p)
-                        val origin=Offset(bounds.left,0f)
-                        val extent=Size(bounds.width,bounds.height)
-                        val r=corner.toPx().coerceAtMost(minOf(extent.width,extent.height)/2f)
-                        val rect=Rect(origin,extent)
-                        val path=Path().apply { addRoundRect(RoundRect(rect,CornerRadius(r))) }
-                        val rings=campusShadowRings(CampusElevation.Menu,dark,if(belowAnchor) p else .35f+.65f*p)
-                        onDrawWithContent {
-                            if(!belowAnchor || p>0f) {
-                                drawCampusRings(rings,origin,extent,r)
-                                drawRoundRect(color.copy(alpha=if(belowAnchor) (p*4f).coerceIn(0f,1f) else 1f),
-                                    topLeft=origin,size=extent,cornerRadius=CornerRadius(r))
-                                clipPath(path) { this@onDrawWithContent.drawContent() }
-                                val line=.5.dp.toPx()
-                                val inset=line/2
-                                if(extent.width>line && extent.height>line)
-                                    drawRoundRect(outline.copy(alpha=if(belowAnchor) p else 1f),
-                                        topLeft=origin+Offset(inset,inset),
-                                        size=Size(extent.width-line,extent.height-line),
-                                        cornerRadius=CornerRadius((r-inset).coerceAtLeast(0f)),style=Stroke(line))
-                            }
-                        }
-                    },
-                    content={
-                        CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
-                            Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
-                                .graphicsLayer { alpha=contentAlpha }
-                                .then(if(belowAnchor) Modifier.padding(vertical=6.dp) else Modifier),
-                                content=content)
-                        }
-                        if(!belowAnchor) Box(Modifier.size(CampusHeaderButtonSize)
-                            .graphicsLayer { alpha=(1f-p*3f).coerceIn(0f,1f) },
-                            contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,null) }
-                    }
-                ) { children,constraints ->
-                    val full=children.first().measure(constraints.copy(minWidth=0,minHeight=0))
-                    val glyph=children.getOrNull(1)?.measure(constraints.copy(minWidth=0,minHeight=0))
-                    val w=constraints.constrainWidth(full.width)
-                    val h=constraints.constrainHeight(full.height)
-                    val bounds=menuMorphBounds(w.toFloat(),h.toFloat(),CampusHeaderButtonSize.toPx(),p)
-                    layout(w,h) {
-                        full.place(bounds.left.toInt(),0)
-                        glyph?.place(w-glyph.width,0)
-                    }
+            val interactive=state.targetState && state.isIdle
+            // Fixed layout, fully formed card; no width/height morph or window relocation.
+            Box(Modifier.graphicsLayer {
+                val p=reveal.coerceIn(0f,1f)
+                val pad=padding.toPx()
+                transformOrigin=TransformOrigin(
+                    (1f-pad/size.width.coerceAtLeast(1f)).coerceIn(0f,1f),
+                    (pad/size.height.coerceAtLeast(1f)).coerceIn(0f,1f))
+                scaleX=.96f+.04f*p
+                scaleY=.96f+.04f*p
+                alpha=p
+            }.padding(padding)) {
+                CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
+                    Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
+                        .campusShadow(CampusElevation.Menu,corner)
+                        .clip(shape).background(panel).border(.5.dp,outline,shape),
+                        content=content)
                 }
             }
         }

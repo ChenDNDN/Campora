@@ -1,17 +1,22 @@
 package com.campus.assistant
+
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.*
 import org.junit.Test
 
 class MenuMorphTest {
-    @Test fun exactAnchorAtEveryProgress() {
-        for(p in listOf(0f,.25f,.5f,.75f,1f)) {
-            val bounds=menuMorphBounds(144f,250f,48f,p)
-            assertEquals(144f,bounds.left+bounds.width,.0001f)
-            assertTrue(bounds.width in 48f..144f)
-            assertTrue(bounds.height in 48f..250f)
-        }
-        assertEquals(MenuMorphBounds(96f,48f,48f),menuMorphBounds(144f,250f,48f,0f))
-        assertEquals(MenuMorphBounds(0f,144f,250f),menuMorphBounds(144f,250f,48f,1f))
+    @Test fun popupIsIndependentAndAnchoredBelowButton() {
+        val p=CampusPopupAnchor(23,6).calculatePosition(
+            IntRect(320,50,368,98),IntSize(384,800),LayoutDirection.Ltr,IntSize(190,290))
+        assertEquals(IntOffset(201,81),p)
+    }
+    @Test fun popupFlipsAboveWhenThereIsNotEnoughSpace() {
+        val p=CampusPopupAnchor(23,6).calculatePosition(
+            IntRect(320,700,368,748),IntSize(384,800),LayoutDirection.Ltr,IntSize(190,290))
+        assertEquals(427,p.y)
     }
     @Test fun shadowDefaultsAreLighterAndWider() {
         val menu=CampusShadows.lobes(CampusElevation.Menu)

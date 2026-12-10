@@ -1,5 +1,6 @@
 package com.campus.assistant
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -8,7 +9,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.School
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,15 +24,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+internal val SchoolRowHeight=58.dp
+
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
     val shape=RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,24.dp)
         .clip(shape).background(panel).border(.5.dp,outline,shape),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {
-    Row(Modifier.fillMaxWidth().heightIn(min=78.dp).padding(horizontal=18.dp,vertical=16.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).padding(horizontal=20.dp,vertical=14.dp),
         verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
+        Text(label,fontSize=17.sp,color=ink)
         Spacer(Modifier.width(12.dp))
         Text(value,Modifier.weight(1f),fontSize=17.sp,color=ink,textAlign=TextAlign.End)
     }
@@ -37,7 +42,7 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun SchoolChoiceRow(school:CampusSchool,panel:Color,outline:Color,ink:Color,muted:Color,
     enabled:Boolean=true,onClick:()->Unit) {
     val shape=RoundedCornerShape(50)
-    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape).background(panel).border(1.dp,outline,shape)
+    Row(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).clip(shape).background(panel).border(1.dp,outline,shape)
         .campusClickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=20.dp,vertical=14.dp),
         verticalAlignment=Alignment.CenterVertically) {
         Text("学校",fontSize=17.sp,color=ink)
@@ -59,24 +64,27 @@ import androidx.compose.ui.unit.sp
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(82.dp).clip(CircleShape).background(panel),contentAlignment=Alignment.Center) {
-                Icon(Icons.Default.Person,null,tint=ink,modifier=Modifier.size(46.dp))
+            Box(Modifier.size(82.dp).clip(CircleShape).background(Color.White),contentAlignment=Alignment.Center) {
+                when(school.id) {
+                    "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),
+                        contentDescription=school.name+"校徽",modifier=Modifier.fillMaxSize().padding(3.dp),
+                        contentScale=ContentScale.Fit)
+                    else -> Icon(Icons.Default.School,school.name,tint=Color(0xFF555555),modifier=Modifier.size(46.dp))
+                }
             }
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
-            Text(if(sessionState=="身份已记录") "学校身份已校验（本机记录）" else sessionState,
-                fontSize=15.sp,color=muted,textAlign=TextAlign.Center)
             if(busy) CircularProgressIndicator(Modifier.size(22.dp))
         }
         AccountCard(panel,outline) {
             AccountValue("姓名",identity?.name.orEmpty(),ink)
             HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
-            AccountValue("学号",identity?.let { maskedSchoolId(it.studentId) }.orEmpty(),ink)
+            AccountValue("学号",identity?.studentId.orEmpty(),ink)
             HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
             AccountValue("身份记录","已加密保存",ink)
         }
         SchoolChoiceRow(school,panel,outline,ink,muted,!busy) { confirmSwitch=true }
         val shape=RoundedCornerShape(50)
-        Box(Modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape).background(panel)
+        Box(Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
             .padding(16.dp),contentAlignment=Alignment.Center) {
             Text("退出认证",fontSize=17.sp,color=if(busy) muted else danger)

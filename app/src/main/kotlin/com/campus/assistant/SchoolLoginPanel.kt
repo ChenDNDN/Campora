@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -19,12 +21,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The native outlined field supplies the animated floating label and notch.
- * The theme-specific filled capsule is identical for both credential fields. */
+/** Fixed external label; never floats or cuts into the capsule border. */
 @Composable private fun SchoolCredentialField(value:String,onChange:(String)->Unit,label:String,
     password:Boolean,enabled:Boolean,fill:Color,outline:Color,ink:Color,muted:Color,onAction:()->Unit) {
-    OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},singleLine=true,enabled=enabled,
-        modifier=Modifier.fillMaxWidth().heightIn(min=62.dp),
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Text(label,Modifier.padding(start=20.dp),fontSize=16.sp,color=muted)
+    OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
+        modifier=Modifier.fillMaxWidth().heightIn(min=SchoolRowHeight).semantics { contentDescription=label },
+        textStyle=LocalTextStyle.current.copy(fontSize=17.sp),
         shape=RoundedCornerShape(50),
         colors=OutlinedTextFieldDefaults.colors(
             focusedContainerColor=fill,unfocusedContainerColor=fill,disabledContainerColor=fill,
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.sp
         keyboardOptions=KeyboardOptions(keyboardType=if(password) KeyboardType.Password else KeyboardType.Text,
             imeAction=if(password) ImeAction.Done else ImeAction.Next),
         keyboardActions=if(password) KeyboardActions(onDone={onAction()}) else KeyboardActions(onNext={onAction()}))
+    }
 }
 
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,status:String,
