@@ -109,9 +109,9 @@ private val appIconVector: ImageVector by lazy {
 ) {
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
     val section=sectionStack.last()
-    fun openSection(value:String) {
-        if(section!=value) sectionStack=ArrayList(sectionStack+value)
-    }
+    var pendingStack by remember { mutableStateOf<List<String>?>(null) }
+    var pendingInfoMenu by remember { mutableStateOf(false) }
+    val infoMenu=remember { MutableTransitionState(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
@@ -125,6 +125,25 @@ private val appIconVector: ImageVector by lazy {
     var closeRequested by remember { mutableStateOf(false) }
     var hadSoftIme by remember { mutableStateOf(false) }
     val keyboardExtent=maxOf(imePeak,imeBottom,imeSource,imeTarget)
+    val imeMovingOrVisible=imeBottom>0 || imeSource>0 || imeTarget>0
+    fun requestStack(value:List<String>) {
+        if(value==sectionStack || pendingStack!=null) return
+        pendingInfoMenu=false
+        val waitForIme=imeMovingOrVisible || searching
+        focusManager.clearFocus(force=true)
+        keyboard?.hide()
+        if(waitForIme) pendingStack=value else sectionStack=ArrayList(value)
+    }
+    fun openSection(value:String) {
+        if(section!=value) requestStack(sectionStack+value)
+    }
+    fun openInfoMenu() {
+        if(pendingStack!=null) return
+        val waitForIme=imeMovingOrVisible || searching
+        focusManager.clearFocus(force=true)
+        keyboard?.hide()
+        if(waitForIme) pendingInfoMenu=true else infoMenu.targetState=true
+    }
     fun finishSearchClose() {
         if(!searching) return
         searching=false
@@ -156,6 +175,17 @@ private val appIconVector: ImageVector by lazy {
             if(closeRequested) closeRequested=false
         }
     }
+    LaunchedEffect(pendingStack,pendingInfoMenu,imeBottom,imeSource,imeTarget) {
+        if((pendingStack!=null || pendingInfoMenu) && imeBottom==0 && imeSource==0 && imeTarget==0) {
+            // Wait through a settled frame so the outgoing page is not resized mid-transition.
+            withFrameNanos { }
+            if(searching) finishSearchClose()
+            pendingStack?.let { sectionStack=ArrayList(it) }
+            pendingStack=null
+            if(pendingInfoMenu) infoMenu.targetState=true
+            pendingInfoMenu=false
+        }
+    }
     LaunchedEffect(section) {
         if(section.isNotEmpty() && searching) {
             keyboard?.hide()
@@ -170,7 +200,8 @@ private val appIconVector: ImageVector by lazy {
     val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
     val modeLabel=when(mode) {"dark"->"深色";"light"->"浅色";else->"跟随系统"}
     val campusLabel=if(campus=="xitucheng") "西土城路校区" else "沙河校区"
-    fun back(){ if(sectionStack.size>1) sectionStack=ArrayList(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }
+    fun back(){ if(pendingStack!=null || pendingInfoMenu) { pendingStack=null; pendingInfoMenu=false }
+        else if(sectionStack.size>1) requestStack(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }
     BackHandler(enabled=section.isNotEmpty() || searching){back()}
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
@@ -180,28 +211,28 @@ private val appIconVector: ImageVector by lazy {
     val auth={openSection("学校统一身份认证")}
     val groups=listOf(
         listOf(
-            SettingEntry("账户",Icons.Default.AccountCircle,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
-            SettingEntry("学校统一身份认证",Icons.Default.Refresh,trailing=if(identity!=null) "身份已记录" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()}
+            SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
+            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(identity!=null) "身份已记录" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()}
         ),
         listOf(
-            SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
-            SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
+            SettingEntry("触觉反馈",SettingsGlyphs.vibration,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
+            SettingEntry("外观",SettingsGlyphs.appearance,trailing=modeLabel){openSection("外观")},
             SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
-            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
-            SettingEntry("权限管理",Icons.Default.Lock,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
+            SettingEntry("常用校区",SettingsGlyphs.campus,trailing=campusLabel){openSection("常用校区")},
+            SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
-            SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")}
+            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
         ),
         listOf(
-            SettingEntry("关于",Icons.Default.Info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
+            SettingEntry("关于",SettingsGlyphs.info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
         )
     )
     val displayed=if(query.isBlank()) groups else {
         val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
-            if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",Icons.Default.List,action=importBackup))
-            if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",Icons.Default.Share,action=exportBackup))
+            if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",SettingsGlyphs.download,action=importBackup))
+            if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",SettingsGlyphs.upload,action=exportBackup))
         }
         found+listOf(extra).filter{it.isNotEmpty()}
     }
@@ -219,7 +250,6 @@ private val appIconVector: ImageVector by lazy {
         !searching && hadSoftIme -> 0f
         else -> openProgress
     }.coerceIn(0f,1f)
-    val infoMenu=remember { MutableTransitionState(false) }
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -230,6 +260,7 @@ private val appIconVector: ImageVector by lazy {
             },label="settings page") { stack ->
         val pageSection=stack.last()
         Box(Modifier.fillMaxSize().background(bg)) {
+        Box(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
@@ -334,18 +365,15 @@ private val appIconVector: ImageVector by lazy {
                 }
                 "数据管理" -> item {
                     SettingsGroup(listOf(
-                        SettingEntry("导入旧版备份",Icons.Default.List,"支持 schemaVersion 1",action=importBackup),
-                        SettingEntry("导出本机备份",Icons.Default.Share,"包含个人数据，请妥善保存",action=exportBackup)
+                        SettingEntry("导入旧版备份",SettingsGlyphs.download,"支持 schemaVersion 1",action=importBackup),
+                        SettingEntry("导出本机备份",SettingsGlyphs.upload,"包含个人数据，请妥善保存",action=exportBackup)
                     ),panel,outline,ink,muted)
                 }
                 "关于" -> item {
                     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Image(
-                            painter=painterResource(appIcon.previewRes),
-                            contentDescription="Campus Assistant 图标",
-                            contentScale=ContentScale.Crop,
-                            modifier=Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).border(1.dp,outline,RoundedCornerShape(16.dp))
-                        )
+                        Icon(painterResource(R.mipmap.ic_launcher_monochrome),
+                            contentDescription="Campus Assistant 品牌标识",tint=if(dark) Color.White else Color.Black,
+                            modifier=Modifier.size(64.dp))
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
                         Text("原生迁移预览版。学校身份认证实验接入；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
@@ -375,16 +403,15 @@ private val appIconVector: ImageVector by lazy {
             }
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
-                Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{infoMenu.targetState=true},contentAlignment=Alignment.Center) {
+                Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
                 CampusOverflowMenu(infoMenu) {
-                    FloatingMenuRow("报告应用问题",Icons.Default.Email,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
-                    FloatingMenuRow("帮助中心",Icons.Default.Info,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
-                    FloatingMenuRow("隐私说明",Icons.Default.Lock,ink) { infoMenu.targetState=false;openSection("隐私说明") }
-                    FloatingMenuRow("开源许可",Icons.Default.List,ink) { infoMenu.targetState=false;openSection("开源许可") }
-                    HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=3.dp),color=outline)
-                    FloatingMenuRow("Campus Assistant Android 版",appIconVector,ink,BuildConfig.VERSION_NAME) { infoMenu.targetState=false;openSection("关于") }
+                    FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
+                    FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                    FloatingMenuRow("隐私说明",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私说明") }
+                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink) { infoMenu.targetState=false;openSection("开源许可") }
+                    FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true) { infoMenu.targetState=false;openSection("关于") }
                 }
             }
         }
@@ -433,6 +460,7 @@ private val appIconVector: ImageVector by lazy {
                     Icon(Icons.Default.Close,"收起键盘",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
+        }
         }
         }
         }

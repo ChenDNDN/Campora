@@ -227,7 +227,7 @@ internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
     }
 }
 @Composable internal fun FloatingMenuRow(
-    label:String,icon:ImageVector,ink:Color,subtitle:String="",onClick:()->Unit
+    label:String,icon:ImageVector,ink:Color,subtitle:String="",brandLogo:Boolean=false,onClick:()->Unit
 ) {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
@@ -237,7 +237,9 @@ internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
         .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
         .clickable(enabled=enabled,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
         .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
+        if(brandLogo) Icon(androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_monochrome),null,
+            tint=if(dark) Color.White else Color.Black,modifier=Modifier.size(28.dp))
+        else Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
         Spacer(Modifier.width(14.dp))
         Column {
             Text(label,color=ink,fontSize=15.sp)

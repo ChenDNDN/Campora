@@ -144,22 +144,37 @@ internal val SchoolRowHeight=58.dp
 }
 
 
-@Composable private fun SchoolConfirmationCard(
+@Composable internal fun SchoolConfirmationCard(
     title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
     onDismiss:()->Unit,onConfirm:()->Unit
 ) {
-    AlertDialog(
-        modifier=Modifier.campusShadow(CampusElevation.Modal,26.dp),
-        onDismissRequest=onDismiss,
-        shape=RoundedCornerShape(26.dp),containerColor=panel,tonalElevation=0.dp,
-        titleContentColor=ink,textContentColor=muted,
-        title={Text(title,fontWeight=FontWeight.SemiBold)},
-        text={Text(message)},
-        confirmButton={TextButton(onClick=onConfirm,interactionSource=rememberCampusPressSource()) {
-            Text(confirmLabel,color=confirmInk)
-        }},
-        dismissButton={TextButton(onClick=onDismiss,interactionSource=rememberCampusPressSource()) {
-            Text("取消",color=ink)
-        }}
-    )
+    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    val destructive=confirmInk!=ink
+    val confirmFill=if(destructive) Color(0xFFBE2424) else if(dark) Color.White else Color.Black
+    val confirmText=if(destructive || !dark) Color.White else Color.Black
+    androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss,
+        properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        Column(Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
+            .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
+            .background(if(dark) panel else Color.White).padding(16.dp)) {
+            Column(Modifier.padding(horizontal=8.dp,vertical=8.dp)) {
+                Text(title,color=ink,fontSize=22.sp,fontWeight=FontWeight.SemiBold)
+                Spacer(Modifier.height(14.dp))
+                Text(message,color=muted,fontSize=16.sp,lineHeight=25.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Button(onClick=onConfirm,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(containerColor=confirmFill,contentColor=confirmText),
+                interactionSource=rememberCampusPressSource()) {
+                Text(confirmLabel,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(onClick=onDismiss,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(
+                    containerColor=if(dark) Color(0xFF424242) else Color(0xFFF2F2F2),contentColor=ink),
+                interactionSource=rememberCampusPressSource()) {
+                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
+    }
 }

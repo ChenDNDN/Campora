@@ -229,6 +229,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     fun go(key:String) {
         if(key=="scanner") {
             settleDrawer(false)
+            focusManager.clearFocus(force=true)
+            keyboard?.hide()
             scannerOpen=true
             return
         }
@@ -411,7 +413,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
                 enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
                 exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
-                Box(Modifier.fillMaxSize().imePadding().pointerInput(Unit) {
+                // The opaque backing must never be inset by an animating IME.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
                     NativeSettings(data,mode,campus,appIcon,hapticsEnabled,vm,
@@ -423,12 +426,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 detectTapGestures { }
             })
             AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
-                enter=scaleIn(tween(300,easing=FastOutSlowInEasing),initialScale=.18f,transformOrigin=TransformOrigin.Center)+fadeIn(tween(260)),
-                exit=scaleOut(tween(240,easing=FastOutSlowInEasing),targetScale=.18f,transformOrigin=TransformOrigin.Center)+fadeOut(tween(210))) {
+                enter=slideInVertically(tween(300,easing=FastOutSlowInEasing)){it},
+                exit=slideOutVertically(tween(300,easing=FastOutSlowInEasing)){it}) {
                 CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
             }
         }
-        if(pending!=null) AlertDialog(modifier=Modifier.campusShadow(CampusElevation.Modal,28.dp),onDismissRequest=vm::cancelImport,title={Text("导入旧版备份？")},text={Text("将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。")},confirmButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::confirmImport){Text("导入")}},dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::cancelImport){Text("取消")}})
+        if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",
+            confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
+            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=Color(0xFFCC3434),
+            onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
     } }
 }
 @Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) { LazyColumn(Modifier.fillMaxSize(),state=rememberCampusListState(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
