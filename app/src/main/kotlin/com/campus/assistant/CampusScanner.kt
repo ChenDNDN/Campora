@@ -37,9 +37,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.FlashlightOff
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -343,7 +345,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                         modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
                         IconButton(enabled=active && !processing,onClick={picker.launch("image/*")},
                             modifier=Modifier.fillMaxSize(),interactionSource=rememberCampusPressSource()) {
-                            Icon(Icons.Default.Image,"选择图片",tint=ink,modifier=Modifier.size(26.dp))
+                            Icon(ScannerGlyphs.image,"选择图片",tint=ink,modifier=Modifier.size(26.dp))
                         }
                     }
                     if(cameraVisible && hasFlash) Surface(shape=CircleShape,
@@ -351,7 +353,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                         modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
                         IconButton(enabled=active,onClick={torch=!torch},modifier=Modifier.fillMaxSize(),
                             interactionSource=rememberCampusPressSource()) {
-                            Icon(if(torch) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
+                            Icon(if(torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
                                 if(torch) "关闭手电筒" else "打开手电筒",
                                 tint=if(torch) Color.Black else ink,modifier=Modifier.size(26.dp))
                         }
@@ -359,5 +361,36 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 }
             }
         }
+    }
+}
+
+private object ScannerGlyphs {
+    private fun icon(name:String,draw:PathBuilder.()->Unit):ImageVector =
+        ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply {
+            path(stroke=SolidColor(Color.Black),strokeLineWidth=1.8f,
+                strokeLineCap=StrokeCap.Round,strokeLineJoin=StrokeJoin.Round,pathBuilder=draw)
+        }.build()
+    val image=icon("Choose image") {
+        moveTo(5f,3.5f);lineTo(19f,3.5f);quadTo(21f,3.5f,21f,5.5f)
+        lineTo(21f,18.5f);quadTo(21f,20.5f,19f,20.5f)
+        lineTo(5f,20.5f);quadTo(3f,20.5f,3f,18.5f)
+        lineTo(3f,5.5f);quadTo(3f,3.5f,5f,3.5f);close()
+        moveTo(3f,16.5f);lineTo(8.5f,11f);lineTo(13.5f,16f)
+        moveTo(11.5f,14f);lineTo(15.5f,10.5f);lineTo(21f,16f)
+        moveTo(8f,7.5f);curveTo(8f,6.2f,10f,6.2f,10f,7.5f)
+        curveTo(10f,8.8f,8f,8.8f,8f,7.5f)
+    }
+    private fun PathBuilder.torchBody() {
+        moveTo(7f,6f);lineTo(17f,6f);lineTo(17f,9f)
+        lineTo(14.5f,12f);lineTo(14.5f,21f);lineTo(9.5f,21f)
+        lineTo(9.5f,12f);lineTo(7f,9f);close()
+        moveTo(7f,9f);lineTo(17f,9f);moveTo(12f,14.5f);lineTo(12f,16.5f)
+    }
+    val torchOff=icon("Flashlight off") { torchBody() }
+    val torchOn=icon("Flashlight on") {
+        torchBody()
+        moveTo(12f,1f);lineTo(12f,3f)
+        moveTo(5.5f,2f);lineTo(7f,3.5f)
+        moveTo(18.5f,2f);lineTo(17f,3.5f)
     }
 }
