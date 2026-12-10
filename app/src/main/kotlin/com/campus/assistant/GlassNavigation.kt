@@ -171,12 +171,12 @@ internal val scanGlyph:ImageVector by lazy {
             onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-            val shape=RoundedCornerShape(16.dp)
+            val shape=RoundedCornerShape(if(belowAnchor) 16.dp else 24.dp)
             Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max).graphicsLayer {
                 val p=reveal.coerceIn(0f,1f)
                 transformOrigin=TransformOrigin(1f,0f)
-                scaleX=0.70f+0.30f*p
-                scaleY=0.55f+0.45f*p
+                scaleX=if(belowAnchor) 0.70f+0.30f*p else 0.43f+0.57f*p
+                scaleY=if(belowAnchor) 0.55f+0.45f*p else 0.24f+0.76f*p
                 alpha=p
             }.shadow(12.dp,shape).clip(shape)
                 .background(if(dark) CampusPalette.darkControl else Color.White)
@@ -227,6 +227,7 @@ internal val scanGlyph:ImageVector by lazy {
                 translationX=-(1f-progress)*size.width*0.38f
                 alpha=textOpacity
             }.padding(horizontal=18.dp),
+            state=rememberCampusListState("drawer"),
             userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
             items(primary) { (id,label) ->

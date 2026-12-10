@@ -10,6 +10,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -107,7 +109,6 @@ private fun Context.appPermissionSettings() {
                         if(event==Lifecycle.Event.ON_PAUSE) view.pause()
                     }
                     owner.lifecycle.addObserver(observer)
-                    if(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.resume()
                     onDispose { owner.lifecycle.removeObserver(observer);view.pause() }
                 }
                 Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
@@ -120,7 +121,7 @@ private fun Context.appPermissionSettings() {
             } else {
                 val value=result.orEmpty()
                 Text("识别结果",style=MaterialTheme.typography.titleLarge)
-                SelectionContainer { Text(value,modifier=Modifier.weight(1f,fill=false)) }
+                SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
                 OutlinedButton(onClick={
                     val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果",value))
