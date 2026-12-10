@@ -1,75 +1,72 @@
 package com.campus.assistant
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@Composable internal fun SchoolLoginPanel(vm:CampusViewModel,identity:SchoolIdentity?,sessionState:String,
-    busy:Boolean,status:String,panel:Color,ink:Color,muted:Color,open:(String)->Unit,
-    forceEditing:Boolean=false,prefillAccount:Boolean=false,onOpenAccount:()->Unit={}) {
-    val challenge by vm.schoolChallenge.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(forceEditing || identity==null) }
-    var account by remember { mutableStateOf(if(prefillAccount) identity?.studentId.orEmpty() else "") }
+/** The native outlined field supplies the animated floating label and notch.
+ * The theme-specific filled capsule is identical for both credential fields. */
+@Composable private fun SchoolCredentialField(value:String,onChange:(String)->Unit,label:String,
+    password:Boolean,enabled:Boolean,fill:Color,outline:Color,ink:Color,muted:Color,onAction:()->Unit) {
+    OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},singleLine=true,enabled=enabled,
+        modifier=Modifier.fillMaxWidth().heightIn(min=62.dp),
+        shape=RoundedCornerShape(50),
+        colors=OutlinedTextFieldDefaults.colors(
+            focusedContainerColor=fill,unfocusedContainerColor=fill,disabledContainerColor=fill,
+            focusedBorderColor=muted,unfocusedBorderColor=outline,disabledBorderColor=outline,
+            focusedLabelColor=muted,unfocusedLabelColor=muted,disabledLabelColor=muted,
+            focusedTextColor=ink,unfocusedTextColor=ink,disabledTextColor=muted,cursorColor=ink),
+        visualTransformation=if(password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions=KeyboardOptions(keyboardType=if(password) KeyboardType.Password else KeyboardType.Text,
+            imeAction=if(password) ImeAction.Done else ImeAction.Next),
+        keyboardActions=if(password) KeyboardActions(onDone={onAction()}) else KeyboardActions(onNext={onAction()}))
+}
+
+@Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,status:String,
+    bg:Color,outline:Color,ink:Color,muted:Color,onSwitchSchool:()->Unit) {
+    var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var captcha by remember { mutableStateOf("") }
-    val initialIdentity=remember { identity }
-    LaunchedEffect(identity) { if(identity!=null && (!forceEditing || identity!=initialIdentity)) { editing=false;password="";captcha="" } }
-    LaunchedEffect(Unit) { if(editing && challenge==null && !busy) vm.prepareSchoolLogin() }
-    DisposableEffect(Unit) { onDispose { password="";captcha="" } }
-    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp)
-        .clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("北京邮电大学统一身份认证",fontSize=20.sp,fontWeight=FontWeight.Medium,color=ink)
-        Text(sessionState,color=muted,fontSize=14.sp)
-        identity?.let {
-            Text("姓名："+it.name,color=ink)
-            Text("学工号："+it.studentId,color=ink)
-            Text("上次校验："+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.verifiedAt)),fontSize=13.sp,color=muted)
+    val focus=LocalFocusManager.current
+    val keyboard=LocalSoftwareKeyboardController.current
+    val fill=if(bg==CampusPalette.darkBackground) CampusPalette.darkControl else Color.White
+    val buttonInk=if(bg==CampusPalette.darkBackground) Color.Black else Color.White
+    val canSubmit=!busy && account.isNotBlank() && password.isNotEmpty()
+    fun submit() {
+        if(!canSubmit) return
+        focus.clearFocus(force=true);keyboard?.hide()
+        vm.submitSchoolLogin(account,password)
+        password=""
+    }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
+        SchoolChoiceRow(school,fill,outline,ink,muted,!busy) {
+            focus.clearFocus(force=true);keyboard?.hide();password="";onSwitchSchool()
         }
-        if(editing) {
-            OutlinedTextField(account,{account=it},label={Text("学工号")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
-            OutlinedTextField(password,{password=it},label={Text("学校密码")},singleLine=true,enabled=!busy,
-                visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.fillMaxWidth())
-            OutlinedButton(enabled=!busy,onClick={captcha="";vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text(if(challenge==null) "加载学校认证" else "重新加载认证页面") }
-            challenge?.image?.let { bitmap ->
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Image(bitmap.asImageBitmap(),"学校验证码",modifier=Modifier.width(120.dp).height(48.dp))
-                    TextButton(enabled=!busy,onClick={captcha="";vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text("刷新验证码") }
-                }
-                OutlinedTextField(captcha,{captcha=it},label={Text("手动输入验证码")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
-            }
-            Button(enabled=!busy && challenge!=null && account.isNotBlank() && password.isNotEmpty() &&
-                (challenge?.captchaId==null || captcha.isNotBlank()),onClick={
-                    vm.submitSchoolLogin(account,password,captcha);password="";captcha=""
-                },interactionSource=rememberCampusPressSource()) { Text("认证本人账户") }
-            if(identity!=null) TextButton(enabled=!busy,onClick={editing=false;password="";captcha=""},interactionSource=rememberCampusPressSource()) { Text("取消切换") }
-        } else {
-            OutlinedButton(enabled=!busy,onClick=onOpenAccount,interactionSource=rememberCampusPressSource()) { Text("查看账户") }
-            OutlinedButton(enabled=!busy,onClick={editing=true;account="";password="";captcha="";vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text("重新认证 / 切换账号") }
+        SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
+        SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
+        Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
+            modifier=Modifier.fillMaxWidth().heightIn(min=54.dp),
+            colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
+            interactionSource=rememberCampusPressSource()) {
+            if(busy) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
+            else Text("认证",fontSize=17.sp)
         }
-        if(identity!=null && TeachingCloud.configured) OutlinedButton(enabled=!busy,onClick={vm.refreshSchoolSession()},interactionSource=rememberCampusPressSource()) { Text("刷新教学云会话") }
-        if(busy) CircularProgressIndicator(Modifier.size(24.dp))
-        if(status.isNotBlank()) {
+        if(status.isNotBlank() && !busy) {
             androidx.compose.foundation.text.selection.SelectionContainer { Text(status,color=muted,fontSize=14.sp) }
         }
-        if(!TeachingCloud.configured) Text("当前为 CAS 基础身份认证模式。教学云长期会话需要已授权的 OAuth 客户端配置。",color=muted,fontSize=13.sp)
-        if(SchoolCas.configured) OutlinedButton(enabled=!busy,onClick={vm.beginSchoolAuth(launchBrowser=open)},interactionSource=rememberCampusPressSource()) { Text("官方浏览器认证") }
-        OutlinedButton(onClick={open("https://ucloud.bupt.edu.cn/")},interactionSource=rememberCampusPressSource()) { Text("打开官方教学云（双因素认证）") }
-        if(identity!=null) TextButton(enabled=!busy,onClick={vm.forgetSchoolIdentity();editing=true;password="";captcha=""},interactionSource=rememberCampusPressSource()) { Text("退出并清除本机会话") }
     }
 }

@@ -1,7 +1,5 @@
 package com.campus.assistant
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
@@ -26,7 +24,7 @@ internal fun shouldRefreshTeachingSession(expiresAt:Long,now:Long):Boolean =
     expiresAt<=now+120_000L
 
 internal data class TeachingSession(val identity:SchoolIdentity,val access:String,val refresh:String,val expiresAt:Long)
-internal data class SchoolChallenge(val execution:String,val captchaId:String?,val image:Bitmap?)
+internal data class SchoolChallenge(val execution:String)
 internal class SchoolLoginException(val friendly:String):Exception(friendly)
 internal class SchoolSessionExpired:Exception()
 internal class SchoolLoginFlow {
@@ -66,32 +64,21 @@ internal class SchoolLoginFlow {
             val doc=Jsoup.parse(html)
             val execution=doc.selectFirst("input[name=execution]")?.attr("value").orEmpty()
             if(execution.isBlank()) throw SchoolLoginException("LOGIN-02：未找到登录表单，学校页面可能已调整，请使用官方页面认证。")
-            val captchaId=Regex("config\\.captcha[^{}]*\\{[^}]*id:\\s*['\"]([^'\"]+)['\"]").find(html)?.groupValues?.get(1)
-            val image=captchaId?.let { id ->
-                val url="$school/authserver/captcha".toHttpUrl().newBuilder()
-                    .addQueryParameter("captchaId",id).addQueryParameter("r",System.nanoTime().toString()).build()
-                client.newCall(Request.Builder().url(url).build()).execute().use { img ->
-                    if(!img.isSuccessful) throw SchoolLoginException("CAPTCHA-01：验证码加载 HTTP "+img.code)
-                    val bytes=img.bounded(262144)
-                    BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:throw SchoolLoginException("CAPTCHA-02：验证码响应不是有效图片。")
-                }
-            }
-            SchoolChallenge(execution,captchaId,image).also { challenge=it }
+            SchoolChallenge(execution).also { challenge=it }
         }
     }
-    suspend fun login(username:String,password:String,captcha:String):Pair<SchoolIdentity,TeachingSession?> = withContext(Dispatchers.IO) {
+    suspend fun login(username:String,password:String):Pair<SchoolIdentity,TeachingSession?> = withContext(Dispatchers.IO) {
         val current=challenge?:throw SchoolLoginException("请先加载学校登录页面。")
         if(username.isBlank() || password.isEmpty()) throw SchoolLoginException("请输入本人学工号和密码。")
-        if(current.captchaId!=null && captcha.isBlank()) throw SchoolLoginException("请输入图片验证码。")
         challenge=null
         try {
             val form=FormBody.Builder().add("username",username.trim()).add("password",password)
                 .add("submit","登录").add("type","username_password").add("execution",current.execution)
-                .add("_eventId","submit").apply { if(current.captchaId!=null) add("captcha",captcha.trim()) }.build()
+                .add("_eventId","submit").build()
             val ticket=client.newCall(Request.Builder().url(loginUrl).header("Referer",loginUrl.toString())
                 .post(form).build()).execute().use { res ->
                 if(res.code!=302 && res.code!=303) {
-                    throw SchoolLoginException("LOGIN-03：学校未签发票据（HTTP "+res.code+"）。请检查账号、密码和验证码；如要求双因素验证，请在官方页面完成。")
+                    throw SchoolLoginException("LOGIN-03：学校未签发票据（HTTP "+res.code+"）。请检查学工号和密码；若学校要求验证码或其他安全验证，请在官方认证页面完成。")
                 }
                 val target=res.header("Location")?.let { loginUrl.resolve(it) }
                 if(target==null || target.scheme!="https" || target.host!="ucloud.bupt.edu.cn" ||

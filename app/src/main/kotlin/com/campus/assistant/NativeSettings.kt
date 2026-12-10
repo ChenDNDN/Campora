@@ -180,8 +180,8 @@ private val appIconVector: ImageVector by lazy {
     val auth={openSection("学校统一身份认证")}
     val groups=listOf(
         listOf(
-            SettingEntry("账户",Icons.Default.AccountCircle,trailing=identity?.name?:"未认证"){openSection("账户")},
-            SettingEntry("学校统一身份认证",Icons.Default.Refresh,trailing=if(identity!=null) "身份已记录" else "未认证"){auth()}
+            SettingEntry("账户",Icons.Default.AccountCircle,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
+            SettingEntry("学校统一身份认证",Icons.Default.Refresh,trailing=if(identity!=null) "身份已记录" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()}
         ),
         listOf(
             SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
@@ -200,7 +200,6 @@ private val appIconVector: ImageVector by lazy {
     val displayed=if(query.isBlank()) groups else {
         val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
-            if("更换学校 选择学校 北京邮电大学".contains(query.trim(),true)) add(SettingEntry("更换学校",Icons.Default.Home,trailing=selectedSchool.name){openSection("更换学校")})
             if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",Icons.Default.List,action=importBackup))
             if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",Icons.Default.Share,action=exportBackup))
         }
@@ -241,25 +240,19 @@ private val appIconVector: ImageVector by lazy {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
-                "账户" -> item {
-                    SchoolAccountPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
-                        onVerify={openSection(if(identity==null) "学校统一身份认证" else "重新校验身份")},
-                        onSwitchAccount={openSection("切换账号")},
-                        onSwitchSchool={openSection("更换学校")},
-                        onOpenCloud={open(selectedSchool.teachingCloudUrl)},
-                        onForget={vm.forgetSchoolIdentity()})
-                }
-                "更换学校" -> item {
-                    SchoolSelectionPage(selectedSchool,panel,outline,ink,muted) { id ->
-                        vm.selectSchool(id)
-                        back()
+                "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
+                "学校统一身份认证" -> item {
+                    if(identity==null) {
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolStatus,bg,outline,ink,muted,
+                            onSwitchSchool={openSection("更换学校")})
+                    } else {
+                        SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
+                            onSwitchSchool={openSection("更换学校")},onForget={vm.forgetSchoolIdentity()})
                     }
                 }
-                "学校统一身份认证","重新校验身份","切换账号" -> {
-                    item { SchoolLoginPanel(vm,identity,schoolSessionState,schoolBusy,schoolStatus,panel,ink,muted,open,
-                        forceEditing=pageSection!="学校统一身份认证",prefillAccount=pageSection=="重新校验身份",
-                        onOpenAccount={openSection("账户")}) }
-                    item { Text("仅认证本人账户。密码、验证码仅用于当前学校 HTTPS 请求，不保存、不上传给第三方；身份和可用会话凭据由 Android Keystore 加密保存，不进入备份。",color=muted,fontSize=14.sp) }
+                "更换学校" -> item {
+                    SchoolSelectionPage(selectedSchool,identity!=null,schoolBusy,panel,outline,ink,muted,
+                        onSelect={ id,confirmed -> vm.selectSchool(id,confirmed,onDone={back()}) })
                 }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {

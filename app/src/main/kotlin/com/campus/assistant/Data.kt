@@ -128,8 +128,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
-    private val _schoolChallenge=MutableStateFlow<SchoolChallenge?>(null)
-    internal val schoolChallenge=_schoolChallenge.asStateFlow()
     init {
         viewModelScope.launch {
             val generation=schoolGeneration
@@ -142,36 +140,25 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             }
         }
     }
-    internal fun prepareSchoolLogin() {
-        if(_schoolBusy.value) return
-        _schoolBusy.value=true; _schoolChallenge.value=null
-        viewModelScope.launch {
-            try {
-                _schoolChallenge.value=schoolFlow.prepare()
-                _schoolStatus.value=""
-            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
-            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("LOGIN-NET",e) }
-            finally { _schoolBusy.value=false }
-        }
-    }
-    internal fun submitSchoolLogin(username:String,password:String,captcha:String) {
-        if(_schoolBusy.value || _schoolChallenge.value==null) return
-        _schoolBusy.value=true; _schoolChallenge.value=null
+    internal fun submitSchoolLogin(username:String,password:String) {
+        if(_schoolBusy.value || username.isBlank() || password.isEmpty()) return
+        _schoolBusy.value=true
+        _schoolStatus.value=""
         ++schoolGeneration
         viewModelScope.launch {
             try {
-                val (identity,session)=schoolFlow.login(username,password,captcha)
+                schoolFlow.prepare()
+                val (identity,session)=schoolFlow.login(username,password)
                 try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
                 catch(e:kotlinx.coroutines.CancellationException) { throw e }
                 catch(_:Exception) { throw SchoolLoginException("STORE-01：身份已返回，但本机加密存储失败。") }
                 teachingSession=session;_schoolIdentity.value=identity
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
-                _schoolStatus.value=if(session!=null) "登录成功。" else "学号、姓名已校验并加密保存；当前没有教学云刷新凭据。"
+                _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("AUTH-NET",e) }
-            finally { _schoolBusy.value=false }
+            finally { schoolFlow.clear();_schoolBusy.value=false }
         }
     }
     internal fun schoolForeground(active:Boolean) {
@@ -258,21 +245,34 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
-                teachingSession=null;schoolFlow.clear();_schoolChallenge.value=null
+                teachingSession=null;schoolFlow.clear()
                 _schoolSessionState.value="未认证"
-                _schoolStatus.value="本机身份与会话凭据已清除；学校浏览器会话不受影响。"
+                _schoolStatus.value=""
             } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
             finally { _schoolBusy.value=false }
         }
     }
     internal val pageScrollMemory=PageScrollMemory()
     internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.bupt)
-    internal fun selectSchool(id:String) {
-        // Only the current supported school is selectable. Do not mix identities
-        // from different providers when additional schools are implemented.
-        if(CampusSchools.find(id)==null || _schoolBusy.value) return
-        if(id!=selectedSchool.value.id) return
-        run { repo.setSchool(id) }
+    internal fun selectSchool(id:String,confirmed:Boolean=false,onDone:()->Unit={}) {
+        if(_schoolBusy.value || CampusSchools.find(id)==null) return
+        val current=selectedSchool.value.id
+        if(id==current) { onDone();return }
+        if(!canSwitchSchool(current,id,_schoolIdentity.value!=null,confirmed)) return
+        ++schoolGeneration
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try {
+                // Fail closed: clear old identity before persisting a different provider.
+                withContext(Dispatchers.IO) { schoolStore.clear() }
+                teachingSession=null;schoolFlow.clear();_schoolIdentity.value=null
+                _schoolSessionState.value="未认证";_schoolStatus.value=""
+                repo.setSchool(id)
+                onDone()
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) { _schoolStatus.value="更换学校失败，请重试。" }
+            finally { _schoolBusy.value=false }
+        }
     }
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
