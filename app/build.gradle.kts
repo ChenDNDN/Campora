@@ -15,6 +15,14 @@ android {
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
+        val cloudId=System.getenv("CAMPUS_UCLOUD_CLIENT_ID").orEmpty().trim()
+        val cloudSecret=System.getenv("CAMPUS_UCLOUD_CLIENT_SECRET").orEmpty()
+        require(cloudId.matches(Regex("[A-Za-z0-9_.-]*")) && cloudSecret.matches(Regex("[A-Za-z0-9_.~-]*"))) { "Invalid ucloud client configuration" }
+        // Native apps cannot keep a confidential OAuth secret secret. Configure only
+        // a school-approved public/native client, never a confidential server secret.
+        require(cloudSecret.isEmpty()) { "Do not embed a confidential client secret in APK" }
+        buildConfigField("String","CAMPUS_UCLOUD_CLIENT_ID","\"$cloudId\"")
+        buildConfigField("String","CAMPUS_UCLOUD_CLIENT_SECRET","\"\"")
         buildConfigField("String", "CAMPUS_CAS_HOST", "\"$casHost\"")
     }
     signingConfigs {
@@ -53,6 +61,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jsoup:jsoup:1.18.3")
     implementation("io.coil-kt.coil3:coil-compose:3.2.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")

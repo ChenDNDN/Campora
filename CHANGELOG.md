@@ -101,3 +101,5 @@
 - 修正 Scaffold padding、CI 质量门禁、共享交接规则；新提交测试结果以对应 PR / Actions 为准。
 
 - 修复上一轮 Lint 48357668010 发现的 API 27 主题属性与 minSdk 26 冲突；应用运行时系统栏仍由 WindowCompat 控制。业务入口保留来源返回路径，侧栏主入口与底栏才切换独立标签栈。待新 CI 验证。
+
+- 1.0.12 同版本认证实验：参考 byrdocs/bupt-auth MIT 源码，原生 Kotlin/OkHttp 学校登录、手动验证码、一次性票据 CAS 校验、教学云 token 换取和 refresh_token 刷新、Keystore 加密保存、清除本机会话。默认 CAS 身份校验模式不需要自建回调；教学云 token 路径需学校授权公开 native client（CAMPUS_UCLOUD_CLIENT_ID），不嵌入其他项目客户端密钥，不绕过双因素认证。本人真机端到端未测试。

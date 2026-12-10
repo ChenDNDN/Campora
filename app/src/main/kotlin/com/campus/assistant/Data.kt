@@ -118,11 +118,75 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolStatus=MutableStateFlow("")
     internal val schoolStatus=_schoolStatus.asStateFlow()
     private var schoolGeneration=0
+    private var teachingSession:TeachingSession?=null
+    private val _schoolSessionState=MutableStateFlow("未认证")
+    internal val schoolSessionState=_schoolSessionState.asStateFlow()
+    private val schoolFlow=SchoolLoginFlow()
+    private val _schoolChallenge=MutableStateFlow<SchoolChallenge?>(null)
+    internal val schoolChallenge=_schoolChallenge.asStateFlow()
     init {
         viewModelScope.launch {
             val generation=schoolGeneration
-            val restored=withContext(Dispatchers.IO) { runCatching { schoolStore.read() }.getOrNull() }
-            if(generation==schoolGeneration) _schoolIdentity.value=restored
+            val restored=withContext(Dispatchers.IO) { runCatching { schoolStore.read() to schoolStore.readSession() }.getOrNull() }
+            if(generation==schoolGeneration) {
+                _schoolIdentity.value=restored?.first
+                teachingSession=restored?.second
+                _schoolSessionState.value=if(restored?.first==null) "未认证" else "身份已记录"
+                if(teachingSession!=null) refreshSchoolSession()
+            }
+        }
+    }
+    internal fun prepareSchoolLogin() {
+        if(_schoolBusy.value) return
+        _schoolBusy.value=true; _schoolChallenge.value=null
+        viewModelScope.launch {
+            try {
+                _schoolChallenge.value=schoolFlow.prepare()
+                _schoolStatus.value=""
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(_:Exception) { _schoolStatus.value="学校认证网络连接失败，请重试。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    internal fun submitSchoolLogin(username:String,password:String,captcha:String) {
+        if(_schoolBusy.value || _schoolChallenge.value==null) return
+        _schoolBusy.value=true; _schoolChallenge.value=null
+        ++schoolGeneration
+        viewModelScope.launch {
+            try {
+                val (identity,session)=schoolFlow.login(username,password,captcha)
+                withContext(Dispatchers.IO) { schoolStore.save(identity,session) }
+                teachingSession=session;_schoolIdentity.value=identity
+                _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
+                _schoolStatus.value=if(session!=null) "登录成功。" else "学号、姓名已校验并加密保存；当前没有教学云刷新凭据。"
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(_:Exception) { _schoolStatus.value="认证失败，请重新加载学校页面。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    internal fun refreshSchoolSession() {
+        val session=teachingSession?:return
+        if(_schoolBusy.value || !TeachingCloud.configured) return
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try {
+                val updated=TeachingCloud.refresh(session)
+                withContext(Dispatchers.IO) { schoolStore.save(updated.identity,updated) }
+                teachingSession=updated;_schoolIdentity.value=updated.identity
+                _schoolSessionState.value="教学云会话已刷新"
+                _schoolStatus.value="学校会话刷新成功。"
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:SchoolSessionExpired) {
+                teachingSession=null
+                withContext(Dispatchers.IO) { schoolStore.save(session.identity) }
+                _schoolSessionState.value="会话已过期"
+                _schoolStatus.value="请重新登录。"
+            } catch(_:Exception) {
+                _schoolSessionState.value="在线状态待确认"
+                _schoolStatus.value="无法确认在线会话，本机身份记录仍保留。"
+            } finally { _schoolBusy.value=false }
         }
     }
     internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
@@ -154,6 +218,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { schoolStore.save(identity) }
                 if(generation==schoolGeneration) {
                     _schoolIdentity.value=identity
+                    teachingSession=null
+                    _schoolSessionState.value="学校身份已校验"
                     _schoolStatus.value="学校身份校验成功。"
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
@@ -169,7 +235,9 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
-                _schoolStatus.value="本机身份已清除；学校浏览器会话不受影响。"
+                teachingSession=null;schoolFlow.clear();_schoolChallenge.value=null
+                _schoolSessionState.value="未认证"
+                _schoolStatus.value="本机身份与会话凭据已清除；学校浏览器会话不受影响。"
             } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
             finally { _schoolBusy.value=false }
         }

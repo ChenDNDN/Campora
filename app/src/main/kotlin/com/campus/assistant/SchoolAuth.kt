@@ -71,10 +71,11 @@ internal object SchoolCas {
     }
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(25,TimeUnit.SECONDS).build()
-    suspend fun validate(ticket:String,state:String):SchoolIdentity=withContext(Dispatchers.IO) {
+    suspend fun validate(ticket:String,state:String):SchoolIdentity=validateService(ticket,service(state))
+    suspend fun validateService(ticket:String,serviceUrl:String):SchoolIdentity=withContext(Dispatchers.IO) {
         require(ticket.startsWith("ST-") && ticket.length<=2048 && ticket.none { it.isWhitespace() })
         val url="https://auth.bupt.edu.cn/authserver/serviceValidate".toHttpUrl().newBuilder()
-            .addQueryParameter("service",service(state)).addQueryParameter("ticket",ticket).build()
+            .addQueryParameter("service",serviceUrl).addQueryParameter("ticket",ticket).build()
         client.newCall(Request.Builder().url(url).header("Accept","application/xml,text/xml").build()).execute().use { res ->
             require(res.isSuccessful) { "学校认证校验暂不可用" }
             val body=res.body ?: error("认证响应为空")
@@ -101,21 +102,27 @@ internal class SchoolIdentityStore(context:Context) {
             generateKey()
         }
     }
-    fun save(identity:SchoolIdentity) {
+    fun save(identity:SchoolIdentity,session:TeachingSession?=null) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
         val json=JSONObject().put("id",identity.studentId).put("name",identity.name).put("at",identity.verifiedAt)
+        session?.let { json.put("access",it.access).put("refresh",it.refresh).put("expires",it.expiresAt) }
         val encrypted=cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
         check(prefs.edit().putString("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
             .putString("identity",Base64.encodeToString(encrypted,Base64.NO_WRAP)).commit())
     }
-    fun read():SchoolIdentity? {
+    private fun readJson():JSONObject? {
         val value=prefs.getString("identity",null)?:return null
         val iv=prefs.getString("iv",null)?:return null
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)))
-        val json=JSONObject(String(cipher.doFinal(Base64.decode(value,Base64.NO_WRAP)),Charsets.UTF_8))
-        return SchoolIdentity(json.getString("id"),json.getString("name"),json.getLong("at"))
+        return JSONObject(String(cipher.doFinal(Base64.decode(value,Base64.NO_WRAP)),Charsets.UTF_8))
+    }
+    fun read():SchoolIdentity? = readJson()?.let { SchoolIdentity(it.getString("id"),it.getString("name"),it.getLong("at")) }
+    fun readSession():TeachingSession? = readJson()?.let { json ->
+        val access=json.optString("access");val refresh=json.optString("refresh");val expiry=json.optLong("expires")
+        if(access.isBlank() || refresh.isBlank() || expiry<=0) null
+        else TeachingSession(SchoolIdentity(json.getString("id"),json.getString("name"),json.getLong("at")),access,refresh,expiry)
     }
     fun begin():String {
         val state=UUID.randomUUID().toString()

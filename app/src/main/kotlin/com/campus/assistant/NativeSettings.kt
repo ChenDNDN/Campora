@@ -175,6 +175,7 @@ private val appIconVector: ImageVector by lazy {
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
+    val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val auth={openSection("学校统一身份认证")}
     val groups=listOf(
         listOf(
@@ -252,28 +253,8 @@ private val appIconVector: ImageVector by lazy {
                     if(identity==null) item { Text("未认证。旧版备份中的昵称不作为学校身份凭据。",color=muted,fontSize=14.sp) }
                 }
                 "学校统一身份认证" -> {
-                    item {
-                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp))
-                            .background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Text(if(identity==null) "尚未认证" else "已记录学校校验身份",fontSize=20.sp,fontWeight=FontWeight.Medium,color=ink)
-                            identity?.let { id ->
-                                Text("姓名："+id.name,color=ink)
-                                Text("学工号："+id.studentId,color=ink)
-                                Text("上次校验："+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(id.verifiedAt)),fontSize=13.sp,color=muted)
-                                Text("本机加密保留身份；在线会话是否有效须重新向学校确认。",fontSize=13.sp,color=muted)
-                            }
-                            if(!SchoolCas.configured) Text("接入尚未启用：需要学校批准的应用回调域名和姓名属性权限。当前可打开官方教学云，但无法将浏览器登录自动绑定到本应用。",color=muted,fontSize=14.sp)
-                            if(schoolBusy) CircularProgressIndicator(Modifier.size(24.dp))
-                            if(schoolStatus.isNotBlank()) Text(schoolStatus,color=muted,fontSize=14.sp)
-                            Button(enabled=SchoolCas.configured && !schoolBusy,onClick={vm.beginSchoolAuth(launchBrowser=open)},interactionSource=rememberCampusPressSource()) {
-                                Text(if(identity==null) "学校统一身份认证" else "重新校验身份")
-                            }
-                            if(identity!=null) OutlinedButton(enabled=!schoolBusy,onClick={vm.beginSchoolAuth(renew=true,launchBrowser=open)},interactionSource=rememberCampusPressSource()) { Text("切换账号") }
-                            OutlinedButton(onClick={open("https://ucloud.bupt.edu.cn/")},interactionSource=rememberCampusPressSource()) { Text("打开学校官方教学云") }
-                            if(identity!=null) TextButton(enabled=!schoolBusy,onClick={vm.forgetSchoolIdentity()},interactionSource=rememberCampusPressSource()) { Text("清除本机认证记录") }
-                        }
-                    }
-                    item { Text("密码、验证码和多因素认证均由学校官方页面处理。应用不保存密码、浏览器 Cookie 或一次性票据，不将学校身份写入导出备份。",color=muted,fontSize=14.sp) }
+                    item { SchoolLoginPanel(vm,identity,schoolSessionState,schoolBusy,schoolStatus,panel,ink,muted,open) }
+                    item { Text("仅认证本人账户。密码、验证码仅用于当前学校 HTTPS 请求，不保存、不上传给第三方；身份和可用会话凭据由 Android Keystore 加密保存，不进入备份。",color=muted,fontSize=14.sp) }
                 }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
@@ -369,7 +350,7 @@ private val appIconVector: ImageVector by lazy {
                         )
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
-                        Text("原生迁移预览版。学校身份认证接入待回调授权；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                        Text("原生迁移预览版。学校身份认证实验接入；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
                     }
                 }
             }
