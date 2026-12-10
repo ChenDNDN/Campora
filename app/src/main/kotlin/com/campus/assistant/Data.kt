@@ -133,9 +133,11 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val tustFlow=TustLogin()
     private val _tustSms=MutableStateFlow(false)
     internal val tustSms=_tustSms.asStateFlow()
+    private val _tustMethod=MutableStateFlow<TustMethod?>(null)
+    internal val tustMethod=_tustMethod.asStateFlow()
     internal fun cancelTustChallenge() {
         if(_schoolBusy.value) return
-        tustFlow.clear();_tustSms.value=false;_schoolStatus.value=""
+        tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolStatus.value=""
     }
     init {
         viewModelScope.launch {
@@ -183,14 +185,14 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun submitTustSms(code:String) {
-        if(selectedSchool.value.id!="tust" || !_tustSms.value || !code.matches(Regex("[0-9]{4,8}"))) return
+        if(selectedSchool.value.id!="tust" || !_tustSms.value || _tustMethod.value?.validCode(code)!=true) return
         launchTust { tustFlow.complete(code) }
     }
     internal fun sendTustSms() {
         if(_schoolBusy.value || !_tustSms.value || selectedSchool.value.id!="tust") return
         _schoolBusy.value=true
         viewModelScope.launch {
-            try { tustFlow.sendSms();_schoolStatus.value="验证码已发送，请查看学校绑定的手机。" }
+            try { tustFlow.sendSms();_schoolStatus.value="验证码已发送，请查看对应验证渠道。" }
             catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-SMS",e) }
@@ -206,10 +208,11 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 val identity=action()
                 if(generation!=schoolGeneration || selectedSchool.value.id!="tust") return@launch
                 if(identity==null) {
-                    _tustSms.value=true;_schoolStatus.value="请获取并输入短信验证码。"
+                    _tustMethod.value=tustFlow.method
+                    _tustSms.value=true;_schoolStatus.value=""
                 } else {
                     withContext(Dispatchers.IO) { schoolStore.save(identity) }
-                    teachingSession=null;_tustSms.value=false
+                    teachingSession=null;_tustSms.value=false;_tustMethod.value=null
                     _schoolLoginSucceeded.value=true
                     kotlinx.coroutines.delay(650)
                     _schoolIdentity.value=identity
@@ -217,7 +220,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     tustFlow.clear()
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(e:SchoolLoginException) {
+                _schoolStatus.value=e.friendly
+                if(tustFlow.method==null) { _tustSms.value=false;_tustMethod.value=null }
+            }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-NET",e) }
             finally { _schoolLoginSucceeded.value=false;_schoolBusy.value=false }
         }
@@ -306,7 +312,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
-                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
                 _schoolSessionState.value="未认证"
                 _schoolStatus.value=""
             } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
@@ -326,7 +332,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 // Fail closed: clear old identity before persisting a different provider.
                 withContext(Dispatchers.IO) { schoolStore.clear() }
-                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_schoolIdentity.value=null
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
                 _schoolSessionState.value="未认证";_schoolStatus.value=""
                 repo.setSchool(id)
                 onDone()

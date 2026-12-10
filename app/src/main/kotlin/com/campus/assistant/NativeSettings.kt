@@ -25,6 +25,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -228,6 +234,7 @@ private val appIconVector: ImageVector by lazy {
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
     val schoolLoginSucceeded by vm.schoolLoginSucceeded.collectAsStateWithLifecycle()
     val tustSms by vm.tustSms.collectAsStateWithLifecycle()
+    val tustMethod by vm.tustMethod.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
@@ -302,11 +309,23 @@ private val appIconVector: ImageVector by lazy {
                 "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
                 "学校统一身份认证" -> item {
                     if(identity==null || schoolLoginSucceeded) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,
                             onSwitchSchool={openSection("更换学校")})
                     } else {
                         SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
                             onSwitchSchool={openSection("更换学校")},onForget={vm.forgetSchoolIdentity()})
+                    }
+                }
+                "认证错误码说明" -> {
+                    schoolErrorCatalog.forEach { (code,detail) ->
+                        item(key="auth-error-"+code) {
+                            Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)
+                                .padding(horizontal=16.dp,vertical=14.dp)) {
+                                Text(code,fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
+                                Spacer(Modifier.height(5.dp))
+                                Text(detail,fontSize=14.sp,color=muted)
+                            }
+                        }
                     }
                 }
                 "更换学校" -> {
@@ -462,14 +481,48 @@ private val appIconVector: ImageVector by lazy {
             }
         }
         if(pageSection=="更换学校") {
-            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+60.dp,bottom=safeBottom+12.dp)
-                .width(29.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            var pressedLetter by remember { mutableStateOf<Char?>(null) }
+            val jump:(Char)->Unit={ letter ->
+                val index=CampusSchools.groups.keys.indexOf(letter)
+                if(index>=0) indexScope.launch { pageListState.scrollToItem(index) }
+            }
+            val latestJump by rememberUpdatedState(jump)
+            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+80.dp,bottom=safeBottom+12.dp)
+                .width(29.dp).fillMaxHeight()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                        fun choose(y:Float) {
+                            if(size.height<=0) return
+                            val letter='A'+(y/size.height*26f).toInt().coerceIn(0,25)
+                            if(pressedLetter!=letter) {
+                                pressedLetter=letter
+                                latestJump(letter)
+                            }
+                        }
+                        down.consume();choose(down.position.y)
+                        try {
+                            while(true) {
+                                val event=awaitPointerEvent(PointerEventPass.Initial)
+                                val change=event.changes.firstOrNull { it.id==down.id }?:break
+                                change.consume()
+                                if(!change.pressed) break
+                                choose(change.position.y)
+                            }
+                        } finally { pressedLetter=null }
+                    }
+                },horizontalAlignment=Alignment.CenterHorizontally) {
                 ('A'..'Z').forEach { letter ->
-                    val index=CampusSchools.groups.keys.indexOf(letter)
-                    Box(Modifier.fillMaxWidth().weight(1f).campusClickable(enabled=index>=0) {
-                        indexScope.launch { pageListState.scrollToItem(index) }
+                    val available=letter in CampusSchools.groups
+                    val selected=pressedLetter==letter
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).semantics {
+                        if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
                     },contentAlignment=Alignment.Center) {
-                        Text(letter.toString(),fontSize=10.sp,color=if(index>=0) ink else muted.copy(alpha=.4f))
+                        Box(Modifier.size(minOf(maxHeight,maxWidth,21.dp)).clip(CircleShape)
+                            .background(if(selected) ink.copy(alpha=.16f) else Color.Transparent),
+                            contentAlignment=Alignment.Center) {
+                            Text(letter.toString(),fontSize=10.sp,color=if(selected || available) ink else muted.copy(alpha=.4f))
+                        }
                     }
                 }
             }
@@ -496,6 +549,13 @@ private val appIconVector: ImageVector by lazy {
             }
             if(pageSection!="Campus Assistant Android 版")
                 Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            if(pageSection=="学校统一身份认证") {
+                Box(Modifier.align(Alignment.TopEnd).size(CampusHeaderButtonSize)
+                    .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
+                    .background(panel).campusClickable { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.Info,"认证错误码说明",tint=ink,modifier=Modifier.size(25.dp))
+                }
+            }
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))

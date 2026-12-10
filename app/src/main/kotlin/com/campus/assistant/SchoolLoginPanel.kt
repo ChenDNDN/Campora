@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 }
 
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
-    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,onSwitchSchool:()->Unit) {
+    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,onSwitchSchool:()->Unit) {
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var smsCode by remember { mutableStateOf("") }
@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
     val keyboard=LocalSoftwareKeyboardController.current
     val fill=if(bg==CampusPalette.darkBackground) CampusPalette.darkControl else Color.White
     val buttonInk=if(bg==CampusPalette.darkBackground) Color.Black else Color.White
-    val canSubmit=!busy && !succeeded && if(smsStep) smsCode.matches(Regex("[0-9]{4,8}")) else account.isNotBlank() && password.isNotEmpty()
+    val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
@@ -73,15 +73,18 @@ import androidx.compose.ui.unit.sp
             focus.clearFocus(force=true);keyboard?.hide();password="";vm.cancelTustChallenge();onSwitchSchool()
         }
         if(smsStep) {
-            Text("学校要求短信二次认证，请输入本人手机收到的验证码。",color=muted,fontSize=14.sp)
-            OutlinedTextField(smsCode,{smsCode=it.filter(Char::isDigit).take(8)},singleLine=true,
+            val otp=tustMethod==TustMethod.OTP
+            val methodLabel=tustMethod?.label?:"验证码"
+            Text("学校要求二次认证，请输入"+methodLabel+"。",color=muted,fontSize=14.sp)
+            OutlinedTextField(smsCode,{smsCode=it.filter { c -> if(otp) c in '0'..'9' else c.isLetterOrDigit() }.take(if(otp) 6 else 12)},singleLine=true,
                 enabled=!busy,modifier=Modifier.fillMaxWidth().settingsRowHeight(),
-                label={Text("短信验证码")},shape=RoundedCornerShape(50),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number,imeAction=ImeAction.Done),
+                label={Text(methodLabel)},shape=RoundedCornerShape(50),
+                keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
-            OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
+            if(tustMethod?.channel!=null) OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
                 Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
             }
+            if(status.startsWith("验证码已发送")) Text(status,color=muted,fontSize=13.sp)
             TextButton(onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
         } else {
             SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
@@ -108,8 +111,15 @@ import androidx.compose.ui.unit.sp
                 }
             }
         }
-        if(status.isNotBlank() && !busy) {
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(status,color=muted,fontSize=14.sp) }
+        val code=schoolErrorCode(status)
+        if(code!=null && !busy) {
+            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Text("错误码："+code,Modifier.fillMaxWidth(),color=muted,fontSize=14.sp,
+                    textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                Text("请到页面右上角查看错误码详情",Modifier.fillMaxWidth(),color=muted,fontSize=13.sp,
+                    textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }

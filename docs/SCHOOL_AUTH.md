@@ -30,3 +30,6 @@ GitHub Actions 正式构建可通过仓库 Settings → Secrets and variables �
 - 登录协议参考 RoomGap cas-login.mjs (759fb76e825bb9f27738c243d67f32cf54631213, MIT)，手工输入短信二次认证，不跳过学校安全验证。
 - 个人中心路径来自用户实测；同类 CAS 产品的 getUserConf 与 queryPersonalInfo 路径参考 your-szu-life / WUSTFoundation，TUST 响应结构尚未真实验证，必须由学校返回完整姓名及匹配学工号才保存身份。图片验证码若出现则提示尚不支持，不绕过。
 - 仅访问 id.tust.edu.cn HTTPS；会话 cookie 内存保留，成功或取消后清理，密码不持久化。北邮移动教务不接受其他学校的身份。
+
+### 1.0.25 二次认证补充
+依据公开同类 CAS 实现的验证渠道映射，解析当前 reAuthType（隐藏字段或脚本声明），支持短信、企业微信、今日校园、邮箱、钉钉、WeLink 动态码和已绑定 OTP。仅使用学校声明的当前方式，无法识别则停止；天津科技大学真实返回类型仍需验证。错误码说明入口在学校认证页右上角。

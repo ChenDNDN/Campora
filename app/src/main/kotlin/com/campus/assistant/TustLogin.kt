@@ -30,6 +30,9 @@ internal class TustLogin {
     private var account=""
     private var service=profile
     private var smsPage:String?=null
+    private var challenge:TustChallenge?=null
+    val method:TustMethod? get()=challenge?.method
+    private var fingerprintValue=""
     private var lastSend=0L
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(25,TimeUnit.SECONDS).cookieJar(object:CookieJar {
@@ -50,7 +53,7 @@ internal class TustLogin {
     private fun allowed(url:HttpUrl)=url.scheme=="https" && url.host=="id.tust.edu.cn" &&
         url.port==443 && url.username.isEmpty() && url.password.isEmpty()
     fun clear() {
-        account="";smsPage=null;lastSend=0L;service=profile
+        account="";smsPage=null;challenge=null;fingerprintValue="";lastSend=0L;service=profile
         synchronized(cookies) { cookies.clear() }
         client.dispatcher.cancelAll()
     }
@@ -99,8 +102,8 @@ internal class TustLogin {
     }
     private fun loginUrl()=(base+"/login").toHttpUrl().newBuilder().addQueryParameter("service",service).build().toString()
     private fun fingerprint(referer:String) {
-        val value=MessageDigest.getInstance("SHA-256").digest(randomText(64).toByteArray()).take(16).joinToString("") { "%02X".format(it.toInt() and 255) }
-        request((base+"/bfp/info").toHttpUrl().newBuilder().addQueryParameter("bfp",value)
+        if(fingerprintValue.isEmpty()) fingerprintValue=MessageDigest.getInstance("SHA-256").digest(randomText(64).toByteArray()).take(16).joinToString("") { "%02X".format(it.toInt() and 255) }
+        request((base+"/bfp/info").toHttpUrl().newBuilder().addQueryParameter("bfp",fingerprintValue)
             .addQueryParameter("_",System.currentTimeMillis().toString()).build().toString(),referer=referer)
     }
     suspend fun start(username:String,password:String):SchoolIdentity?=withContext(Dispatchers.IO) {
@@ -129,30 +132,39 @@ internal class TustLogin {
             fields.remove("passwordText");fields.remove("captcha")
             val result=request(loginUrl(),FormBody.Builder().apply { fields.forEach { (k,v)->add(k,v) } }.build(),loginUrl(),true)
             if(result.url.encodedPath=="/authserver/reAuthCheck/reAuthLoginView.do") {
-                val type=Jsoup.parse(result.body).selectFirst("input[name=reAuthType],input#reAuthType")?.attr("value").orEmpty()
-                if(type!="3") fail("TUST-06：学校要求尚未支持的二次验证方式。")
+                challenge=parseTustChallenge(result.body,account)
+                    ?:fail("TUST-06：无法识别学校指定的二次验证方式。")
                 smsPage=result.url.toString()
+                fingerprint(result.url.toString())
                 null
             } else readIdentity()
         } catch(e:Exception) { clear();throw e }
     }
     suspend fun sendSms()=withContext(Dispatchers.IO) {
-        val page=smsPage?:fail("请重新认证。")
+        val page=smsPage?:fail("TUST-09：认证已过期，请重新认证。")
+        val active=challenge?:fail("TUST-09：认证已过期，请重新认证。")
+        val channel=active.method.channel?:fail("TUST-06：该验证方式不需要发送验证码。")
         val now=System.currentTimeMillis()
-        if(now-lastSend<60_000) fail("请等待一分钟后重新获取验证码。")
+        if(now-lastSend<60_000) fail("TUST-10：请等待一分钟后重新获取验证码。")
         val res=json(request(base+"/dynamicCode/getDynamicCodeByReauth.do",
-            form("userName" to account,"authCodeTypeName" to "reAuthDynamicCodeType"),page))
+            form("userName" to active.userId,"authCodeTypeName" to channel),page))
+        if(res.optString("res")=="code_time_fail") fail("TUST-10：学校限制验证码发送频率。")
         if(res.optString("res")!="success") fail("TUST-SMS：学校未确认验证码发送，请稍后重试。")
         lastSend=now
     }
     suspend fun complete(code:String):SchoolIdentity=withContext(Dispatchers.IO) {
-        val page=smsPage?:fail("请重新认证。")
-        require(code.matches(Regex("[0-9]{4,8}")))
+        val page=smsPage?:fail("TUST-09：认证已过期，请重新认证。")
+        val active=challenge?:fail("TUST-09：认证已过期，请重新认证。")
+        if(!active.method.validCode(code)) fail("TUST-11：验证码格式不正确。")
+        val otp=active.method==TustMethod.OTP
         val res=json(request(base+"/reAuthCheck/reAuthSubmit.do",form("service" to service,
-            "reAuthType" to "3","isMultifactor" to "true","password" to "",
-            "dynamicCode" to code,"uuid" to "","answer1" to "","answer2" to "",
-            "otpCode" to "","skipTmpReAuth" to "false"),page))
-        if(res.optString("code")!="reAuth_success") fail("TUST-SMS：学校未通过验证码校验，请重试。")
+            "reAuthType" to active.method.type,"isMultifactor" to "true","password" to "",
+            "dynamicCode" to if(otp) "" else code,"uuid" to "","answer1" to "","answer2" to "",
+            "otpCode" to if(otp) code else "","skipTmpReAuth" to "false"),page))
+        if(res.optString("code")=="reAuth_unauthorized") {
+            clear();fail("TUST-09：认证已过期，请重新认证。")
+        }
+        if(res.optString("code")!="reAuth_success") fail("TUST-11：学校未通过验证码校验，请重试。")
         request(loginUrl(),follow=true)
         readIdentity()
     }
