@@ -80,6 +80,11 @@ class CampusRepository(private val context: Context) {
     private val _data = MutableStateFlow(JSONObject())
     val data = _data.asStateFlow()
     val theme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
+    val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "bupt") }
+    suspend fun setSchool(value:String) {
+        require(CampusSchools.find(value)!=null)
+        context.settings.edit { it[stringPreferencesKey("school")]=value }
+    }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
@@ -261,6 +266,14 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal val pageScrollMemory=PageScrollMemory()
+    internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.bupt)
+    internal fun selectSchool(id:String) {
+        // Only the current supported school is selectable. Do not mix identities
+        // from different providers when additional schools are implemented.
+        if(CampusSchools.find(id)==null || _schoolBusy.value) return
+        if(id!=selectedSchool.value.id) return
+        run { repo.setSchool(id) }
+    }
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)

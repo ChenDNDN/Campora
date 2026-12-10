@@ -20,14 +20,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,identity:SchoolIdentity?,sessionState:String,
-    busy:Boolean,status:String,panel:Color,ink:Color,muted:Color,open:(String)->Unit) {
+    busy:Boolean,status:String,panel:Color,ink:Color,muted:Color,open:(String)->Unit,
+    forceEditing:Boolean=false,prefillAccount:Boolean=false,onOpenAccount:()->Unit={}) {
     val challenge by vm.schoolChallenge.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(identity==null) }
-    var account by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(forceEditing || identity==null) }
+    var account by remember { mutableStateOf(if(prefillAccount) identity?.studentId.orEmpty() else "") }
     var password by remember { mutableStateOf("") }
     var captcha by remember { mutableStateOf("") }
-    LaunchedEffect(identity) { if(identity!=null) { editing=false;password="";captcha="" } }
-    LaunchedEffect(Unit) { if(identity==null && challenge==null && !busy) vm.prepareSchoolLogin() }
+    val initialIdentity=remember { identity }
+    LaunchedEffect(identity) { if(identity!=null && (!forceEditing || identity!=initialIdentity)) { editing=false;password="";captcha="" } }
+    LaunchedEffect(Unit) { if(editing && challenge==null && !busy) vm.prepareSchoolLogin() }
     DisposableEffect(Unit) { onDispose { password="";captcha="" } }
     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp)
         .clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),
@@ -57,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 },interactionSource=rememberCampusPressSource()) { Text("认证本人账户") }
             if(identity!=null) TextButton(enabled=!busy,onClick={editing=false;password="";captcha=""},interactionSource=rememberCampusPressSource()) { Text("取消切换") }
         } else {
+            OutlinedButton(enabled=!busy,onClick=onOpenAccount,interactionSource=rememberCampusPressSource()) { Text("查看账户") }
             OutlinedButton(enabled=!busy,onClick={editing=true;account="";password="";captcha="";vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text("重新认证 / 切换账号") }
         }
         if(identity!=null && TeachingCloud.configured) OutlinedButton(enabled=!busy,onClick={vm.refreshSchoolSession()},interactionSource=rememberCampusPressSource()) { Text("刷新教学云会话") }

@@ -176,6 +176,7 @@ private val appIconVector: ImageVector by lazy {
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
+    val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("学校统一身份认证")}
     val groups=listOf(
         listOf(
@@ -199,6 +200,7 @@ private val appIconVector: ImageVector by lazy {
     val displayed=if(query.isBlank()) groups else {
         val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
+            if("更换学校 选择学校 北京邮电大学".contains(query.trim(),true)) add(SettingEntry("更换学校",Icons.Default.Home,trailing=selectedSchool.name){openSection("更换学校")})
             if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",Icons.Default.List,action=importBackup))
             if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",Icons.Default.Share,action=exportBackup))
         }
@@ -239,21 +241,24 @@ private val appIconVector: ImageVector by lazy {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
-                "账户" -> {
-                    item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,
-                        trailing=if(identity!=null) "身份已记录" else "未认证",action=auth)),panel,outline,ink,muted) }
-                    identity?.let { id -> item {
-                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp))
-                            .background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Text(id.name,fontSize=20.sp,fontWeight=FontWeight.Medium,color=ink)
-                            Text("学工号："+id.studentId,color=ink)
-                            Text("学校已校验的本机身份记录，不代表当前在线会话有效。",color=muted,fontSize=13.sp)
-                        }
-                    } }
-                    if(identity==null) item { Text("未认证。旧版备份中的昵称不作为学校身份凭据。",color=muted,fontSize=14.sp) }
+                "账户" -> item {
+                    SchoolAccountPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
+                        onVerify={openSection(if(identity==null) "学校统一身份认证" else "重新校验身份")},
+                        onSwitchAccount={openSection("切换账号")},
+                        onSwitchSchool={openSection("更换学校")},
+                        onOpenCloud={open(selectedSchool.teachingCloudUrl)},
+                        onForget={vm.forgetSchoolIdentity()})
                 }
-                "学校统一身份认证" -> {
-                    item { SchoolLoginPanel(vm,identity,schoolSessionState,schoolBusy,schoolStatus,panel,ink,muted,open) }
+                "更换学校" -> item {
+                    SchoolSelectionPage(selectedSchool,panel,outline,ink,muted) { id ->
+                        vm.selectSchool(id)
+                        back()
+                    }
+                }
+                "学校统一身份认证","重新校验身份","切换账号" -> {
+                    item { SchoolLoginPanel(vm,identity,schoolSessionState,schoolBusy,schoolStatus,panel,ink,muted,open,
+                        forceEditing=pageSection!="学校统一身份认证",prefillAccount=pageSection=="重新校验身份",
+                        onOpenAccount={openSection("账户")}) }
                     item { Text("仅认证本人账户。密码、验证码仅用于当前学校 HTTPS 请求，不保存、不上传给第三方；身份和可用会话凭据由 Android Keystore 加密保存，不进入备份。",color=muted,fontSize=14.sp) }
                 }
                 "外观" -> item {
