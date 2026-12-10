@@ -15,3 +15,5 @@ GitHub Actions 正式构建可通过仓库 Settings → Secrets and variables �
 ## 1.0.12 实验原生认证
 - 1.0.12 同版本认证实验：参考 byrdocs/bupt-auth MIT 源码，原生 Kotlin/OkHttp 学校登录、手动验证码、一次性票据 CAS 校验、教学云 token 换取和 refresh_token 刷新、Keystore 加密保存、清除本机会话。默认 CAS 身份校验模式不需要自建回调；教学云 token 路径需学校授权公开 native client（CAMPUS_UCLOUD_CLIENT_ID），不嵌入其他项目客户端密钥，不绕过双因素认证。本人真机端到端未测试。
 学校认证表单与教学云协议参考：https://github.com/byrdocs/bupt-auth/blob/b0771c23c1d60c501dd0b570f475ae14c3c3c14b/index.ts 。使用同一票据只执行一次校验或换取。验证码手动输入；遇到学校额外安全验证时停下，官方浏览器入口不能自动绑定。学校是否允许第三方复用教学云 service 仍待确认，公开发行前应确认。OAuth 公共客户端须经学校批准；若学校只支持 confidential client，须部署受控后端，不能将密钥编译进 APK。默认未配置该客户端，不宣称在线登录。MIT notice: docs/licenses/byrdocs-bupt-auth.txt。
+
+已配置教学云客户端时，启动恢复后主动刷新；前台每分钟检查，距过期不足两分钟时尝试刷新，离开前台停止检查。网络异常仅标记状态待确认，不自动重复提交密码。

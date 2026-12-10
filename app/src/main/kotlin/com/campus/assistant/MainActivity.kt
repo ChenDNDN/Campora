@@ -145,6 +145,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        campusVm.schoolForeground(true)
+    }
+    override fun onPause() {
+        campusVm.schoolForeground(false)
+        super.onPause()
+    }
     override fun onStop() {
         super.onStop()
         AppIconSwitcher.applyStagedIfNeeded(applicationContext)

@@ -22,6 +22,9 @@ import kotlinx.coroutines.withContext
  * User-initiated sign-in to their own school account only. No automatic
  * CAPTCHA solving, stored passwords, third-party OCR or TLS exceptions.
  */
+internal fun shouldRefreshTeachingSession(expiresAt:Long,now:Long):Boolean =
+    expiresAt<=now+120_000L
+
 internal data class TeachingSession(val identity:SchoolIdentity,val access:String,val refresh:String,val expiresAt:Long)
 internal data class SchoolChallenge(val execution:String,val captchaId:String?,val image:Bitmap?)
 internal class SchoolLoginException(val friendly:String):Exception(friendly)

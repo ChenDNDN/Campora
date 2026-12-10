@@ -119,6 +119,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolStatus=_schoolStatus.asStateFlow()
     private var schoolGeneration=0
     private var teachingSession:TeachingSession?=null
+    private var schoolForegroundJob:kotlinx.coroutines.Job?=null
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
@@ -166,6 +167,20 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             finally { _schoolBusy.value=false }
         }
     }
+    internal fun schoolForeground(active:Boolean) {
+        schoolForegroundJob?.cancel()
+        schoolForegroundJob=null
+        if(active) schoolForegroundJob=viewModelScope.launch {
+            while(true) {
+                val session=teachingSession
+                if(session!=null && TeachingCloud.configured && !_schoolBusy.value &&
+                    shouldRefreshTeachingSession(session.expiresAt,System.currentTimeMillis())) {
+                    refreshSchoolSession()
+                }
+                kotlinx.coroutines.delay(60_000L)
+            }
+        }
+    }
     internal fun refreshSchoolSession() {
         val session=teachingSession?:return
         if(_schoolBusy.value || !TeachingCloud.configured) return
@@ -180,8 +195,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(_:SchoolSessionExpired) {
                 teachingSession=null
-                withContext(Dispatchers.IO) { schoolStore.save(session.identity) }
                 _schoolSessionState.value="会话已过期"
+                withContext(Dispatchers.IO) { runCatching { schoolStore.save(session.identity) } }
                 _schoolStatus.value="请重新登录。"
             } catch(_:Exception) {
                 _schoolSessionState.value="在线状态待确认"
