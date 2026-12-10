@@ -32,6 +32,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
@@ -108,6 +111,39 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                 if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             renderEffect=effect?.asComposeRenderEffect()
+        }
+    }
+}
+
+/**
+ * Capture the page once per drawn frame. Keep the native blur graph fixed for
+ * the current dimensions; only the opacity changes during the drawer gesture.
+ * This avoids rebuilding GPU blur kernels on tiny progress changes.
+ */
+@Composable internal fun Modifier.drawerBackdropBlur(progress:()->Float):Modifier {
+    if(Build.VERSION.SDK_INT<31) return this
+    val source=rememberGraphicsLayer()
+    val filtered=rememberGraphicsLayer()
+    return drawWithCache {
+        val effect=if(size.width>1f && size.height>1f) {
+            if(Build.VERSION.SDK_INT>=33) runCatching {
+                spatialEffect(size.width,size.height,1f,1.dp.toPx(),false,112.dp.toPx(),
+                    112.dp.toPx(),39.dp.toPx(),true)
+            }.getOrElse {
+                NativeEffect.createBlurEffect(34.dp.toPx(),34.dp.toPx(),Shader.TileMode.CLAMP)
+            } else NativeEffect.createBlurEffect(34.dp.toPx(),34.dp.toPx(),Shader.TileMode.CLAMP)
+        } else null
+        filtered.renderEffect=effect?.asComposeRenderEffect()
+        onDrawWithContent {
+            val p=progress().coerceIn(0f,1f)
+            if(p<=0f || effect==null) drawContent()
+            else {
+                source.record { this@onDrawWithContent.drawContent() }
+                filtered.record { drawLayer(source) }
+                filtered.alpha=p
+                if(p<1f) drawLayer(source)
+                drawLayer(filtered)
+            }
         }
     }
 }
@@ -222,8 +258,8 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
                     Column(Modifier.width(if(belowTrigger) 254.dp else 200.dp)
                         .campusShadow(CampusElevation.Menu,corner)
-                        .clip(shape).background(panel).border(.5.dp,outline,shape),
-                        content=content)
+                        .clip(shape).background(panel).border(.5.dp,outline,shape)
+                        .padding(vertical=8.dp),content=content)
                 }
             }
         }

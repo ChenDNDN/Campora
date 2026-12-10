@@ -202,7 +202,6 @@ private val appIconVector: ImageVector by lazy {
     val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
     val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
     val modeLabel=when(mode) {"dark"->"深色";"light"->"浅色";else->"跟随系统"}
-    val campusLabel=if(campus=="xitucheng") "西土城路校区" else "沙河校区"
     fun back(){ if(pendingStack!=null || pendingInfoMenu) { pendingStack=null; pendingInfoMenu=false }
         else if(sectionStack.size>1) requestStack(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }
     BackHandler(enabled=section.isNotEmpty() || searching){back()}
@@ -212,6 +211,8 @@ private val appIconVector: ImageVector by lazy {
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("学校统一身份认证")}
+    val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id,identity!=null)
+    val campusLabel=if(identity==null) "请先认证" else availableCampuses.firstOrNull { it.first==campus }?.second ?: "未选择"
     val groups=listOf(
         listOf(
             SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
@@ -228,7 +229,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
         ),
         listOf(
-            SettingEntry("关于",SettingsGlyphs.info,trailing=BuildConfig.VERSION_NAME){openSection("关于")}
+            SettingEntry("关于",SettingsGlyphs.info){openSection("关于")}
         )
     )
     val displayed=if(query.isBlank()) groups else {
@@ -341,8 +342,15 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "常用校区" -> item {
-                    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
-                        listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区").forEachIndexed { i,(id,label) ->
+                    if(availableCampuses.isEmpty()) {
+                        Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Text("完成学校统一身份认证后，才可选择对应学校的常用校区。",color=muted,fontSize=15.sp)
+                            Button(onClick={auth()},shape=RoundedCornerShape(50),
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg),
+                                interactionSource=rememberCampusPressSource()) { Text("前往学校统一身份认证") }
+                        }
+                    } else Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
+                        availableCampuses.forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
                             Row(Modifier.fillMaxWidth().heightIn(min=60.dp).campusClickable{vm.campus(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
@@ -369,6 +377,22 @@ private val appIconVector: ImageVector by lazy {
                     ),panel,outline,ink,muted)
                 }
                 "关于" -> item {
+                    AccountCard(panel,outline) {
+                        AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                        HorizontalDivider(color=outline)
+                        AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
+                        HorizontalDivider(color=outline)
+                        AboutMenuRow("隐私政策",ink,muted) { openSection("隐私说明") }
+                        HorizontalDivider(color=outline)
+                        AboutMenuRow("许可证",ink,muted) { openSection("开源许可") }
+                        HorizontalDivider(color=outline)
+                        AboutMenuRow("Campus Assistant Android 版",ink,muted) { openSection("Campus Assistant Android 版") }
+                    }
+                }
+                "使用条款" -> item {
+                    Text("当前为原生迁移预览版。请仅使用本人学校账户及本人数据；学校服务的使用以学校官方规定为准。应用的部分功能尚未完成，请以学校官方系统公布的信息为准。",color=ink,fontSize=15.sp)
+                }
+                "Campus Assistant Android 版" -> item {
                     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Icon(painterResource(R.mipmap.ic_launcher_monochrome),
                             contentDescription="Campus Assistant 品牌标识",tint=if(dark) Color.White else Color.Black,
@@ -478,6 +502,16 @@ private val appIconVector: ImageVector by lazy {
                     activity?.finishAndRemoveTask()
                 },onFailure={applyingIcon=false})
             })
+    }
+}
+
+@Composable private fun AboutMenuRow(label:String,ink:Color,muted:Color,external:Boolean=false,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).campusClickable(onClick=onClick)
+        .padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
+        Spacer(Modifier.width(8.dp))
+        if(external) Text("↗",fontSize=22.sp,color=muted,fontWeight=FontWeight.Medium)
+        else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(22.dp))
     }
 }
 

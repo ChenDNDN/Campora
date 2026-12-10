@@ -285,7 +285,11 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     init { run { repo.load(); _reference.value = repo.reference() } }
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
-    fun campus(value:String) = run { repo.setCampus(value) }
+    fun campus(value:String) = run {
+        require(CampusSchools.availableCampuses(selectedSchool.value.id,_schoolIdentity.value!=null)
+            .any { it.first==value }) { "请先完成对应学校的身份认证" }
+        repo.setCampus(value)
+    }
     fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
         viewModelScope.launch {
             try {

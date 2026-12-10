@@ -328,7 +328,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
             }) {
             Scaffold(
-                modifier=Modifier.fillMaxSize().spatialBlur(menuProgress),
+                modifier=Modifier.fillMaxSize().drawerBackdropBlur { drawerProgress },
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
