@@ -38,6 +38,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -398,6 +399,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings)
                 }
             }
+            if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures { }
+            })
             AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
                 enter=scaleIn(tween(300,easing=FastOutSlowInEasing),initialScale=.18f,transformOrigin=TransformOrigin.Center)+fadeIn(tween(260)),
                 exit=scaleOut(tween(240,easing=FastOutSlowInEasing),targetScale=.18f,transformOrigin=TransformOrigin.Center)+fadeOut(tween(210))) {

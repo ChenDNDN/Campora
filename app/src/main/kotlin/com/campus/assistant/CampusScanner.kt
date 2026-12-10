@@ -228,7 +228,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                         drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
                     }
                 }
-                if(hasFlash && active) SideEffect { view.setTorch(torch) }
+                if(hasFlash && active) LaunchedEffect(view,torch) { view.setTorch(torch) }
                 Text("将二维码或条形码放入取景框",color=Color.White,
                     modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
             } else if(result!=null) {
