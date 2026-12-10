@@ -110,6 +110,7 @@ class CampusRepository(private val context: Context) {
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     val data = repo.data
+    internal val pageScrollMemory=PageScrollMemory()
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)

@@ -8,6 +8,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.fadeIn
@@ -179,7 +181,8 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
             SettingEntry("外观",Icons.Default.Face,trailing=modeLabel){openSection("外观")},
             SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
-            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")}
+            SettingEntry("常用校区",Icons.Default.Home,trailing=campusLabel){openSection("常用校区")},
+            SettingEntry("权限管理",Icons.Default.Lock,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
             SettingEntry("数据管理",Icons.Default.List,"备份导入与导出"){openSection("数据管理")}
@@ -198,15 +201,19 @@ private val appIconVector: ImageVector by lazy {
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val fallbackExpansion by animateFloatAsState(
-        targetValue=if(searching && keyboardExtent==0 && !hadSoftIme) 1f else 0f,
-        animationSpec=tween(260),label="search without soft keyboard"
+    // Opening always has one continuous progress source. On native hide both X
+    // and system dismissal sample the same IME timeline, without restarting a tween.
+    val openProgress by animateFloatAsState(
+        targetValue=if(searching) 1f else 0f,
+        animationSpec=tween(240,easing=FastOutSlowInEasing),label="search opening"
     )
+    val imeClosing=hadSoftIme && (imeTarget==0 && imeSource>0 || imeBottom<imePeak && imeTarget<=imeBottom)
     val searchExpansion=when {
-        searching && keyboardExtent>0 -> imeSearchExpansion(imeBottom,keyboardExtent)
-        hadSoftIme || keyboardExtent>0 -> 0f
-        else -> fallbackExpansion
-    }
+        searching && imeClosing && keyboardExtent>0 -> minOf(openProgress,imeSearchExpansion(imeBottom,keyboardExtent))
+        !searching && hadSoftIme -> 0f
+        else -> openProgress
+    }.coerceIn(0f,1f)
+    val infoMenu=remember { MutableTransitionState(false) }
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -219,6 +226,7 @@ private val appIconVector: ImageVector by lazy {
         Box(Modifier.fillMaxSize().background(bg)) {
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true),
+            state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
             contentPadding=PaddingValues(start=17.dp,end=17.dp,top=safeTop+90.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(30.dp)
@@ -312,6 +320,17 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                 }
+                "权限管理" -> item { PermissionManagement() }
+                "隐私说明" -> item {
+                    Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
+                }
+                "开源许可" -> item {
+                    SettingsGroup(listOf(
+                        SettingEntry("ZXing Android Embedded",Icons.Default.Info,"Apache 2.0"){open("https://github.com/journeyapps/zxing-android-embedded")},
+                        SettingEntry("ZXing",Icons.Default.Info,"Apache 2.0"){open("https://github.com/zxing/zxing")},
+                        SettingEntry("AndroidX",Icons.Default.Info,"Apache 2.0"){open("https://github.com/androidx/androidx")}
+                    ),panel,outline,ink,muted)
+                }
                 "数据管理" -> item {
                     SettingsGroup(listOf(
                         SettingEntry("导入旧版备份",Icons.Default.List,"支持 schemaVersion 1",action=importBackup),
@@ -328,7 +347,7 @@ private val appIconVector: ImageVector by lazy {
                         )
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
-                        Text("原生迁移预览版。实时同步、提醒、QQ 登录、扫码、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                        Text("原生迁移预览版。实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
                     }
                 }
             }
@@ -340,8 +359,18 @@ private val appIconVector: ImageVector by lazy {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).background(panel).campusClickable{openSection("关于")},contentAlignment=Alignment.Center) {
-                Icon(Icons.Default.Info,"关于",tint=ink,modifier=Modifier.size(25.dp))
+            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(panel).campusClickable{infoMenu.targetState=true},contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
+                }
+                CampusOverflowMenu(infoMenu,belowAnchor=true) {
+                    FloatingMenuRow("报告应用问题",Icons.Default.Email,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
+                    FloatingMenuRow("帮助中心",Icons.Default.Info,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                    FloatingMenuRow("隐私说明",Icons.Default.Lock,ink) { infoMenu.targetState=false;openSection("隐私说明") }
+                    FloatingMenuRow("开源许可",Icons.Default.List,ink) { infoMenu.targetState=false;openSection("开源许可") }
+                    HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=3.dp),color=outline)
+                    FloatingMenuRow("Campus Assistant Android 版",appIconVector,ink,BuildConfig.VERSION_NAME) { infoMenu.targetState=false;openSection("关于") }
+                }
             }
         }
         if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -366,17 +395,16 @@ private val appIconVector: ImageVector by lazy {
                     keyboardActions=KeyboardActions(onSearch={closeSearch()}),
                     decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
             }
-            if(searchExpansion>0f) Box(
+            Box(
                 Modifier.width(64.dp*searchExpansion).height(52.dp).clip(RoundedCornerShape(50)),
                 contentAlignment=Alignment.CenterEnd
             ) {
                 Box(Modifier.requiredSize(52.dp).graphicsLayer {
                         alpha=searchExpansion
-                        scaleX=0.7f+0.3f*searchExpansion
-                        scaleY=0.7f+0.3f*searchExpansion
-                        translationX=size.width*(1f-searchExpansion)*0.35f
+                        scaleX=0.85f+0.15f*searchExpansion
+                        scaleY=0.85f+0.15f*searchExpansion
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
-                    .clickable(enabled=searching && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
+                    .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
@@ -403,7 +431,7 @@ private val appIconVector: ImageVector by lazy {
                 }
                 if(e.trailing.isNotEmpty()) Text(e.trailing,fontSize=14.sp,color=muted,modifier=Modifier.padding(start=6.dp))
                 Spacer(Modifier.width(7.dp))
-                if(e.checked!=null) Switch(checked=e.checked,onCheckedChange=null)
+                if(e.checked!=null) CampusToggle(e.checked)
                 else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
             }
         }

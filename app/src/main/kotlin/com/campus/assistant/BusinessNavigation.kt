@@ -23,17 +23,10 @@ internal object BusinessNavigation {
     )
     val entries=groups.flatMap { it.entries }.distinctBy { it.route }
     val destinations=(tabs+groups.map { BusinessDestination(it.route,it.title) }+entries).distinctBy { it.route }
-    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置","search" to "搜索功能")
+    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置")
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices","personal")
     val drawerGroups=listOf("教务学习" to shortcuts.take(4),"校园生活" to listOf("map","bus","notices"),"个人中心" to listOf("personal"))
-    fun search(query:String):List<BusinessDestination> {
-        val words=query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        return destinations.filter { d ->
-            val group=groups.firstOrNull { it.entries.any { e -> e.route==d.route } }?.title.orEmpty()
-            words.all { (d.title+" "+d.keywords+" "+group).contains(it,true) }
-        }
-    }
     fun external(route:String):String?=entries.firstOrNull { it.route==route }?.url
     fun isTab(route:String)=tabs.any { it.route==route }
-    fun isInternal(route:String)=route=="search" || route.startsWith("course/") || destinations.any { it.route==route && it.url==null }
+    fun isInternal(route:String)=route.startsWith("course/") || destinations.any { it.route==route && it.url==null }
 }

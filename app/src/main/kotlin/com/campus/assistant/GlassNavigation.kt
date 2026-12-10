@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -104,11 +109,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     val menuState=remember { MutableTransitionState(false) }
-    val transition=updateTransition(menuState,label="floating menu")
-    val reveal by transition.animateFloat(
-        transitionSpec={ tween(if(targetState) 220 else 170,easing=FastOutSlowInEasing) },
-        label="menu reveal"
-    ) { if(it) 1f else 0f }
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
     )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
@@ -122,51 +122,22 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
-            Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill)
-                .graphicsLayer { alpha=1f-reveal*0.85f },
-                verticalAlignment=Alignment.CenterVertically) {
-                IconButton(interactionSource=rememberCampusPressSource(),enabled=!menuState.targetState,onClick={onGo("search")}) {
-                    Icon(Icons.Default.Search,"搜索功能")
+            Box(Modifier.size(48.dp).clip(CircleShape).background(pill)
+                .campusClickable(role=Role.Button){menuState.targetState=true},
+                contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
+            CampusOverflowMenu(menuState) {
+                FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface) {
+                    menuState.targetState=false;onGo("scanner")
                 }
-                IconButton(interactionSource=rememberCampusPressSource(),enabled=!menuState.targetState,onClick={menuState.targetState=true}) {
-                    Icon(Icons.Default.MoreVert,"更多操作")
-                }
-            }
-            if(menuState.currentState || menuState.targetState || !menuState.isIdle) {
-                Popup(
-                    alignment=Alignment.TopEnd,
-                    onDismissRequest={menuState.targetState=false},
-                    properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)
-                ) {
-                    val dark=bg==CampusPalette.darkBackground
-                    val menuColor=if(dark) CampusPalette.darkControl else Color(0xFFFAFAFA)
-                    val ink=MaterialTheme.colorScheme.onSurface
-                    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE5E5E5)
-                    Column(Modifier.width(224.dp).graphicsLayer {
-                            val p=reveal.coerceIn(0f,1f)
-                            transformOrigin=TransformOrigin(1f,0f)
-                            scaleX=0.43f+0.57f*p
-                            scaleY=0.24f+0.76f*p
-                            alpha=p
-                        }.clip(RoundedCornerShape(24.dp)).background(menuColor)
-                        .border(1.dp,outline,RoundedCornerShape(24.dp))
-                        .padding(vertical=8.dp)) {
-                        FloatingMenuRow("搜索功能",Icons.Outlined.Search,ink) {
-                            menuState.targetState=false;onGo("search")
-                        }
-                        HorizontalDivider(Modifier.padding(horizontal=14.dp,vertical=4.dp),color=outline)
-                        Text("校园业务",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier=Modifier.padding(start=16.dp,top=6.dp,bottom=4.dp))
-                        listOf(
-                            Triple("learning","教务学习",Icons.Default.List),
-                            Triple("campus_life","校园生活",Icons.Default.Home),
-                            Triple("personal","个人中心",Icons.Default.Person),
-                            Triple("settings","设置",Icons.Outlined.Settings)
-                        ).forEach { (route,label,icon) ->
-                            FloatingMenuRow(label,icon,ink) {
-                                menuState.targetState=false;onGo(route)
-                            }
-                        }
+                HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=3.dp))
+                listOf(
+                    Triple("learning","教务学习",Icons.Default.List),
+                    Triple("campus_life","校园生活",Icons.Default.Home),
+                    Triple("personal","个人中心",Icons.Default.Person),
+                    Triple("settings","设置",Icons.Outlined.Settings)
+                ).forEach { (route,label,icon) ->
+                    FloatingMenuRow(label,icon,MaterialTheme.colorScheme.onSurface) {
+                        menuState.targetState=false;onGo(route)
                     }
                 }
             }
@@ -174,8 +145,48 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     }
 }
 
-@Composable private fun FloatingMenuRow(
-    label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,ink:Color,onClick:()->Unit
+internal val scanGlyph:ImageVector by lazy {
+    ImageVector.Builder("Scan",24.dp,24.dp,24f,24f).apply {
+        path(stroke=SolidColor(Color.Black),strokeLineWidth=1.8f,strokeLineCap=StrokeCap.Round,
+            strokeLineJoin=androidx.compose.ui.graphics.StrokeJoin.Round) {
+            moveTo(3f,8f);lineTo(3f,4f);lineTo(8f,4f)
+            moveTo(16f,4f);lineTo(21f,4f);lineTo(21f,8f)
+            moveTo(21f,16f);lineTo(21f,20f);lineTo(16f,20f)
+            moveTo(8f,20f);lineTo(3f,20f);lineTo(3f,16f)
+            moveTo(3f,12f);lineTo(21f,12f)
+        }
+    }.build()
+}
+@Composable internal fun CampusOverflowMenu(
+    state:MutableTransitionState<Boolean>,belowAnchor:Boolean=false,content:@Composable ColumnScope.()->Unit
+) {
+    val transition=updateTransition(state,label="floating overflow")
+    val reveal by transition.animateFloat(
+        transitionSpec={tween(if(targetState) 220 else 170,easing=FastOutSlowInEasing)},
+        label="overflow reveal"
+    ) { if(it) 1f else 0f }
+    if(state.currentState || state.targetState || !state.isIdle) {
+        val y=with(androidx.compose.ui.platform.LocalDensity.current) { if(belowAnchor) 54.dp.roundToPx() else 0 }
+        Popup(alignment=Alignment.TopEnd,offset=IntOffset(0,y),
+            onDismissRequest={state.targetState=false},
+            properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
+            val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+            val shape=RoundedCornerShape(16.dp)
+            Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max).graphicsLayer {
+                val p=reveal.coerceIn(0f,1f)
+                transformOrigin=TransformOrigin(1f,0f)
+                scaleX=0.70f+0.30f*p
+                scaleY=0.55f+0.45f*p
+                alpha=p
+            }.shadow(12.dp,shape).clip(shape)
+                .background(if(dark) CampusPalette.darkControl else Color.White)
+                .border(0.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape)
+                .padding(vertical=8.dp),content=content)
+        }
+    }
+}
+@Composable internal fun FloatingMenuRow(
+    label:String,icon:ImageVector,ink:Color,subtitle:String="",onClick:()->Unit
 ) {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
@@ -186,14 +197,15 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
         Spacer(Modifier.width(14.dp))
-        Text(label,color=ink,fontSize=15.sp)
+        Column {
+            Text(label,color=ink,fontSize=15.sp)
+            if(subtitle.isNotEmpty()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlassMenu(progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
     val ink=MaterialTheme.colorScheme.onSurface
     val bg=MaterialTheme.colorScheme.background
     val light=bg==Color.White
@@ -202,7 +214,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     val primary=BusinessNavigation.tabs.map { it.route to it.title }
-    val groups=if(searching) listOf("搜索结果" to BusinessNavigation.search(query).map { it.route }) else BusinessNavigation.drawerGroups
+    val groups=BusinessNavigation.drawerGroups
     val interactive=progress>=0.995f
     val textOpacity=(progress*1.6f).coerceIn(0f,1f)
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
@@ -217,11 +229,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }.padding(horizontal=18.dp),
             userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
-            if(searching) item {
-                OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(bottom=12.dp),
-                    singleLine=true,placeholder={Text("搜索功能")},shape=RoundedCornerShape(28.dp))
-            }
-            items(if(searching) emptyList() else primary) { (id,label) ->
+            items(primary) { (id,label) ->
                 Box(Modifier.height(62.dp),contentAlignment=Alignment.CenterStart) {
                     Row(Modifier.widthIn(max=230.dp).fillParentMaxWidth(0.64f).height(56.dp)
                         .clip(RoundedCornerShape(50))
@@ -235,7 +243,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }
             groups.forEach { (label,ids) ->
                 item { Text(label,Modifier.padding(start=12.dp,top=24.dp,bottom=10.dp),fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink) }
-                if(ids.isEmpty()) item { Text("没有匹配的功能",Modifier.padding(start=30.dp),color=ink) }
                 items(ids,key={it}) { id ->
                     Box(Modifier.height(52.dp).padding(start=12.dp),contentAlignment=Alignment.CenterStart) {
                         Box(Modifier.height(48.dp).clip(RoundedCornerShape(50))
@@ -272,9 +279,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
-                DrawerFooterButton(interactive,light,{searching=!searching;if(!searching)query=""}) {
-                    Icon(Icons.Outlined.Search,"搜索菜单",tint=ink,modifier=Modifier.size(27.dp))
-                }
                 DrawerFooterButton(interactive,light,{onGo("settings")}) {
                     Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
                 }

@@ -181,6 +181,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val drawerWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
     var drawerProgress by rememberSaveable { mutableStateOf(0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var scannerOpen by rememberSaveable { mutableStateOf(false) }
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
     fun settleDrawer(open:Boolean,velocity:Float=0f) {
         drawerAnimation?.cancel()
@@ -199,6 +200,11 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
     fun go(key:String) {
+        if(key=="scanner") {
+            settleDrawer(false)
+            scannerOpen=true
+            return
+        }
         if(key=="settings") {
             // Keep the drawer underneath the settings overlay. No intermediate home frame.
             drawerAnimation?.cancel()
@@ -227,12 +233,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         settingsOpen=false
     }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
-    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled) { CampusTheme(mode) {
+    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode) {
         val menuProgress=drawerProgress
         val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .pointerInput(settingsOpen,drawerWidthPx) {
-                if(!settingsOpen) awaitEachGesture {
+            .pointerInput(settingsOpen,scannerOpen,drawerWidthPx) {
+                if(!settingsOpen && !scannerOpen) awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                     val tracker=VelocityTracker()
                     tracker.addPosition(down.uptimeMillis,down.position)
@@ -299,25 +305,24 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 tabState.SaveableStateProvider(activeTab) {
                 key(activeTab) {
                 NavHost(navController=nav,startDestination=activeTab,modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),enterTransition={fadeIn(tween(120))},exitTransition={fadeOut(tween(90))},popEnterTransition={fadeIn(tween(120))},popExitTransition={fadeOut(tween(90))}) {
-                    composable("home") { Home(data,reference,campus,::go) }
-                    composable("schedule") { Schedule(data,::open,::go) }
-                    composable("grades") { Grades(data,::open) }
-                    composable("exams") { Snapshot(data,"examSnapshot","exams",::open) }
-                    composable("assignments") { Snapshot(data,"assignmentSnapshot","assignments",::open) }
-                    composable("rooms") { Rooms(data,campus,::open) }
-                    composable("map") { CampusMap(reference,campus) }
-                    composable("bus") { Bus(reference,campus,::open) }
-                    composable("services") { MorePage(::go) }
-                    composable("weather") { Weather(data,campus) }
-                    composable("notices") { Notices(reference,::open) }
+                    campusPage("home") { Home(data,reference,campus,::go) }
+                    campusPage("schedule") { Schedule(data,::open,::go) }
+                    campusPage("grades") { Grades(data,::open) }
+                    campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open) }
+                    campusPage("assignments") { Snapshot(data,"assignmentSnapshot","assignments",::open) }
+                    campusPage("rooms") { Rooms(data,campus,::open) }
+                    campusPage("map") { CampusMap(reference,campus) }
+                    campusPage("bus") { Bus(reference,campus,::open) }
+                    campusPage("services") { MorePage(::go) }
+                    campusPage("weather") { Weather(data,campus) }
+                    campusPage("notices") { Notices(reference,::open) }
                     BusinessNavigation.groups.forEach { group ->
-                        composable(group.route) { BusinessCategory(group,::go) }
+                        campusPage(group.route) { BusinessCategory(group,::go) }
                     }
                     listOf("tasks","materials","reservations","posts").forEach { record ->
-                        composable(record) { PersonalRecords(data,record) }
+                        campusPage(record) { PersonalRecords(data,record) }
                     }
-                    composable("search") { BusinessSearch(::go) }
-                    composable("course/{courseId}") { backStack ->
+                    campusPage("course/{courseId}") { backStack ->
                         CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
                     }
                 }
@@ -343,7 +348,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             // Register after NavHost, so system back closes the drawer before navigation.
             BackHandler(enabled=!settingsOpen && menuProgress==0f && activeTab!="home" && route==activeTab) { activeTab="home" }
             BackHandler(enabled=menuProgress>0f && !settingsOpen) { settleDrawer(false) }
-            BackHandler(enabled=settingsOpen) { exitSettings() }
+            BackHandler(enabled=settingsOpen && !scannerOpen) { exitSettings() }
+            BackHandler(enabled=scannerOpen) { scannerOpen=false }
             AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
                 enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
                 exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
@@ -355,11 +361,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings)
                 }
             }
+            if(scannerOpen) CampusScanner(onBack={scannerOpen=false},onOpen=::open)
         }
         if(pending!=null) AlertDialog(onDismissRequest=vm::cancelImport,title={Text("导入旧版备份？")},text={Text("将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。")},confirmButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::confirmImport){Text("导入")}},dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::cancelImport){Text("取消")}})
     } }
 }
-@Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) { LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
+@Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) { LazyColumn(Modifier.fillMaxSize(),state=rememberCampusListState(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
 @Composable private fun Heading(title:String,subtitle:String="") { Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) } }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit) { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
 @Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
@@ -445,7 +452,6 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
 @Composable private fun MorePage(go:(String)->Unit)=Page {
     item { Heading("更多","全部校园业务") }
-    item { Panel { Line("搜索功能","按名称或关键词查找",{go("search")}) } }
     items(BusinessNavigation.groups,key={it.route}) { group ->
         Panel { Line(group.title,group.entries.joinToString(" · ") { it.title },{go(group.route)}) }
     }
@@ -456,15 +462,6 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
         if(i>0) HorizontalDivider()
         Line(d.title,if(d.url!=null) "官方网页 · 浏览器打开" else "",{go(d.route)})
     } } }
-}
-@Composable private fun BusinessSearch(go:(String)->Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val results=BusinessNavigation.search(query)
-    Page {
-        item { Heading("搜索功能"); OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("搜索课表、成绩、班车等")}) }
-        if(results.isEmpty()) item { Text("没有匹配的功能") }
-        items(results,key={it.route}) { d -> Line(d.title,if(d.url!=null) "官方网页" else "",{go(d.route)}); HorizontalDivider() }
-    }
 }
 @Composable private fun Notices(ref:JSONObject,open:(String)->Unit)=Page {
     item { Heading("校园通知","内置参考通知，不是实时通知列表"); External("http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154","打开官方通知",open) }
