@@ -232,7 +232,7 @@ private val appIconVector: ImageVector by lazy {
         val pageSection=stack.last()
         Box(Modifier.fillMaxSize().background(bg)) {
         LazyColumn(
-            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=!imeVisible && pageSection.isEmpty()),
+            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepBottomBlur(imeVisible,hasBottomControls=pageSection.isEmpty())),
             state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
             contentPadding=PaddingValues(start=17.dp,end=17.dp,top=safeTop+90.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
@@ -390,11 +390,11 @@ private val appIconVector: ImageVector by lazy {
             }
         }
         if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-             .then(if(imeVisible) Modifier.background(bg) else Modifier.background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg))))
+            .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
             .navigationBarsPadding().padding(start=13.dp,end=13.dp,top=24.dp,bottom=12.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(52.dp)
-                .campusShadow(CampusElevation.Floating,26.dp,if(imeVisible) 0f else 1f).clip(RoundedCornerShape(50)).background(panel)
+                .campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50)).background(panel)
                 .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))

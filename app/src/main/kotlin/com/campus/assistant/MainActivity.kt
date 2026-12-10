@@ -333,15 +333,14 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 content={ innerPadding ->
                     val topSpace=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                    val imeVisible=WindowInsets.ime.asPaddingValues().calculateBottomPadding()>0.dp
-                    val bottomSpace=if(imeVisible) 16.dp else navBottom+98.dp
+                    val bottomSpace=navBottom+98.dp
                     Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 // Keep every tab's NavHost and measured content alive. Switching
                 // only changes placement; no empty host or new blur layer is exposed.
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav)
                 Layout(
-                    modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp,bottomEnabled=!imeVisible),
+                    modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
