@@ -8,6 +8,13 @@ class SchoolAuthDiagnosticsTest {
         assertNull(schoolErrorCode("验证码已发送，请查看对应验证渠道。"))
         assertEquals("AUTH-OTHER",schoolErrorCode("private payload"))
     }
+    @Test fun groupsKeepEachCodeOnceAndShareFirstPrefix() {
+        assertEquals(schoolErrorCatalog.keys,schoolErrorGroups.values.flatten().map { it.key }.toSet())
+        assertEquals(schoolErrorCatalog.size,schoolErrorGroups.values.sumOf { it.size })
+        assertTrue(schoolErrorGroups.getValue("TUST").any { it.key=="TUST-06" })
+        assertTrue(schoolErrorGroups.getValue("TUST").any { it.key=="TUST-NET-DNS" })
+        assertTrue(schoolErrorGroups.getValue("CAS").any { it.key=="CAS-NET-DNS" })
+    }
     @Test fun messagesDoNotLeakExceptionContents() {
         val m=schoolNetworkMessage("LOGIN-NET",java.net.UnknownHostException("sensitive-value"))
         assertTrue(m.contains("DNS"))

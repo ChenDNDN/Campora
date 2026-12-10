@@ -53,3 +53,7 @@ internal fun schoolErrorCode(status:String):String? {
     val prefix=status.substringBefore('：').substringBefore(':').trim()
     return prefix.takeIf { it in schoolErrorCatalog } ?: "AUTH-OTHER"
 }
+
+/** Group by the first code segment, not by individual network subtypes. */
+internal val schoolErrorGroups:Map<String,List<Map.Entry<String,String>>> =
+    schoolErrorCatalog.entries.groupBy { it.key.substringBefore('-') }

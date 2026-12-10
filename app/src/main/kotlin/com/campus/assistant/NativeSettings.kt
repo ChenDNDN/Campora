@@ -239,8 +239,10 @@ private val appIconVector: ImageVector by lazy {
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("学校统一身份认证")}
-    val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id,identity!=null)
-    val campusLabel=if(identity==null) "请先认证" else availableCampuses.firstOrNull { it.first==campus }?.second ?: "未选择"
+    val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
+    val verifiedForSchool=identity?.schoolId==selectedSchool.id
+    val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id,verifiedForSchool)
+    val campusLabel=if(!verifiedForSchool) "请先认证" else availableCampuses.firstOrNull { it.first==schoolCampus }?.second ?: "未选择"
     val groups=listOf(
         listOf(
             SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
@@ -317,13 +319,18 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "认证错误码说明" -> {
-                    schoolErrorCatalog.forEach { (code,detail) ->
-                        item(key="auth-error-"+code) {
-                            Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)
-                                .padding(horizontal=16.dp,vertical=14.dp)) {
-                                Text(code,fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
-                                Spacer(Modifier.height(5.dp))
-                                Text(detail,fontSize=14.sp,color=muted)
+                    schoolErrorGroups.forEach { (prefix,entries) ->
+                        item(key="auth-error-group-"+prefix) {
+                            Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                                entries.forEachIndexed { index,entry ->
+                                    if(index>0) HorizontalDivider(Modifier.padding(horizontal=SettingsCapsule.horizontal),color=outline)
+                                    Column(Modifier.fillMaxWidth().settingsRowHeight(large=true)
+                                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical)) {
+                                        Text(entry.key,fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(entry.value,fontSize=14.sp,color=muted)
+                                    }
+                                }
                             }
                         }
                     }
@@ -389,7 +396,7 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "常用校区" -> item {
-                    if(identity!=null && availableCampuses.isEmpty()) {
+                    if(verifiedForSchool && availableCampuses.isEmpty()) {
                         Text("该学校的校区列表暂未接入。",color=muted)
                     } else if(availableCampuses.isEmpty()) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp),
@@ -405,7 +412,7 @@ private val appIconVector: ImageVector by lazy {
                             if(i>0) HorizontalDivider(color=outline)
                             Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable{vm.campus(id)}.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
                                 Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                if(campus==id) Icon(Icons.Default.Check,"已选中",tint=ink)
+                                if(schoolCampus==id) Icon(Icons.Default.Check,"已选中",tint=ink)
                             }
                         }
                     }

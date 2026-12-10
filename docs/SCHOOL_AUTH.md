@@ -33,3 +33,6 @@ GitHub Actions 正式构建可通过仓库 Settings → Secrets and variables �
 
 ### 1.0.25 二次认证补充
 依据公开同类 CAS 实现的验证渠道映射，解析当前 reAuthType（隐藏字段或脚本声明），支持短信、企业微信、今日校园、邮箱、钉钉、WeLink 动态码和已绑定 OTP。仅使用学校声明的当前方式，无法识别则停止；天津科技大学真实返回类型仍需验证。错误码说明入口在学校认证页右上角。
+
+### 1.0.26
+TUST 二次认证提交真实验证码时按用户要求自动选择信任本设备（skipTmpReAuth=true）。参考同类 CAS 官方前端协议的开源实现： https://github.com/miaoliwen/cumt-lab-toolkit/blob/1eb838dcfd4d45beddd2054eace1d74c476405c4/aqzrui_login.py 。设备指纹使用本机不进入备份的随机种子与账号派生，密码、验证码、Cookie 不落盘；是否认可设备及其信任时限由学校决定，仍需真实身份校验。TUST 滨海、河西校区设置独立存储；尚未接入 TUST 地图、班车、教务业务数据。

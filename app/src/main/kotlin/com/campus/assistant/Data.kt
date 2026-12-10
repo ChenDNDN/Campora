@@ -91,6 +91,11 @@ class CampusRepository(private val context: Context) {
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
     suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
+    internal val tustCampus=context.settings.data.map { it[stringPreferencesKey("campus_tust")] ?: "" }
+    internal suspend fun setTustCampus(value:String) {
+        require(CampusSchools.tust.campuses.any { it.first==value })
+        context.settings.edit { it[stringPreferencesKey("campus_tust")]=value }
+    }
     suspend fun setAppIcon(value:AppIconOption) { context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id } }
     suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
     suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
@@ -130,7 +135,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
-    private val tustFlow=TustLogin()
+    private val tustFlow=TustLogin(app)
     private val _tustSms=MutableStateFlow(false)
     internal val tustSms=_tustSms.asStateFlow()
     private val _tustMethod=MutableStateFlow<TustMethod?>(null)
@@ -343,6 +348,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
+    // Keep legacy BUPT business data and preferences isolated from TUST.
+    internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
+        CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
+    }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"")
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
@@ -353,9 +362,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run {
-        require(CampusSchools.availableCampuses(selectedSchool.value.id,_schoolIdentity.value!=null)
+        val school=selectedSchool.value
+        require(CampusSchools.availableCampuses(school.id,_schoolIdentity.value?.schoolId==school.id)
             .any { it.first==value }) { "请先完成对应学校的身份认证" }
-        repo.setCampus(value)
+        if(school.id=="tust") repo.setTustCampus(value) else repo.setCampus(value)
     }
     fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
         viewModelScope.launch {

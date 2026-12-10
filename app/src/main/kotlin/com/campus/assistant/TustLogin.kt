@@ -1,6 +1,9 @@
 package com.campus.assistant
 
 import android.util.Base64
+import android.content.Context
+import android.util.AtomicFile
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -21,7 +24,8 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Experimental native adapter. Reference: RoomGap CAS protocol (MIT).
  * Only the owner enters the password and any SMS code. No MFA bypass. */
-internal class TustLogin {
+internal class TustLogin(context:Context) {
+    private val deviceFile=AtomicFile(File(context.applicationContext.noBackupFilesDir,"tust_device_seed"))
     private val origin="https://id.tust.edu.cn"
     private val base=origin+"/authserver"
     private val profile=origin+"/personalInfo/personalMobile/index.html"
@@ -101,8 +105,23 @@ internal class TustLogin {
         return Base64.encodeToString(cipher.doFinal((randomText(64)+password).toByteArray(Charsets.UTF_8)),Base64.NO_WRAP)
     }
     private fun loginUrl()=(base+"/login").toHttpUrl().newBuilder().addQueryParameter("service",service).build().toString()
+    // Use a random installation-local seed, never a hardware identifier.
+    // A different account gets a different fingerprint; app backup cannot copy the seed.
+    private fun deviceSeed():String {
+        val stored=runCatching { deviceFile.readFully().toString(Charsets.UTF_8) }.getOrNull()
+        if(stored!=null && stored.matches(Regex("[A-Za-z0-9]{64}"))) return stored
+        val seed=randomText(64)
+        val stream=deviceFile.startWrite()
+        try {
+            stream.write(seed.toByteArray(Charsets.UTF_8))
+            deviceFile.finishWrite(stream)
+        } catch(e:Exception) { deviceFile.failWrite(stream);throw e }
+        return seed
+    }
     private fun fingerprint(referer:String) {
-        if(fingerprintValue.isEmpty()) fingerprintValue=MessageDigest.getInstance("SHA-256").digest(randomText(64).toByteArray()).take(16).joinToString("") { "%02X".format(it.toInt() and 255) }
+        if(fingerprintValue.isEmpty()) fingerprintValue=MessageDigest.getInstance("SHA-256")
+            .digest(("CampusAssistant:TUST:"+deviceSeed()+":"+account).toByteArray(Charsets.UTF_8))
+            .take(16).joinToString("") { "%02X".format(it.toInt() and 255) }
         request((base+"/bfp/info").toHttpUrl().newBuilder().addQueryParameter("bfp",fingerprintValue)
             .addQueryParameter("_",System.currentTimeMillis().toString()).build().toString(),referer=referer)
     }
@@ -160,7 +179,9 @@ internal class TustLogin {
         val res=json(request(base+"/reAuthCheck/reAuthSubmit.do",form("service" to service,
             "reAuthType" to active.method.type,"isMultifactor" to "true","password" to "",
             "dynamicCode" to if(otp) "" else code,"uuid" to "","answer1" to "","answer2" to "",
-            "otpCode" to if(otp) code else "","skipTmpReAuth" to "false"),page))
+            "otpCode" to if(otp) code else "",
+            // Same official trust-device choice, submitted with the user's real MFA code.
+            "skipTmpReAuth" to "true"),page))
         if(res.optString("code")=="reAuth_unauthorized") {
             clear();fail("TUST-09：认证已过期，请重新认证。")
         }

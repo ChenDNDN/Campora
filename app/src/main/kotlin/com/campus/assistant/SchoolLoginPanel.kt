@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.sp
         if(smsStep) {
             val otp=tustMethod==TustMethod.OTP
             val methodLabel=tustMethod?.label?:"验证码"
-            Text("学校要求二次认证，请输入"+methodLabel+"。",color=muted,fontSize=14.sp)
+            Text("学校要求二次认证，请输入"+methodLabel+"。验证通过后，应用将自动请求信任本设备。",color=muted,fontSize=14.sp)
             OutlinedTextField(smsCode,{smsCode=it.filter { c -> if(otp) c in '0'..'9' else c.isLetterOrDigit() }.take(if(otp) 6 else 12)},singleLine=true,
                 enabled=!busy,modifier=Modifier.fillMaxWidth().settingsRowHeight(),
                 label={Text(methodLabel)},shape=RoundedCornerShape(50),
