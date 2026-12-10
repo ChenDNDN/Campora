@@ -36,6 +36,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -131,8 +143,9 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
-            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
-                .campusClickable(role=Role.Button){menuState.targetState=true},
+            val morphing=menuState.currentState || menuState.targetState || !menuState.isIdle
+            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner,if(morphing) 0f else 1f).clip(CircleShape).background(pill)
+                .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
                 contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
             CampusOverflowMenu(menuState) {
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface) {
@@ -166,6 +179,22 @@ internal val scanGlyph:ImageVector by lazy {
         }
     }.build()
 }
+private val LocalOverflowInteractive=staticCompositionLocalOf { true }
+
+internal class CampusPopupAnchor(private val margin:Int,private val gap:Int):PopupPositionProvider {
+    override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,
+        layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset =
+        IntOffset(anchorBounds.right-popupContentSize.width+margin,anchorBounds.top+gap-margin)
+}
+
+internal data class MenuMorphBounds(val left:Float,val width:Float,val height:Float)
+internal fun menuMorphBounds(fullWidth:Float,fullHeight:Float,base:Float,progress:Float):MenuMorphBounds {
+    val p=progress.coerceIn(0f,1f)
+    val w=minOf(fullWidth,base+(fullWidth-base)*p)
+    val h=minOf(fullHeight,base+(fullHeight-base)*p)
+    return MenuMorphBounds(fullWidth-w,w,h)
+}
+
 @Composable internal fun CampusOverflowMenu(
     state:MutableTransitionState<Boolean>,belowAnchor:Boolean=false,content:@Composable ColumnScope.()->Unit
 ) {
@@ -175,46 +204,70 @@ internal val scanGlyph:ImageVector by lazy {
         label="overflow reveal"
     ) { if(it) 1f else 0f }
     if(state.currentState || state.targetState || !state.isIdle) {
-        // Keep a transparent shadow margin, and anchor the actual surface,
-        // not its shadow, exactly to the original 48dp button.
-        val padding=14.dp
-        val offset=with(androidx.compose.ui.platform.LocalDensity.current) {
-            IntOffset(padding.roundToPx(),(if(belowAnchor) 54.dp-padding else -padding).roundToPx())
+        val padding=23.dp
+        val density=androidx.compose.ui.platform.LocalDensity.current
+        val anchor=remember(density,belowAnchor) {
+            with(density) { CampusPopupAnchor(padding.roundToPx(),if(belowAnchor) 54.dp.roundToPx() else 0) }
         }
-        Popup(alignment=Alignment.TopEnd,offset=offset,
+        Popup(popupPositionProvider=anchor,
             onDismissRequest={state.targetState=false},
-            properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
+            properties=PopupProperties(focusable=true,dismissOnBackPress=true,
+                dismissOnClickOutside=true,clippingEnabled=false)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
             val corner=if(belowAnchor) 16.dp else CampusHeaderCorner
-            val shape=RoundedCornerShape(corner)
-            val p=reveal.coerceIn(0f,1f)
             val panel=if(dark) CampusPalette.darkControl else Color.White
             val start=MaterialTheme.colorScheme.surfaceVariant
+            val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8)
+            val p=reveal.coerceIn(0f,1f)
             val color=if(belowAnchor) panel else lerp(start,panel,p)
-            val contentAlpha=((p-.24f)/.76f).coerceIn(0f,1f)
+            val contentAlpha=((p-.38f)/.62f).coerceIn(0f,1f)
+            val interactive=state.targetState && state.isIdle && p>=.999f
             Box(Modifier.padding(padding)) {
                 Layout(
-                    modifier=Modifier.campusShadow(CampusElevation.Menu,corner,strength=.35f+.65f*p)
-                        .clip(shape).background(color)
-                        .border(.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape),
+                    modifier=Modifier.drawWithCache {
+                        val bounds=menuMorphBounds(size.width,size.height,CampusHeaderButtonSize.toPx(),p)
+                        val origin=Offset(bounds.left,0f)
+                        val extent=Size(bounds.width,bounds.height)
+                        val r=corner.toPx().coerceAtMost(minOf(extent.width,extent.height)/2f)
+                        val rect=Rect(origin,extent)
+                        val path=Path().apply { addRoundRect(RoundRect(rect,CornerRadius(r))) }
+                        val rings=campusShadowRings(CampusElevation.Menu,dark,if(belowAnchor) p else .35f+.65f*p)
+                        onDrawWithContent {
+                            if(!belowAnchor || p>0f) {
+                                drawCampusRings(rings,origin,extent,r)
+                                drawRoundRect(color.copy(alpha=if(belowAnchor) (p*4f).coerceIn(0f,1f) else 1f),
+                                    topLeft=origin,size=extent,cornerRadius=CornerRadius(r))
+                                clipPath(path) { this@onDrawWithContent.drawContent() }
+                                val line=.5.dp.toPx()
+                                val inset=line/2
+                                if(extent.width>line && extent.height>line)
+                                    drawRoundRect(outline.copy(alpha=if(belowAnchor) p else 1f),
+                                        topLeft=origin+Offset(inset,inset),
+                                        size=Size(extent.width-line,extent.height-line),
+                                        cornerRadius=CornerRadius((r-inset).coerceAtLeast(0f)),style=Stroke(line))
+                            }
+                        }
+                    },
                     content={
-                        Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
-                            .graphicsLayer { alpha=contentAlpha }
-                            .then(if(belowAnchor) Modifier.padding(vertical=6.dp) else Modifier),
-                            content=content)
+                        CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
+                            Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
+                                .graphicsLayer { alpha=contentAlpha }
+                                .then(if(belowAnchor) Modifier.padding(vertical=6.dp) else Modifier),
+                                content=content)
+                        }
                         if(!belowAnchor) Box(Modifier.size(CampusHeaderButtonSize)
                             .graphicsLayer { alpha=(1f-p*3f).coerceIn(0f,1f) },
                             contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,null) }
                     }
                 ) { children,constraints ->
                     val full=children.first().measure(constraints.copy(minWidth=0,minHeight=0))
-                    val base=CampusHeaderButtonSize.roundToPx()
-                    val w=constraints.constrainWidth((base+(full.width-base)*p).toInt())
-                    val h=constraints.constrainHeight((base+(full.height-base)*p).toInt())
                     val glyph=children.getOrNull(1)?.measure(constraints.copy(minWidth=0,minHeight=0))
+                    val w=constraints.constrainWidth(full.width)
+                    val h=constraints.constrainHeight(full.height)
+                    val bounds=menuMorphBounds(w.toFloat(),h.toFloat(),CampusHeaderButtonSize.toPx(),p)
                     layout(w,h) {
-                        full.placeRelative(0,0)
-                        glyph?.placeRelative(w-glyph.width,0)
+                        full.place(bounds.left.toInt(),0)
+                        glyph?.place(w-glyph.width,0)
                     }
                 }
             }
@@ -226,10 +279,11 @@ internal val scanGlyph:ImageVector by lazy {
 ) {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
+    val enabled=LocalOverflowInteractive.current
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
         .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
-        .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
+        .clickable(enabled=enabled,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
         .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
         Spacer(Modifier.width(14.dp))

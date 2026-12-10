@@ -130,7 +130,7 @@ private val appIconVector: ImageVector by lazy {
         closeRequested=false
         searchHadFocus=false
         imePeak=0
-        query=""
+        // Keyboard dismissal preserves the active filter.
         focusManager.clearFocus(force=true)
     }
     // Both paths wait for the same native IME inset timeline. X is only a hide request.
@@ -233,7 +233,6 @@ private val appIconVector: ImageVector by lazy {
         ) {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
-                if(displayed.isEmpty()) item { Text("没有匹配的设置",color=muted,modifier=Modifier.padding(16.dp)) }
             } else when(pageSection) {
                 "账户" -> {
                     item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,"通过浏览器完成登录",action=auth)),panel,outline,ink,muted) }
@@ -338,6 +337,20 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
+        if(pageSection.isEmpty() && query.isNotBlank() && displayed.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom+92.dp),
+                contentAlignment=Alignment.Center) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if(dark) CampusPalette.darkControl else Color(0xFFE8E8E8)),
+                        contentAlignment=Alignment.Center) {
+                        Icon(Icons.Default.Search,null,tint=ink,modifier=Modifier.size(27.dp))
+                    }
+                    Text("无匹配的设置",fontSize=17.sp,fontWeight=FontWeight.Medium,color=ink)
+                }
+            }
+        }
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
@@ -380,6 +393,16 @@ private val appIconVector: ImageVector by lazy {
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
                     keyboardActions=KeyboardActions(onSearch={closeSearch()}),
                     decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
+                if(query.isNotEmpty()) {
+                    Box(Modifier.size(36.dp).campusClickable(role=Role.Button){query=""},
+                        contentAlignment=Alignment.Center) {
+                        Box(Modifier.size(22.dp).clip(CircleShape)
+                            .background(if(dark) Color(0xFF777777) else Color(0xFF999999)),
+                            contentAlignment=Alignment.Center) {
+                            Icon(Icons.Default.Close,"清空搜索文字",tint=Color.White,modifier=Modifier.size(15.dp))
+                        }
+                    }
+                }
             }
             Box(
                 Modifier.width(64.dp*searchExpansion).height(52.dp).clip(RoundedCornerShape(50)),
@@ -391,7 +414,7 @@ private val appIconVector: ImageVector by lazy {
                         scaleY=0.85f+0.15f*searchExpansion
                     }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
                     .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Close,"关闭搜索",tint=ink,modifier=Modifier.size(28.dp))
+                    Icon(Icons.Default.Close,"收起键盘",tint=ink,modifier=Modifier.size(28.dp))
                 }
             }
         }

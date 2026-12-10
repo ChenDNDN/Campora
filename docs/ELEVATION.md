@@ -13,3 +13,6 @@ Modifier.campusShadow(CampusElevation.Floating,24.dp)
     .background(MaterialTheme.colorScheme.surfaceVariant)
 ```
 不要在整个滚动容器、底部导航选中态、普通列表行重复叠加阴影；按压用局部填充。避免多个半透明离屏图层。测试不同密度、深浅主题、滚动、快速开关菜单以及渲染帧时间。默认参数集中在 CampusElevation.kt。
+
+## 1.0.11 默认调整
+峰值 alpha ×0.5；扩散距离、y 偏移 ×1.5；每瓣 24 段。菜单阴影最大 reach 21dp，Popup 预留 23dp，窗口尺寸恒定，只改变内部绘制矩形。1.5 倍指线性扩散距离而非二维面积。
