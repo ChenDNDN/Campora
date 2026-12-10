@@ -6,6 +6,7 @@ internal data class CampusSchool(val id:String,val name:String,val teachingCloud
     val initial:Char get()=firstPinyin.firstOrNull()?.uppercaseChar() ?: '#'
 }
 internal object CampusSchools {
+    val none=CampusSchool("none","未选择","")
     val bupt=CampusSchool("bupt","北京邮电大学","https://ucloud.bupt.edu.cn/",
         listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"),"bei",5)
     val tust=CampusSchool("tust","天津科技大学","",
@@ -14,12 +15,13 @@ internal object CampusSchools {
         {it.initial},{it.firstPinyin},{it.firstStrokes},{it.name}))
     val supported=sorted(listOf(bupt,tust))
     val groups=supported.groupBy { it.initial }.toSortedMap()
-    fun find(id:String):CampusSchool?=supported.firstOrNull { it.id==id }
-    fun resolve(id:String):CampusSchool=find(id)?:bupt
+    fun find(id:String):CampusSchool?=if(id==none.id) none else supported.firstOrNull { it.id==id }
+    fun resolve(id:String):CampusSchool=find(id)?:none
+    fun isSelected(id:String):Boolean=supported.any { it.id==id }
     fun selectedCampus(school:CampusSchool,saved:String):String =
         saved.takeIf { id -> school.campuses.any { it.first==id } }.orEmpty()
-    fun availableCampuses(id:String,authenticated:Boolean):List<Pair<String,String>> =
-        if(authenticated) find(id)?.campuses.orEmpty() else emptyList()
+    fun availableCampuses(id:String):List<Pair<String,String>> =
+        find(id)?.campuses.orEmpty()
 }
 internal fun maskedSchoolId(value:String):String {
     if(value.isEmpty()) return "未认证"

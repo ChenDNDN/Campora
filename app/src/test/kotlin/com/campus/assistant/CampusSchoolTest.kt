@@ -9,18 +9,19 @@ class CampusSchoolTest {
         val z=CampusSchool("z","贝测试","",firstPinyin="bei",firstStrokes=4)
         assertEquals(listOf("z","a"),CampusSchools.sorted(listOf(a,z)).map { it.id })
         assertNull(CampusSchools.find("other"))
-        assertEquals(CampusSchools.bupt,CampusSchools.resolve("unknown"))
+        assertEquals(CampusSchools.none,CampusSchools.resolve("unknown"))
+        assertEquals(CampusSchools.none,CampusSchools.resolve("none"))
+        assertFalse(CampusSchools.isSelected("none"))
     }
-    @Test fun campusesRequireAuthenticatedKnownSchool() {
-        assertTrue(CampusSchools.availableCampuses("bupt",false).isEmpty())
-        assertTrue(CampusSchools.availableCampuses("unknown",true).isEmpty())
+    @Test fun campusesRequireOnlyKnownSchool() {
+        assertTrue(CampusSchools.availableCampuses("none").isEmpty())
+        assertTrue(CampusSchools.availableCampuses("unknown").isEmpty())
         assertEquals(listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"),
-            CampusSchools.availableCampuses("bupt",true))
+            CampusSchools.availableCampuses("bupt"))
     }
     @Test fun tustCampusesAreIndependent() {
-        assertTrue(CampusSchools.availableCampuses("tust",false).isEmpty())
         assertEquals(listOf("tust_binhai" to "滨海校区","tust_hexi" to "河西校区"),
-            CampusSchools.availableCampuses("tust",true))
+            CampusSchools.availableCampuses("tust"))
         assertEquals("tust_hexi",CampusSchools.selectedCampus(CampusSchools.tust,"tust_hexi"))
         assertEquals("",CampusSchools.selectedCampus(CampusSchools.tust,"shahe"))
         assertEquals("",CampusSchools.selectedCampus(CampusSchools.bupt,"tust_hexi"))

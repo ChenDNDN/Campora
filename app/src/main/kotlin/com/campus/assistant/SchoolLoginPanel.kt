@@ -51,11 +51,16 @@ import androidx.compose.ui.unit.sp
     }
 }
 
+internal class SchoolLoginDraft {
+    val account=mutableStateOf("")
+    val password=mutableStateOf("")
+    val smsCode=mutableStateOf("")
+}
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
-    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,onSwitchSchool:()->Unit) {
-    var account by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var smsCode by remember { mutableStateOf("") }
+    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,draft:SchoolLoginDraft,onSwitchSchool:()->Unit) {
+    var account by draft.account
+    var password by draft.password
+    var smsCode by draft.smsCode
     val smsStep=school.id=="tust" && tustSms
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
@@ -70,7 +75,7 @@ import androidx.compose.ui.unit.sp
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
         SchoolChoiceRow(school,fill,outline,ink,muted,!busy) {
-            focus.clearFocus(force=true);keyboard?.hide();password="";vm.cancelTustChallenge();onSwitchSchool()
+            focus.clearFocus(force=true);keyboard?.hide();onSwitchSchool()
         }
         if(smsStep) {
             val otp=tustMethod==TustMethod.OTP

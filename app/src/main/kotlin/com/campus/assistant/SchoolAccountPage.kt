@@ -117,12 +117,12 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
 }
 
 @Composable internal fun SchoolSelectionPage(
-    letter:Char,schools:List<CampusSchool>,selected:CampusSchool,authenticated:Boolean,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
+    letter:Char?,schools:List<CampusSchool>,selected:CampusSchool,authenticated:Boolean,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
     onSelect:(String,Boolean)->Unit
 ) {
     var pending by remember { mutableStateOf<CampusSchool?>(null) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(start=SettingsCapsule.horizontal))
+        if(letter!=null) Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(start=SettingsCapsule.horizontal))
         AccountCard(panel,outline) {
             schools.forEachIndexed { i,school ->
                 if(i>0) HorizontalDivider(Modifier.padding(horizontal=16.dp),color=outline)
@@ -130,11 +130,13 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
                     .campusClickable(enabled=!busy,role=Role.Button) {
                         if(authenticated && school.id!=selected.id) pending=school else onSelect(school.id,false)
                     }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                    val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
-                    if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
-                        modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
-                    else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
-                    Spacer(Modifier.width(12.dp))
+                    if(CampusSchools.isSelected(school.id)) {
+                        val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
+                        if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
+                            modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
+                        else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
+                        Spacer(Modifier.width(12.dp))
+                    }
                     Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
                     if(selected.id==school.id) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
                 }
@@ -144,7 +146,7 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
     pending?.let { school ->
         val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
         SchoolConfirmationCard(title="退出认证并更换学校？",
-            message="切换至"+school.name+"将退出当前学校认证。是否继续？",
+            message=if(school.id=="none") "取消学校选择将退出当前学校认证。是否继续？" else "切换至"+school.name+"将退出当前学校认证。是否继续？",
             confirmLabel="退出并切换",panel=panel,ink=ink,muted=muted,confirmInk=danger,
             onDismiss={pending=null},onConfirm={pending=null;onSelect(school.id,true)})
     }

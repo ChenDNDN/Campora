@@ -80,7 +80,16 @@ class CampusRepository(private val context: Context) {
     private val _data = MutableStateFlow(JSONObject())
     val data = _data.asStateFlow()
     val theme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
-    internal val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "bupt") }
+    internal val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "none") }
+    // Preserve old verified BUPT identities if they predate the explicit school preference.
+    // Never overwrite an explicit "none" or any newly selected school.
+    internal suspend fun migrateVerifiedSchool(id:String) {
+        if(!CampusSchools.isSelected(id)) return
+        context.settings.edit {
+            val key=stringPreferencesKey("school")
+            if(it[key]==null) it[key]=id
+        }
+    }
     suspend fun setSchool(value:String) {
         require(CampusSchools.find(value)!=null)
         context.settings.edit { it[stringPreferencesKey("school")]=value }
@@ -149,6 +158,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             val generation=schoolGeneration
             val restored=withContext(Dispatchers.IO) { runCatching {
                 val stored=schoolStore.read()
+                if(stored!=null && generation==schoolGeneration) repo.migrateVerifiedSchool(stored.schoolId)
                 val school=repo.school.first()
                 if(stored?.schoolId==school.id) stored to schoolStore.readSession() else null
             }.getOrNull() }
@@ -161,7 +171,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun submitSchoolLogin(username:String,password:String) {
-        if(_schoolBusy.value || username.isBlank() || password.isEmpty()) return
+        if(_schoolBusy.value || !CampusSchools.isSelected(selectedSchool.value.id) || username.isBlank() || password.isEmpty()) return
         if(selectedSchool.value.id=="tust") {
             launchTust { tustFlow.start(username,password) }
             return
@@ -271,6 +281,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
+        if(selectedSchool.value.id!="bupt") return
         if(!SchoolCas.configured) {
             _schoolStatus.value="尚未配置学校批准的 Campus Assistant 回调地址。"
             return
@@ -325,7 +336,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal val pageScrollMemory=PageScrollMemory()
-    internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.bupt)
+    internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.none)
     internal fun selectSchool(id:String,confirmed:Boolean=false,onDone:()->Unit={}) {
         if(_schoolBusy.value || CampusSchools.find(id)==null) return
         val current=selectedSchool.value.id
@@ -363,8 +374,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run {
         val school=selectedSchool.value
-        require(CampusSchools.availableCampuses(school.id,_schoolIdentity.value?.schoolId==school.id)
-            .any { it.first==value }) { "请先完成对应学校的身份认证" }
+        require(CampusSchools.availableCampuses(school.id)
+            .any { it.first==value }) { "请先选择学校及对应校区" }
         if(school.id=="tust") repo.setTustCampus(value) else repo.setCampus(value)
     }
     fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {

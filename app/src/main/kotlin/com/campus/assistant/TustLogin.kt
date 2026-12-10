@@ -54,8 +54,7 @@ internal class TustLogin(context:Context) {
                     cookies.filter { it.expiresAt>System.currentTimeMillis() && it.matches(url) }
                 }
         }).build()
-    private fun allowed(url:HttpUrl)=url.scheme=="https" && url.host=="id.tust.edu.cn" &&
-        url.port==443 && url.username.isEmpty() && url.password.isEmpty()
+    private fun allowed(url:HttpUrl)=TustRedirectPolicy.allowed(url)
     fun clear() {
         account="";smsPage=null;challenge=null;fingerprintValue="";lastSend=0L;service=profile
         synchronized(cookies) { cookies.clear() }
@@ -63,7 +62,8 @@ internal class TustLogin(context:Context) {
     }
     private fun fail(message:String):Nothing=throw SchoolLoginException(message)
     private data class Reply(val url:HttpUrl,val body:String)
-    private fun request(raw:String,form:FormBody?=null,referer:String=profile,follow:Boolean=false):Reply {
+    private fun request(raw:String,form:FormBody?=null,referer:String=profile,follow:Boolean=false,
+        stopAtExternal:Boolean=false):Reply {
         var url=raw.toHttpUrl()
         var body=form
         repeat(9) {
@@ -78,7 +78,15 @@ internal class TustLogin(context:Context) {
             client.newCall(builder.build()).execute().use { response ->
                 if(response.code in 300..399) {
                     if(!follow || response.code !in listOf(301,302,303)) fail("TUST-02：学校要求进一步认证。")
-                    url=response.header("Location")?.let { url.resolve(it) } ?: fail("TUST-02：重定向无效。")
+                    val target=response.header("Location")?.let { url.resolve(it) } ?: fail("TUST-02：重定向无效。")
+                    val next=TustRedirectPolicy.secureTarget(target)
+                    if(next==null) {
+                        // After successful MFA, stop at an unrelated service redirect.
+                        // Do not send cookies, credentials, or tickets to another origin.
+                        if(stopAtExternal) return Reply(url,"")
+                        fail("TUST-01：学校返回了非预期地址，已停止。")
+                    }
+                    url=next
                     body=null
                 } else {
                     if(!response.isSuccessful) fail("TUST-HTTP：学校响应 "+response.code)
@@ -134,7 +142,7 @@ internal class TustLogin(context:Context) {
             val landing=request(profile,follow=true)
             if(landing.url.encodedPath=="/authserver/login") {
                 val target=landing.url.queryParameter("service")?.toHttpUrl()
-                if(target!=null && allowed(target)) service=target.toString()
+                if(target!=null && TustRedirectPolicy.secureTarget(target)!=null) service=target.toString()
             }
             val page=if(landing.url.encodedPath=="/authserver/login") landing else request(loginUrl(),follow=true)
             val html=Jsoup.parse(page.body)
@@ -186,21 +194,31 @@ internal class TustLogin(context:Context) {
             clear();fail("TUST-09：认证已过期，请重新认证。")
         }
         if(res.optString("code")!="reAuth_success") fail("TUST-11：学校未通过验证码校验，请重试。")
-        request(loginUrl(),follow=true)
-        readIdentity()
+        // The MFA endpoint has explicitly accepted the code. Finish CAS on
+        // the identity origin, but do not follow a portal redirect elsewhere.
+        try {
+            request(loginUrl(),follow=true,stopAtExternal=true)
+            readIdentity(afterMfa=true)
+        } finally {
+            clear()
+        }
     }
-    private fun readIdentity():SchoolIdentity {
-        val page=request(profile,follow=true)
-        if(page.url.encodedPath!=profile.toHttpUrl().encodedPath) fail("TUST-07：未进入已认证个人中心。")
+    private fun readIdentity(afterMfa:Boolean=false):SchoolIdentity {
+        val page=request(profile,follow=true,stopAtExternal=afterMfa)
+        if(!afterMfa && page.url.encodedPath!=profile.toHttpUrl().encodedPath)
+            fail("TUST-07：未进入已认证个人中心。")
         // These paths are known from the same authentication product, not yet
         // verified on TUST. Fail closed if no matching school-returned identity.
         val endpoints=listOf("/personalInfo/common/getUserConf","/personalInfo/personalInfo/mobile/queryPersonalInfo")
         for(endpoint in endpoints) {
             val payload=try { json(request(origin+endpoint)) } catch(_:SchoolLoginException) { continue }
+            // Require actual identity data from a successful HTTPS endpoint.
+            val code=payload.optString("code").trim()
+            if(code.isNotEmpty() && code !in setOf("0","1","200")) continue
             val fields=listOfNotNull(payload.optJSONObject("data"),payload.optJSONObject("datas"))
                 .flatMap { listOfNotNull(it,it.optJSONObject("userInfo")) }
-            val ids=fields.flatMap { obj -> listOf("uid","userName","username","userNo","studentId","employeeNumber","account").map { obj.optString(it).trim() } }.filter { it.isNotBlank() }.distinct()
-            val names=fields.flatMap { obj -> listOf("cn","realName","name","userRealName").map { obj.optString(it).trim() } }.filter { it.isNotBlank() }.distinct()
+            val ids=fields.flatMap { obj -> listOf("uid","userName","username","userNo","studentId","employeeNumber","account").map { obj.optString(it).trim().takeUnless { v -> v=="null" }.orEmpty() } }.filter { it.isNotBlank() }.distinct()
+            val names=fields.flatMap { obj -> listOf("cn","realName","name","userRealName").map { obj.optString(it).trim().takeUnless { v -> v=="null" }.orEmpty() } }.filter { it.isNotBlank() }.distinct()
             if(account in ids && names.size==1 && names[0].length<=100 && names[0].none { it.isISOControl() })
                 return SchoolIdentity(account,names[0],System.currentTimeMillis(),"tust")
         }

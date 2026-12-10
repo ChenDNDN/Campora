@@ -241,13 +241,18 @@ private val appIconVector: ImageVector by lazy {
     val auth={openSection("学校统一身份认证")}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
-    val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id,verifiedForSchool)
-    val campusLabel=if(!verifiedForSchool) "请先认证" else availableCampuses.firstOrNull { it.first==schoolCampus }?.second ?: "未选择"
+    val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
+    val hasSchool=CampusSchools.isSelected(selectedSchool.id)
+    val campusLabel=if(!hasSchool) "请先选择学校" else availableCampuses.firstOrNull { it.first==schoolCampus }?.second ?: "未选择"
+    // Keep drafts above AnimatedContent, only in this settings composition.
+    // Each school's credentials are isolated; never use rememberSaveable for passwords.
+    val loginDrafts=remember { mutableMapOf<String,SchoolLoginDraft>() }
+    val loginDraft=remember(selectedSchool.id) { loginDrafts.getOrPut(selectedSchool.id) { SchoolLoginDraft() } }
     val groups=listOf(
+        listOf(SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
-            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(identity!=null) "已认证" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()},
-            SettingEntry("常用校区",SettingsGlyphs.campus,trailing=campusLabel){openSection("常用校区")}
+            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="更换学校 选择学校 常用校区 北京邮电大学 天津科技大学"){openSection("学校")},
+            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
             SettingEntry("触觉反馈",SettingsGlyphs.vibration,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
@@ -301,7 +306,7 @@ private val appIconVector: ImageVector by lazy {
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
-            contentPadding=PaddingValues(start=16.dp,end=if(pageSection=="更换学校") 40.dp else 16.dp,top=safeTop+80.dp,
+            contentPadding=PaddingValues(start=16.dp,end=if(pageSection=="学校") 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
@@ -310,12 +315,21 @@ private val appIconVector: ImageVector by lazy {
             } else when(pageSection) {
                 "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
                 "学校统一身份认证" -> item {
-                    if(identity==null || schoolLoginSucceeded) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,
-                            onSwitchSchool={openSection("更换学校")})
+                    if(!hasSchool) {
+                        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Text("请先选择学校",color=muted,fontSize=15.sp)
+                            Button(onClick={openSection("学校")},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
+                                Text("选择学校",fontSize=SchoolAuthButtonTextSize)
+                            }
+                        }
+                    } else if(!verifiedForSchool || schoolLoginSucceeded) {
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,loginDraft,
+                            onSwitchSchool={openSection("学校")})
                     } else {
                         SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
-                            onSwitchSchool={openSection("更换学校")},onForget={vm.forgetSchoolIdentity()})
+                            onSwitchSchool={openSection("学校")},onForget={vm.forgetSchoolIdentity()})
                     }
                 }
                 "认证错误码说明" -> {
@@ -335,11 +349,28 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                 }
-                "更换学校" -> {
+                "学校" -> {
+                    item(key="school-none") {
+                        SchoolSelectionPage(null,listOf(CampusSchools.none),selectedSchool,verifiedForSchool,schoolBusy,panel,outline,ink,muted,
+                            onSelect={ id,confirmed -> vm.selectSchool(id,confirmed) })
+                    }
                     CampusSchools.groups.entries.forEach { (letter,schools) ->
                         item(key="school-"+letter) {
-                            SchoolSelectionPage(letter,schools,selectedSchool,identity!=null,schoolBusy,panel,outline,ink,muted,
-                                onSelect={ id,confirmed -> vm.selectSchool(id,confirmed,onDone={back()}) })
+                            SchoolSelectionPage(letter,schools,selectedSchool,verifiedForSchool,schoolBusy,panel,outline,ink,muted,
+                                onSelect={ id,confirmed -> vm.selectSchool(id,confirmed) })
+                        }
+                    }
+                    item(key="school-campus") {
+                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                            Row(Modifier.fillMaxWidth().settingsRowHeight()
+                                .campusClickable(enabled=hasSchool && !schoolBusy) { openSection("常用校区") }
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("常用校区",Modifier.weight(1f),fontSize=16.sp,color=if(hasSchool) ink else muted)
+                                Text(campusLabel,fontSize=14.sp,color=muted)
+                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
+                            }
                         }
                     }
                 }
@@ -396,17 +427,8 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "常用校区" -> item {
-                    if(verifiedForSchool && availableCampuses.isEmpty()) {
-                        Text("该学校的校区列表暂未接入。",color=muted)
-                    } else if(availableCampuses.isEmpty()) {
-                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp),
-                            horizontalAlignment=Alignment.CenterHorizontally) {
-                            Text("请先完成学校统一身份认证",Modifier.fillMaxWidth(),color=muted,fontSize=15.sp,
-                                textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                            Button(onClick={auth()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg),
-                                interactionSource=rememberCampusPressSource()) { Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize) }
-                        }
+                    if(availableCampuses.isEmpty()) {
+                        Text(if(hasSchool) "该学校的校区列表暂未接入。" else "请先选择学校",color=muted)
                     } else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                         availableCampuses.forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
@@ -487,11 +509,11 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        if(pageSection=="更换学校") {
+        if(pageSection=="学校") {
             var pressedLetter by remember { mutableStateOf<Char?>(null) }
             val jump:(Char)->Unit={ letter ->
                 val index=CampusSchools.groups.keys.indexOf(letter)
-                if(index>=0) indexScope.launch { pageListState.scrollToItem(index) }
+                if(index>=0) indexScope.launch { pageListState.scrollToItem(index+1) }
             }
             val latestJump by rememberUpdatedState(jump)
             Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+80.dp,bottom=safeBottom+12.dp)
