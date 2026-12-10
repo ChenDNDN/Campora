@@ -247,10 +247,10 @@ private val appIconVector: ImageVector by lazy {
     var confirmSchoolLogout by remember { mutableStateOf(false) }
     fun openSchoolPicker() {
         schoolCandidate=selectedSchool.id
-        openSection(if(hasSchool) "更换学校" else "选择学校")
+        openSection(if(hasSchool) "切换学校" else "选择学校")
     }
     fun confirmSchoolSelection(confirmed:Boolean=false) {
-        if(schoolBusy || section !in setOf("选择学校","更换学校")) return
+        if(schoolBusy || section !in setOf("选择学校","切换学校")) return
         val target=schoolCandidate
         if(section=="选择学校" && !CampusSchools.isSelected(target)) return
         if(verifiedForSchool && target!=selectedSchool.id && !confirmed) {
@@ -261,7 +261,12 @@ private val appIconVector: ImageVector by lazy {
         vm.selectSchool(target,confirmed,onDone={
             // Back cancels the picker UI; a late write must not reopen it.
             if(sectionStack.toList()==originStack) {
-                requestStack(if(CampusSchools.isSelected(target)) listOf("","学校") else listOf(""))
+                val returnStack=originStack.dropLast(1)
+                requestStack(when {
+                    returnStack.lastOrNull()=="学校统一身份认证" -> returnStack
+                    CampusSchools.isSelected(target) -> listOf("","学校")
+                    else -> listOf("")
+                })
             }
         })
     }
@@ -273,7 +278,7 @@ private val appIconVector: ImageVector by lazy {
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="更换学校 选择学校 常用校区 北京邮电大学 天津科技大学"){if(hasSchool) openSection("学校") else openSchoolPicker()},
+            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="更换学校 切换学校 选择学校 常用校区 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 实时教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()},
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
@@ -283,8 +288,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
-            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")},
-            SettingEntry("实时教务查询",SettingsGlyphs.database,"移动教务 · 实验接入",keywords="课表 成绩 考试 空闲教室"){openSection("实时教务查询")}
+            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
         ),
         listOf(
             SettingEntry("关于",SettingsGlyphs.info){openSection("关于")}
@@ -329,7 +333,7 @@ private val appIconVector: ImageVector by lazy {
                 (incoming togetherWith outgoing).using(SizeTransform(clip=true))
             },label="settings page") { stack ->
         val pageSection=stack.last()
-        val schoolPicker=pageSection=="选择学校" || pageSection=="更换学校"
+        val schoolPicker=pageSection=="选择学校" || pageSection=="切换学校"
         Box(Modifier.fillMaxSize().background(bg)) {
         Box(Modifier.fillMaxSize().imePadding()) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
@@ -379,7 +383,7 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                 }
-                "选择学校","更换学校" -> {
+                "选择学校","切换学校" -> {
                     item(key="school-none") {
                         SchoolSelectionPage(null,listOf(CampusSchools.none),schoolCandidate,schoolBusy,panel,outline,ink,muted,
                             onSelect={ schoolCandidate=it })
@@ -405,6 +409,19 @@ private val appIconVector: ImageVector by lazy {
                                 Text(campusLabel,fontSize=14.sp,color=muted)
                                 Spacer(Modifier.width(8.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                    if(selectedSchool.id=="bupt") {
+                        item(key="school-academic") {
+                            AccountCard(panel,outline) {
+                                Row(Modifier.fillMaxWidth().settingsRowHeight()
+                                    .campusClickable(enabled=!schoolBusy) { openSection("实时教务查询") }
+                                    .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                    verticalAlignment=Alignment.CenterVertically) {
+                                    Text("实时教务查询",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                    Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
+                                }
                             }
                         }
                     }
@@ -484,7 +501,9 @@ private val appIconVector: ImageVector by lazy {
                 "权限管理" -> item { PermissionManagement() }
                 "实时教务查询" -> item {
                     val verified=identity
-                    if(verified==null) {
+                    if(selectedSchool.id!="bupt") {
+                        Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
+                    } else if(verified==null || verified.schoolId!=selectedSchool.id) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先完成学校统一身份认证",color=muted)
@@ -494,8 +513,6 @@ private val appIconVector: ImageVector by lazy {
                                 Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
-                    } else if(verified.schoolId!="bupt") {
-                        Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
                     } else key(verified.studentId) {
                         MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
                     }
@@ -641,15 +658,18 @@ private val appIconVector: ImageVector by lazy {
             }
         }
         if(schoolPicker) {
-            val canConfirm=!schoolBusy && (pageSection=="更换学校" || CampusSchools.isSelected(schoolCandidate))
+            val canConfirm=!schoolBusy && (pageSection=="切换学校" || CampusSchools.isSelected(schoolCandidate))
+            val confirmFill=if(dark) Color(0xFF55C985) else Color(0xFF16834A)
+            val confirmInk=if(dark) Color(0xFF102B1A) else Color.White
+            val confirmActive=canConfirm || schoolBusy
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                 .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
                 Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
-                    .clip(RoundedCornerShape(50)).background(panel).border(1.dp,outline,RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50)).background(if(confirmActive) confirmFill else panel)
                     .campusClickable(enabled=canConfirm && pageSection==section,role=Role.Button) { confirmSchoolSelection() },
                     contentAlignment=Alignment.Center) {
-                    if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=ink,strokeWidth=2.dp)
-                    else Text("确认",fontSize=17.sp,color=if(canConfirm) ink else muted.copy(alpha=.5f))
+                    if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=confirmInk,strokeWidth=2.dp)
+                    else Text("确认",fontSize=17.sp,color=if(canConfirm) confirmInk else muted.copy(alpha=.5f))
                 }
             }
         }
