@@ -16,6 +16,7 @@ internal class PageScrollMemory {
 }
 internal val LocalScrollMemory=staticCompositionLocalOf<PageScrollMemory?> { null }
 internal val LocalScrollRoute=staticCompositionLocalOf { "" }
+internal val LocalScrollScope=staticCompositionLocalOf { "" }
 @Composable internal fun rememberCampusListState(route:String=LocalScrollRoute.current):LazyListState {
     val memory=LocalScrollMemory.current
     val initial=remember(memory,route) { memory?.get(route)?:ScrollPosition() }
@@ -33,6 +34,7 @@ internal val LocalScrollRoute=staticCompositionLocalOf { "" }
 internal fun NavGraphBuilder.campusPage(route:String,content:@Composable (NavBackStackEntry)->Unit) {
     composable(route) { entry ->
         val pageKey=if(route=="course/{courseId}") "course/"+entry.arguments?.getString("courseId").orEmpty() else route
-        CompositionLocalProvider(LocalScrollRoute provides pageKey) { content(entry) }
+        val scope=LocalScrollScope.current
+        CompositionLocalProvider(LocalScrollRoute provides (if(scope.isBlank()) pageKey else "$scope/$pageKey")) { content(entry) }
     }
 }

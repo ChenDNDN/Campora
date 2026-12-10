@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -174,7 +174,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; else->homeNav }
     val entry=key(activeTab) { nav.currentBackStackEntryAsState().value }
     val route=entry?.destination?.route ?: activeTab
-    val tabState=rememberSaveableStateHolder()
+    val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -221,9 +221,16 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
         settleDrawer(false)
     }
+    val goLatest by rememberUpdatedState<(String)->Unit>({ go(it) })
+    fun switchTab(key:String) {
+        if(key==activeTab) return
+        focusManager.clearFocus(force=true)
+        keyboard?.hide()
+        activeTab=key
+    }
     fun goFromDrawer(key:String) {
         if(BusinessNavigation.isTab(key)) {
-            activeTab=key
+            switchTab(key)
             settleDrawer(false)
         } else go(key)
     }
@@ -302,22 +309,32 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val bottomSpace=navBottom+98.dp
                     Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
-                tabState.SaveableStateProvider(activeTab) {
-                key(activeTab) {
-                NavHost(navController=nav,startDestination=activeTab,modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),enterTransition={fadeIn(tween(120))},exitTransition={fadeOut(tween(90))},popEnterTransition={fadeIn(tween(120))},popExitTransition={fadeOut(tween(90))}) {
-                    campusPage("home") { Home(data,reference,campus,::go) }
-                    campusPage("schedule") { Schedule(data,::open,::go) }
+                // Keep every tab's NavHost and measured content alive. Switching
+                // only changes placement; no empty host or new blur layer is exposed.
+                val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav)
+                Layout(
+                    modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),
+                    content={
+                        tabs.forEach { (tab,controller) ->
+                            key(tab) {
+                                CompositionLocalProvider(LocalScrollScope provides tab) {
+                                    NavHost(navController=controller,startDestination=tab,
+                                        modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                                        enterTransition={EnterTransition.None},exitTransition={ExitTransition.None},
+                                        popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
+                    campusPage("home") { Home(data,reference,campus,{ goLatest(it) }) }
+                    campusPage("schedule") { Schedule(data,::open,{ goLatest(it) }) }
                     campusPage("grades") { Grades(data,::open) }
                     campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open) }
                     campusPage("assignments") { Snapshot(data,"assignmentSnapshot","assignments",::open) }
                     campusPage("rooms") { Rooms(data,campus,::open) }
                     campusPage("map") { CampusMap(reference,campus) }
                     campusPage("bus") { Bus(reference,campus,::open) }
-                    campusPage("services") { MorePage(::go) }
+                    campusPage("services") { MorePage({ goLatest(it) }) }
                     campusPage("weather") { Weather(data,campus) }
                     campusPage("notices") { Notices(reference,::open) }
                     BusinessNavigation.groups.forEach { group ->
-                        campusPage(group.route) { BusinessCategory(group,::go) }
+                        campusPage(group.route) { BusinessCategory(group,{ goLatest(it) }) }
                     }
                     listOf("tasks","materials","reservations","posts").forEach { record ->
                         campusPage(record) { PersonalRecords(data,record) }
@@ -325,8 +342,17 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("course/{courseId}") { backStack ->
                         CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
                     }
-                }
-                }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) { measurables,constraints ->
+                    val pages=measurables.map { it.measure(constraints) }
+                    val selected=tabs.indexOfFirst { it.first==activeTab }.coerceAtLeast(0)
+                    layout(constraints.maxWidth,constraints.maxHeight) {
+                        pages.getOrNull(selected)?.placeRelative(0,0)
+                    }
                 }
                     }
                     CampusFloatingHeader(
@@ -335,7 +361,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     )
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         CampusBottomNav(activeTab) { key ->
-                            if(key!=activeTab) activeTab=key
+                            if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }
                     }
@@ -346,7 +372,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     onGo=::goFromDrawer,onClose={settleDrawer(false)})
             }
             // Register after NavHost, so system back closes the drawer before navigation.
-            BackHandler(enabled=!settingsOpen && menuProgress==0f && activeTab!="home" && route==activeTab) { activeTab="home" }
+            // Inactive hosts stay composed but must never handle system back.
+            BackHandler(enabled=!settingsOpen && !scannerOpen && menuProgress==0f) {
+                if(nav.previousBackStackEntry!=null) nav.popBackStack()
+                else if(activeTab!="home") switchTab("home")
+                else activity?.moveTaskToBack(true)
+            }
             BackHandler(enabled=menuProgress>0f && !settingsOpen) { settleDrawer(false) }
             BackHandler(enabled=settingsOpen && !scannerOpen) { exitSettings() }
             BackHandler(enabled=scannerOpen) { scannerOpen=false }

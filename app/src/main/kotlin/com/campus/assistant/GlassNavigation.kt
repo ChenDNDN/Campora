@@ -7,6 +7,7 @@ import android.graphics.RenderEffect as NativeEffect
 import android.graphics.Shader
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -17,6 +18,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +41,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -166,22 +172,47 @@ internal val scanGlyph:ImageVector by lazy {
         label="overflow reveal"
     ) { if(it) 1f else 0f }
     if(state.currentState || state.targetState || !state.isIdle) {
-        val y=with(androidx.compose.ui.platform.LocalDensity.current) { if(belowAnchor) 54.dp.roundToPx() else 0 }
-        Popup(alignment=Alignment.TopEnd,offset=IntOffset(0,y),
+        // Shadow is rendered in a padded transparent surface, not by a
+        // rectangular/clipped popup window. The same radius follows the panel.
+        val padding=12.dp
+        val offset=with(androidx.compose.ui.platform.LocalDensity.current) {
+            IntOffset(padding.roundToPx(),(if(belowAnchor) 54.dp-padding else -padding).roundToPx())
+        }
+        Popup(alignment=Alignment.TopEnd,offset=offset,
             onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-            val shape=RoundedCornerShape(if(belowAnchor) 16.dp else 24.dp)
-            Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max).graphicsLayer {
+            val corner=if(belowAnchor) 16.dp else 24.dp
+            val shape=RoundedCornerShape(corner)
+            Box(Modifier.graphicsLayer {
                 val p=reveal.coerceIn(0f,1f)
-                transformOrigin=TransformOrigin(1f,0f)
+                // Pivot at the panel's own upper-right corner inside the padding.
+                val pad=padding.toPx()
+                transformOrigin=TransformOrigin(
+                    (1f-pad/size.width.coerceAtLeast(1f)).coerceIn(0f,1f),
+                    (pad/size.height.coerceAtLeast(1f)).coerceIn(0f,1f))
                 scaleX=if(belowAnchor) 0.70f+0.30f*p else 0.43f+0.57f*p
                 scaleY=if(belowAnchor) 0.55f+0.45f*p else 0.24f+0.76f*p
-                alpha=p
-            }.shadow(12.dp,shape).clip(shape)
-                .background(if(dark) CampusPalette.darkControl else Color.White)
-                .border(0.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape)
-                .padding(vertical=8.dp),content=content)
+                // Keep the surface opaque for the visible part of the motion.
+                alpha=(p*5f).coerceIn(0f,1f)
+            }.padding(padding)) {
+                Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
+                    .drawBehind {
+                        val radius=corner.toPx()
+                        // Small concentric round rects form a soft, shape-matched shadow.
+                        for(step in 12 downTo 1) {
+                            val spread=(step*0.7f).dp.toPx()
+                            val y=1.4.dp.toPx()
+                            val color=Color.Black.copy(alpha=if(dark) 0.018f else 0.009f+0.001f*(12-step))
+                            drawRoundRect(color,topLeft=Offset(-spread,-spread+y),
+                                size=Size(size.width+2*spread,size.height+2*spread),
+                                cornerRadius=CornerRadius(radius+spread))
+                        }
+                    }.clip(shape)
+                    .background(if(dark) CampusPalette.darkControl else Color.White)
+                    .border(0.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape)
+                    .padding(vertical=8.dp),content=content)
+            }
         }
     }
 }
@@ -218,7 +249,15 @@ internal val scanGlyph:ImageVector by lazy {
     val interactive=progress>=0.995f
     val textOpacity=(progress*1.6f).coerceIn(0f,1f)
     val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
-    val buttonAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
+    val drawerAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
+    val listState=rememberCampusListState("drawer")
+    var verticalDrag by remember { mutableStateOf(false) }
+    val scrollAlpha by animateFloatAsState(
+        if(listState.isScrollInProgress || verticalDrag) 0f else 1f,
+        animationSpec=tween(if(listState.isScrollInProgress || verticalDrag) 130 else 190,easing=FastOutSlowInEasing),
+        label="drawer footer scroll fade")
+    val buttonAlpha=drawerAlpha*scrollAlpha
+    val footerEnabled=interactive && !verticalDrag && !listState.isScrollInProgress && scrollAlpha>0.98f
     val closeLatest by rememberUpdatedState(onClose)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
     Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
@@ -226,8 +265,21 @@ internal val scanGlyph:ImageVector by lazy {
         LazyColumn(Modifier.fillMaxSize().graphicsLayer {
                 translationX=-(1f-progress)*size.width*0.38f
                 alpha=textOpacity
-            }.padding(horizontal=18.dp),
-            state=rememberCampusListState("drawer"),
+            }.padding(horizontal=18.dp).pointerInput(Unit) {
+                awaitEachGesture {
+                    val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    try {
+                        do {
+                            val event=awaitPointerEvent(PointerEventPass.Initial)
+                            val change=event.changes.firstOrNull { it.id==down.id } ?: break
+                            val delta=change.position-down.position
+                            if(kotlin.math.abs(delta.y)>viewConfiguration.touchSlop &&
+                                kotlin.math.abs(delta.y)>kotlin.math.abs(delta.x)) verticalDrag=true
+                        } while(change.pressed)
+                    } finally { verticalDrag=false }
+                }
+            },
+            state=listState,
             userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
             items(primary) { (id,label) ->
@@ -259,7 +311,7 @@ internal val scanGlyph:ImageVector by lazy {
         // background in place, so no moving rectangular edge can cross the screen.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .height(safeBottom+88.dp)
-            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*buttonAlpha))))
+            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*drawerAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .graphicsLayer { alpha=buttonAlpha }
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
@@ -270,7 +322,7 @@ internal val scanGlyph:ImageVector by lazy {
             Row(Modifier.height(52.dp).clip(RoundedCornerShape(50))
                 .background(primaryColor)
                 .background(if(returnPressed) Color.Black.copy(alpha=0.13f) else Color.Transparent)
-                .clickable(enabled=interactive,role=Role.Button,interactionSource=returnSource,indication=null,onClick=onClose)
+                .clickable(enabled=footerEnabled,role=Role.Button,interactionSource=returnSource,indication=null,onClick=onClose)
                 .padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
                 val foreground=MaterialTheme.colorScheme.onPrimary
                 Icon(Icons.Default.ArrowBack,"返回当前页面",tint=foreground)
@@ -280,7 +332,7 @@ internal val scanGlyph:ImageVector by lazy {
             Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
-                DrawerFooterButton(interactive,light,{onGo("settings")}) {
+                DrawerFooterButton(footerEnabled,light,{onGo("settings")}) {
                     Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
                 }
             }
