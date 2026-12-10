@@ -138,7 +138,6 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface) {
                     menuState.targetState=false;onGo("scanner")
                 }
-                HorizontalDivider(Modifier.padding(horizontal=12.dp,vertical=3.dp))
                 listOf(
                     Triple("learning","教务学习",Icons.Default.List),
                     Triple("campus_life","校园生活",Icons.Default.Home),
@@ -168,22 +167,26 @@ internal val scanGlyph:ImageVector by lazy {
 }
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
-/** Align the visible card with the trigger's top and right edges.
- * Shadow padding does not change the visible anchor. */
-internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
+/** Home overlays the trigger; settings opens below it. Shadow margins do not
+ * affect the visible card's position. */
+internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int?=null):PopupPositionProvider {
     override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,
         layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
         val width=(popupContentSize.width-2*margin).coerceAtLeast(0)
         val height=(popupContentSize.height-2*margin).coerceAtLeast(0)
         val left=(anchorBounds.right-width).coerceIn(0,(windowSize.width-width).coerceAtLeast(0))
-        val top=(if(anchorBounds.top+height<=windowSize.height) anchorBounds.top
-            else anchorBounds.bottom-height).coerceIn(0,(windowSize.height-height).coerceAtLeast(0))
+        val desiredTop=if(belowGap!=null) {
+            val below=anchorBounds.bottom+belowGap
+            if(below+height<=windowSize.height) below else anchorBounds.top-belowGap-height
+        } else if(anchorBounds.top+height<=windowSize.height) anchorBounds.top
+            else anchorBounds.bottom-height
+        val top=desiredTop.coerceIn(0,(windowSize.height-height).coerceAtLeast(0))
         return IntOffset(left-margin,top-margin)
     }
 }
 
 @Composable internal fun CampusOverflowMenu(
-    state:MutableTransitionState<Boolean>,content:@Composable ColumnScope.()->Unit
+    state:MutableTransitionState<Boolean>,belowTrigger:Boolean=false,content:@Composable ColumnScope.()->Unit
 ) {
     val transition=updateTransition(state,label="floating overflow")
     val reveal by transition.animateFloat(
@@ -193,8 +196,8 @@ internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
     if(state.currentState || state.targetState || !state.isIdle) {
         val padding=23.dp
         val density=androidx.compose.ui.platform.LocalDensity.current
-        val anchor=remember(density) {
-            with(density) { CampusPopupAnchor(padding.roundToPx()) }
+        val anchor=remember(density,belowTrigger) {
+            with(density) { CampusPopupAnchor(padding.roundToPx(),if(belowTrigger) 4.dp.roundToPx() else null) }
         }
         Popup(popupPositionProvider=anchor,onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,
@@ -217,7 +220,7 @@ internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
                 alpha=p
             }.padding(padding)) {
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
-                    Column(Modifier.width(200.dp)
+                    Column(Modifier.width(if(belowTrigger) 254.dp else 200.dp)
                         .campusShadow(CampusElevation.Menu,corner)
                         .clip(shape).background(panel).border(.5.dp,outline,shape),
                         content=content)
@@ -241,9 +244,10 @@ internal class CampusPopupAnchor(private val margin:Int):PopupPositionProvider {
             tint=if(dark) Color.White else Color.Black,modifier=Modifier.size(28.dp))
         else Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
         Spacer(Modifier.width(14.dp))
-        Column {
-            Text(label,color=ink,fontSize=15.sp)
-            if(subtitle.isNotEmpty()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=12.sp)
+        Column(Modifier.weight(1f)) {
+            Text(label,color=ink,fontSize=17.sp,fontWeight=FontWeight.Medium,
+                maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if(subtitle.isNotEmpty()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=14.sp)
         }
     }
 }

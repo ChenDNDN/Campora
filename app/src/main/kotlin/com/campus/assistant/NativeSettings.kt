@@ -114,6 +114,9 @@ private val appIconVector: ImageVector by lazy {
     val infoMenu=remember { MutableTransitionState(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
+    val activity=androidx.activity.compose.LocalActivity.current
+    var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
+    var applyingIcon by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val density=LocalDensity.current
@@ -297,9 +300,6 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "应用图标" -> item {
-                    val context=LocalContext.current
-                    val activeOnDisk=remember(pageSection) { AppIconSwitcher.currentActive(context) }
-                    val pendingApply=appIcon!=activeOnDisk
                     val cardSurface=if(dark) Color(0xFF1C1C1C) else Color.White
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp)).padding(16.dp)) {
@@ -312,8 +312,8 @@ private val appIconVector: ImageVector by lazy {
                                             .clip(RoundedCornerShape(22.dp))
                                             .background(cardSurface)
                                             .border(if(selected) 2.dp else 1.dp,borderColor,RoundedCornerShape(22.dp))
-                                            .campusClickable {
-                                                vm.appIcon(option)
+                                            .campusClickable(enabled=!applyingIcon) {
+                                                if(option!=appIcon) iconConfirmation=option
                                             }
                                             .padding(vertical=18.dp,horizontal=12.dp),
                                         horizontalAlignment=Alignment.CenterHorizontally
@@ -335,8 +335,7 @@ private val appIconVector: ImageVector by lazy {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if(pendingApply) "已选择「${appIcon.label}」图标，返回桌面后生效；部分桌面可能需要几秒刷新。"
-                            else "选择后将在返回桌面时更新桌面图标；部分桌面可能需要几秒刷新。",
+                            "更换图标需要退出应用。确认后将关闭 Campus Assistant，请从桌面重新打开。",
                             color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=6.dp)
                         )
                     }
@@ -406,7 +405,7 @@ private val appIconVector: ImageVector by lazy {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
-                CampusOverflowMenu(infoMenu) {
+                CampusOverflowMenu(infoMenu,belowTrigger=true) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                     FloatingMenuRow("隐私说明",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私说明") }
@@ -464,6 +463,21 @@ private val appIconVector: ImageVector by lazy {
         }
         }
         }
+    }
+    iconConfirmation?.let { option ->
+        SchoolConfirmationCard(
+            title="更换应用图标？",
+            message="将切换为「"+option.label+"」图标，并关闭 Campus Assistant。请从桌面重新打开应用。",
+            confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
+            onDismiss={iconConfirmation=null},
+            onConfirm={
+                iconConfirmation=null
+                applyingIcon=true
+                vm.appIcon(option,onSaved={
+                    applyingIcon=false
+                    activity?.finishAndRemoveTask()
+                },onFailure={applyingIcon=false})
+            })
     }
 }
 

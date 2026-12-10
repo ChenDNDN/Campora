@@ -18,6 +18,16 @@ class MenuMorphTest {
             IntRect(320,700,368,748),IntSize(384,800),LayoutDirection.Ltr,IntSize(190,290))
         assertEquals(481,p.y)
     }
+    @Test fun settingsPopupOpensBelowTrigger() {
+        val p=CampusPopupAnchor(23,4).calculatePosition(
+            IntRect(320,50,368,98),IntSize(384,800),LayoutDirection.Ltr,IntSize(300,290))
+        assertEquals(IntOffset(91,79),p)
+    }
+    @Test fun settingsPopupFlipsAboveWhenSpaceIsTight() {
+        val p=CampusPopupAnchor(23,4).calculatePosition(
+            IntRect(320,700,368,748),IntSize(384,800),LayoutDirection.Ltr,IntSize(300,290))
+        assertEquals(IntOffset(91,429),p)
+    }
     @Test fun shadowDefaultsAreLighterAndWider() {
         val menu=CampusShadows.lobes(CampusElevation.Menu)
         assertEquals(.05f,menu.first().alpha,.00001f)

@@ -193,7 +193,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         }
     }
     val cameraVisible=hasCamera && granted && result==null && !processing
-    Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},color=MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
+        color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             if(cameraVisible) {
                 val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }

@@ -426,8 +426,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 detectTapGestures { }
             })
             AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
-                enter=slideInVertically(tween(300,easing=FastOutSlowInEasing)){it},
-                exit=slideOutVertically(tween(300,easing=FastOutSlowInEasing)){it}) {
+                enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
+                exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
                 CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
             }
         }

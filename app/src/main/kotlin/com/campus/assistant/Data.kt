@@ -286,7 +286,20 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run { repo.setCampus(value) }
-    fun appIcon(value:AppIconOption) { AppIconSwitcher.stage(value); run { repo.setAppIcon(value) } }
+    fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
+        viewModelScope.launch {
+            try {
+                // Persist before staging the alias or closing the task.
+                repo.setAppIcon(value)
+                AppIconSwitcher.stage(value)
+                onSaved()
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:Exception) {
+                _message.value="更换应用图标失败：${e.message ?: "无法保存设置"}"
+                onFailure()
+            }
+        }
+    }
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
     fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份（未认证）" } }

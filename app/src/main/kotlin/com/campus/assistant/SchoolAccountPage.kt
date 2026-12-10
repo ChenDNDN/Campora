@@ -85,12 +85,13 @@ internal val SchoolRowHeight=58.dp
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
             if(busy) CircularProgressIndicator(Modifier.size(22.dp))
         }
-        AccountCard(panel,outline) {
-            AccountValue("姓名",identity?.name.orEmpty(),ink)
-            HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
-            AccountValue("学号",identity?.studentId.orEmpty(),ink)
-            HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
-            AccountValue("身份记录","已加密保存",ink)
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            AccountCard(panel,outline) {
+                AccountValue("姓名",identity?.name.orEmpty(),ink)
+                HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
+                AccountValue("学号",identity?.studentId.orEmpty(),ink)
+            }
+            Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
         SchoolChoiceRow(school,panel,outline,ink,muted,!busy) { confirmSwitch=true }
         val shape=RoundedCornerShape(50)
