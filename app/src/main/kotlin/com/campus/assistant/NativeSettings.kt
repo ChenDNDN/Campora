@@ -161,10 +161,10 @@ private val appIconVector: ImageVector by lazy {
     }
     val dark=MaterialTheme.colorScheme.background!=Color.White
     val bg=if(dark) Color.Black else Color.White
-    val panel=if(dark) Color(0xFF2E2E2E) else Color(0xFFF3F3F3)
-    val outline=if(dark) Color(0xFF484848) else Color(0xFFE0E0E0)
-    val ink=if(dark) Color(0xFFF5F5F5) else Color(0xFF202020)
-    val muted=if(dark) Color(0xFFB5B5B5) else Color(0xFF6F6F6F)
+    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
+    val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
     val modeLabel=when(mode) {"dark"->"深色";"light"->"浅色";else->"跟随系统"}
     val campusLabel=if(campus=="xitucheng") "西土城路校区" else "沙河校区"
     fun back(){ if(sectionStack.size>1) sectionStack=ArrayList(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }

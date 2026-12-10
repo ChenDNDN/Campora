@@ -6,6 +6,11 @@ import android.graphics.BlendMode
 import android.graphics.RenderEffect as NativeEffect
 import android.graphics.Shader
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +36,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -95,7 +103,12 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit) {
     val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
-    var expanded by remember { mutableStateOf(false) }
+    val menuState=remember { MutableTransitionState(false) }
+    val transition=updateTransition(menuState,label="floating menu")
+    val reveal by transition.animateFloat(
+        transitionSpec={ tween(if(targetState) 220 else 170,easing=FastOutSlowInEasing) },
+        label="menu reveal"
+    ) { if(it) 1f else 0f }
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
     )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
@@ -109,17 +122,71 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
-            Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill),
+            Row(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(pill)
+                .graphicsLayer { alpha=1f-reveal*0.85f },
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(interactionSource=rememberCampusPressSource(),onClick={onGo("search")}) { Icon(Icons.Default.Search,"搜索功能") }
-                IconButton(interactionSource=rememberCampusPressSource(),onClick={expanded=true}) { Icon(Icons.Default.MoreVert,"更多操作") }
+                IconButton(interactionSource=rememberCampusPressSource(),enabled=!menuState.targetState,onClick={onGo("search")}) {
+                    Icon(Icons.Default.Search,"搜索功能")
+                }
+                IconButton(interactionSource=rememberCampusPressSource(),enabled=!menuState.targetState,onClick={menuState.targetState=true}) {
+                    Icon(Icons.Default.MoreVert,"更多操作")
+                }
             }
-            DropdownMenu(expanded,{expanded=false}) {
-                (BusinessNavigation.groups.map { it.route to it.title }+listOf("settings" to "设置")).forEach { (id,label) ->
-                    DropdownMenuItem(interactionSource=rememberCampusPressSource(),text={Text(label)},onClick={expanded=false;onGo(id)})
+            if(menuState.currentState || menuState.targetState || !menuState.isIdle) {
+                Popup(
+                    alignment=Alignment.TopEnd,
+                    onDismissRequest={menuState.targetState=false},
+                    properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)
+                ) {
+                    val dark=bg==CampusPalette.darkBackground
+                    val menuColor=if(dark) CampusPalette.darkControl else Color(0xFFFAFAFA)
+                    val ink=MaterialTheme.colorScheme.onSurface
+                    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE5E5E5)
+                    Column(Modifier.width(224.dp).graphicsLayer {
+                            val p=reveal.coerceIn(0f,1f)
+                            transformOrigin=TransformOrigin(1f,0f)
+                            scaleX=0.43f+0.57f*p
+                            scaleY=0.24f+0.76f*p
+                            alpha=p
+                        }.clip(RoundedCornerShape(24.dp)).background(menuColor)
+                        .border(1.dp,outline,RoundedCornerShape(24.dp))
+                        .padding(vertical=8.dp)) {
+                        FloatingMenuRow("搜索功能",Icons.Outlined.Search,ink) {
+                            menuState.targetState=false;onGo("search")
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal=14.dp,vertical=4.dp),color=outline)
+                        Text("校园业务",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier=Modifier.padding(start=16.dp,top=6.dp,bottom=4.dp))
+                        listOf(
+                            Triple("learning","教务学习",Icons.Default.List),
+                            Triple("campus_life","校园生活",Icons.Default.Home),
+                            Triple("personal","个人中心",Icons.Default.Person),
+                            Triple("settings","设置",Icons.Outlined.Settings)
+                        ).forEach { (route,label,icon) ->
+                            FloatingMenuRow(label,icon,ink) {
+                                menuState.targetState=false;onGo(route)
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable private fun FloatingMenuRow(
+    label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,ink:Color,onClick:()->Unit
+) {
+    val interaction=rememberCampusPressSource()
+    val pressed by interaction.collectIsPressedAsState()
+    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    Row(Modifier.fillMaxWidth().heightIn(min=46.dp)
+        .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
+        .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
+        .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(label,color=ink,fontSize=15.sp)
     }
 }
 

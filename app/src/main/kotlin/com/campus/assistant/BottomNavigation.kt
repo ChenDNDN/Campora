@@ -1,8 +1,8 @@
 package com.campus.assistant
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
@@ -43,6 +43,8 @@ private val destinations = listOf(
 @Composable internal fun CampusBottomNav(route:String, onSelect:(String)->Unit) {
     val selected=route
     val bg=MaterialTheme.colorScheme.background
+    val selectedColor=CampusPalette.selected(bg)
+    val dark=bg==CampusPalette.darkBackground
     Column(Modifier.fillMaxWidth()) {
         // Only the transition above the bar is translucent. The bar and system
         // navigation area keep the original solid background.
@@ -60,11 +62,13 @@ private val destinations = listOf(
         destinations.forEach { item ->
             val active = selected==item.route
             val interaction=rememberCampusPressSource()
-            val pressed by interaction.collectIsPressedAsState()
-            val pill by animateColorAsState(
-                if(active || pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                animationSpec=spring(), label="navigation pill"
+            // Interpolate alpha only, never the RGB of transparent black.
+            // The departing tab clears immediately so two pills cannot appear selected.
+            val opacity by animateFloatAsState(
+                targetValue=if(active) 1f else 0f,
+                animationSpec=tween(if(active) 150 else 0,easing=FastOutSlowInEasing),label="navigation pill opacity"
             )
+            val pill=selectedColor.copy(alpha=if(active) opacity.coerceIn(0f,1f) else 0f)
             Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                 Box(
                     Modifier.width(74.dp).height(48.dp)
@@ -74,7 +78,9 @@ private val destinations = listOf(
                         .semantics { contentDescription=item.label },
                     contentAlignment=Alignment.Center
                 ) {
-                    BottomGlyph(item.route,active,MaterialTheme.colorScheme.onSurface)
+                    BottomGlyph(item.route,active,
+                        if(dark && !active) CampusPalette.darkInactiveGlyph else MaterialTheme.colorScheme.onSurface,
+                        cutout=selectedColor)
                 }
             }
         }
@@ -82,8 +88,8 @@ private val destinations = listOf(
     }
 }
 
-@Composable internal fun BottomGlyph(route:String,selected:Boolean,color:Color) {
-    val cutout=MaterialTheme.colorScheme.surfaceVariant
+@Composable internal fun BottomGlyph(route:String,selected:Boolean,color:Color,
+    cutout:Color=MaterialTheme.colorScheme.surfaceVariant) {
     Canvas(Modifier.size(26.dp)) {
         scale(size.width / 24f,size.height / 24f,pivot=Offset.Zero) {
             val stroke=Stroke(width=1.9f,cap=StrokeCap.Round,join=StrokeJoin.Round)

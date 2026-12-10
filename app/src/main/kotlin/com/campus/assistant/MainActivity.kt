@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
             if(mode!=null) {
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
-                    window.setBackgroundDrawable(ColorDrawable(if(dark) 0xFF101010.toInt() else android.graphics.Color.WHITE))
+                    window.setBackgroundDrawable(ColorDrawable(if(dark) 0xFF000000.toInt() else android.graphics.Color.WHITE))
                     themeReady=true
                 }
                 LaunchedEffect(mode) {
@@ -157,7 +157,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
         }
     }
-    val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=Color(0xFF101010),surface=Color(0xFF101010),surfaceVariant=Color(0xFF292929),onSurface=Color(0xFFF1F1F1),onBackground=Color(0xFFF1F1F1),onSurfaceVariant=Color(0xFFBBBBBB),outlineVariant=Color(0xFF353535)) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
+    val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,outline=CampusPalette.darkOutline,outlineVariant=CampusPalette.darkOutline) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
     MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
