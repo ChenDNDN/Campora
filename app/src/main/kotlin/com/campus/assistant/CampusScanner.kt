@@ -97,17 +97,38 @@ private fun Context.appPermissionSettings() {
     var revision by remember { mutableIntStateOf(0) }
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val granted=remember(current,revision) { context.cameraGranted() }
-    Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text("按需授权；你可在系统设置中撤销权限。")
-        Text("相机 · "+if(granted) "已授权" else "未授权",style=MaterialTheme.typography.titleMedium)
-        Text("仅用于扫一扫，离开扫码页面后释放相机。")
-        OutlinedButton(onClick={if(granted) context.appPermissionSettings() else launcher.launch(Manifest.permission.CAMERA)},
-            modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true),
-            shape=RoundedCornerShape(SettingsCapsule.corner),interactionSource=rememberCampusPressSource()) { Text(if(granted) "管理相机权限" else "申请相机权限") }
-        Text("网络 · 普通权限，无需手动授权")
-        Text("文件 · 通过系统文件选择器访问，无需全盘存储权限")
-        OutlinedButton(onClick={context.appPermissionSettings()},modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true),
-            shape=RoundedCornerShape(SettingsCapsule.corner),interactionSource=rememberCampusPressSource()) { Text("打开系统应用权限设置") }
+    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val ink=MaterialTheme.colorScheme.onSurface
+    val muted=MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+            PermissionRow("相机","仅用于扫一扫",if(granted) "已授权" else "未授权",ink,muted) {
+                if(granted) context.appPermissionSettings() else launcher.launch(Manifest.permission.CAMERA)
+            }
+            HorizontalDivider(color=outline)
+            PermissionRow("网络","普通权限，无需手动授权","已启用",ink,muted)
+            HorizontalDivider(color=outline)
+            PermissionRow("文件","通过系统文件选择器访问","按需授权",ink,muted)
+        }
+        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+            PermissionRow("系统应用权限设置","管理或撤销授权","",ink,muted) { context.appPermissionSettings() }
+        }
+    }
+}
+
+@Composable private fun PermissionRow(title:String,subtitle:String,status:String,ink:Color,muted:Color,onClick:(()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth().settingsRowHeight(large=true)
+        .then(if(onClick!=null) Modifier.campusClickable(onClick=onClick) else Modifier)
+        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+        verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title,fontSize=16.sp,color=ink)
+            Text(subtitle,fontSize=13.sp,color=muted)
+        }
+        if(status.isNotBlank()) Text(status,fontSize=14.sp,color=muted)
+        if(onClick!=null) { Spacer(Modifier.width(7.dp)); Text("›",fontSize=22.sp,color=muted) }
     }
 }
 

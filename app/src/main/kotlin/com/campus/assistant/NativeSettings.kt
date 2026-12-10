@@ -245,7 +245,8 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
-            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
+            SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")},
+            SettingEntry("实时教务查询",SettingsGlyphs.database,"移动教务 · 实验接入",keywords="课表 成绩 考试 空闲教室"){openSection("实时教务查询")}
         ),
         listOf(
             SettingEntry("关于",SettingsGlyphs.info){openSection("关于")}
@@ -381,6 +382,22 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
+                "实时教务查询" -> item {
+                    val verified=identity
+                    if(verified==null) {
+                        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Text("请先完成学校统一身份认证",color=muted)
+                            Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
+                                shape=RoundedCornerShape(50),
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
+                                Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
+                            }
+                        }
+                    } else key(verified.studentId) {
+                        MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
+                    }
+                }
                 "隐私说明" -> item {
                     Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
                 }

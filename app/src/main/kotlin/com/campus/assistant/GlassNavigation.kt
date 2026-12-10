@@ -9,6 +9,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
@@ -343,12 +344,14 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
     val interactive=progress>=0.995f
     val motion=DrawerMotion.foreground(progress)
     val textOpacity=motion.opacity
-    val drawerAlpha=motion.footerOpacity
+    val fullyOpen=progress>=1f
+    val drawerAlpha by animateFloatAsState(
+        targetValue=if(fullyOpen) 1f else 0f,
+        animationSpec=tween(if(fullyOpen) 180 else 120,easing=FastOutSlowInEasing),
+        label="drawer footer at fully open")
     val listState=rememberCampusListState("drawer")
-    // Footer is independent of vertical list scrolling; only drawer opening
-    // and closing control its opacity. Direct button press feedback remains.
     val buttonAlpha=drawerAlpha
-    val footerEnabled=interactive
+    val footerEnabled=fullyOpen && drawerAlpha>=.99f
     val closeLatest by rememberUpdatedState(onClose)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
     Box(Modifier.fillMaxSize().background(bg.copy(alpha=DrawerMotion.backdrop(progress)*0.06f))
@@ -392,13 +395,12 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
             .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.28f*drawerAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .graphicsLayer { alpha=buttonAlpha }
-            .drawerForegroundBlur(motion.footerBlur,6.dp)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             val returnSource=rememberCampusPressSource()
             val returnPressed by returnSource.collectIsPressedAsState()
             val primaryColor=MaterialTheme.colorScheme.primary
-            Row(Modifier.height(52.dp).campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50))
+            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50))
                 .background(primaryColor)
                 .background(if(returnPressed) Color.Black.copy(alpha=0.13f) else Color.Transparent)
                 .clickable(enabled=footerEnabled,role=Role.Button,interactionSource=returnSource,indication=null,onClick=onClose)
@@ -408,7 +410,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 Spacer(Modifier.width(10.dp))
                 Text("返回",fontSize=16.sp,fontWeight=FontWeight.Medium,color=foreground)
             }
-            Row(Modifier.height(52.dp).campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50)).background(capsule)
+            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
                 DrawerFooterButton(footerEnabled,light,{onGo("settings")}) {
