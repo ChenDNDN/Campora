@@ -146,7 +146,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
-            catch(_:Exception) { _schoolStatus.value="学校认证网络连接失败，请重试。" }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("LOGIN-NET",e) }
             finally { _schoolBusy.value=false }
         }
     }
@@ -157,13 +157,15 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val (identity,session)=schoolFlow.login(username,password,captcha)
-                withContext(Dispatchers.IO) { schoolStore.save(identity,session) }
+                try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
+                catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                catch(_:Exception) { throw SchoolLoginException("STORE-01：身份已返回，但本机加密存储失败。") }
                 teachingSession=session;_schoolIdentity.value=identity
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
                 _schoolStatus.value=if(session!=null) "登录成功。" else "学号、姓名已校验并加密保存；当前没有教学云刷新凭据。"
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
-            catch(_:Exception) { _schoolStatus.value="认证失败，请重新加载学校页面。" }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("AUTH-NET",e) }
             finally { _schoolBusy.value=false }
         }
     }
@@ -238,7 +240,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     _schoolStatus.value="学校身份校验成功。"
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(_:Exception) { _schoolStatus.value="身份校验失败或学校未开放姓名属性，请重新认证。" }
+            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("CAS-NET",e) }
             finally { _schoolBusy.value=false }
         }
     }

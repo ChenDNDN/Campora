@@ -17,3 +17,5 @@ GitHub Actions 正式构建可通过仓库 Settings → Secrets and variables �
 学校认证表单与教学云协议参考：https://github.com/byrdocs/bupt-auth/blob/b0771c23c1d60c501dd0b570f475ae14c3c3c14b/index.ts 。使用同一票据只执行一次校验或换取。验证码手动输入；遇到学校额外安全验证时停下，官方浏览器入口不能自动绑定。学校是否允许第三方复用教学云 service 仍待确认，公开发行前应确认。OAuth 公共客户端须经学校批准；若学校只支持 confidential client，须部署受控后端，不能将密钥编译进 APK。默认未配置该客户端，不宣称在线登录。MIT notice: docs/licenses/byrdocs-bupt-auth.txt。
 
 已配置教学云客户端时，启动恢复后主动刷新；前台每分钟检查，距过期不足两分钟时尝试刷新，离开前台停止检查。网络异常仅标记状态待确认，不自动重复提交密码。
+
+1.0.13 / 14：针对用户反馈认证失败，修正 Android DOM 解析器兼容性（UTF-8 单次解码、预拒绝 DTD/实体、拒绝外部解析），区分 LOGIN、CAPTCHA、CAS、STORE、网络错误码，无敏感数据日志；自动加载认证页面、支持重新加载。1.0.12 CI 48494504334 成功，但失败阶段尚未取得，不能确认根因；学校实际账户端到端待验证。固定签名不变。

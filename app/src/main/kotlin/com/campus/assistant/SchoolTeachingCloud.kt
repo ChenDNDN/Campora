@@ -61,19 +61,19 @@ internal class SchoolLoginFlow {
     suspend fun prepare():SchoolChallenge=withContext(Dispatchers.IO) {
         clear()
         client.newCall(Request.Builder().url(loginUrl).build()).execute().use { res ->
-            if(!res.isSuccessful) throw SchoolLoginException("暂时无法打开学校登录页面。")
+            if(!res.isSuccessful) throw SchoolLoginException("LOGIN-01：学校登录页面 HTTP "+res.code)
             val html=String(res.bounded(524288),Charsets.UTF_8)
             val doc=Jsoup.parse(html)
             val execution=doc.selectFirst("input[name=execution]")?.attr("value").orEmpty()
-            if(execution.isBlank()) throw SchoolLoginException("学校登录页面已变化，请使用官方页面完成认证。")
+            if(execution.isBlank()) throw SchoolLoginException("LOGIN-02：未找到登录表单，学校页面可能已调整，请使用官方页面认证。")
             val captchaId=Regex("config\\.captcha[^{}]*\\{[^}]*id:\\s*['\"]([^'\"]+)['\"]").find(html)?.groupValues?.get(1)
             val image=captchaId?.let { id ->
                 val url="$school/authserver/captcha".toHttpUrl().newBuilder()
                     .addQueryParameter("captchaId",id).addQueryParameter("r",System.nanoTime().toString()).build()
                 client.newCall(Request.Builder().url(url).build()).execute().use { img ->
-                    if(!img.isSuccessful) throw SchoolLoginException("验证码加载失败，请刷新。")
+                    if(!img.isSuccessful) throw SchoolLoginException("CAPTCHA-01：验证码加载 HTTP "+img.code)
                     val bytes=img.bounded(262144)
-                    BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:throw SchoolLoginException("验证码图片无法读取。")
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.size)?:throw SchoolLoginException("CAPTCHA-02：验证码响应不是有效图片。")
                 }
             }
             SchoolChallenge(execution,captchaId,image).also { challenge=it }
@@ -91,15 +91,15 @@ internal class SchoolLoginFlow {
             val ticket=client.newCall(Request.Builder().url(loginUrl).header("Referer",loginUrl.toString())
                 .post(form).build()).execute().use { res ->
                 if(res.code!=302 && res.code!=303) {
-                    throw SchoolLoginException("学校未签发登录票据。请检查账号、密码、验证码；若需要双因素认证，请使用官方登录页面。")
+                    throw SchoolLoginException("LOGIN-03：学校未签发票据（HTTP "+res.code+"）。请检查账号、密码和验证码；如要求双因素验证，请在官方页面完成。")
                 }
                 val target=res.header("Location")?.let { loginUrl.resolve(it) }
                 if(target==null || target.scheme!="https" || target.host!="ucloud.bupt.edu.cn" ||
                     target.port!=443 || target.username.isNotEmpty() || target.password.isNotEmpty())
-                    throw SchoolLoginException("学校要求进一步验证或返回未知地址，请使用官方页面。")
+                    throw SchoolLoginException("LOGIN-04：学校要求进一步验证或返回非预期地址，请使用官方页面。")
                 target.queryParameterValues("ticket").singleOrNull()
                     ?.takeIf { it!=null && it.startsWith("ST-") && it.length<=2048 && it.none(Char::isWhitespace) }
-                    ?:throw SchoolLoginException("未取得有效学校票据，请重新认证。")
+                    ?:throw SchoolLoginException("LOGIN-05：未取得有效学校票据。")
             }
             // The ticket is one-time: select ONE exchange path, not both.
             if(TeachingCloud.configured) {

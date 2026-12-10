@@ -13,7 +13,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
+import java.io.StringReader
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import org.xml.sax.InputSource
+import org.xml.sax.SAXException
 import java.security.KeyStore
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -45,19 +49,31 @@ internal object SchoolCas {
     // Parse only attributes in the authenticated success element. Never read
     // names from the redirect, imported backups or unauthenticated HTML.
     fun parse(xml:ByteArray,now:Long):SchoolIdentity {
-        require(xml.size<=65536)
+        require(xml.size<=65536) { "CAS-03: 响应超出大小限制" }
+        // Decode exactly once as UTF-8 and parse the same string we inspected.
+        // Reject all DTD/entity declarations before invoking either Android's
+        // DOM provider or the JVM test provider; never resolve external entities.
+        val content=Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(xml)).toString()
+            .removePrefix("\uFEFF")
+        require(!content.contains('\u0000') && !content.contains("<!DOCTYPE",true) &&
+            !content.contains("<!ENTITY",true)) { "CAS-03: 禁止 DTD 或实体声明" }
         val factory=DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware=true
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl",true)
-            setFeature("http://xml.org/sax/features/external-general-entities",false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities",false)
+            isValidating=false
             isExpandEntityReferences=false
+            // Android's DOM implementation does not guarantee Xerces-specific flags.
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl",true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities",false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities",false) }
         }
-        val doc=factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
+        val builder=factory.newDocumentBuilder()
+        builder.setEntityResolver { _,_ -> throw SAXException("External entities disabled") }
+        val doc=builder.parse(InputSource(StringReader(content)))
         val root=doc.documentElement
-        require(root.localName=="serviceResponse" && root.namespaceURI==casNs)
+        require(root.localName=="serviceResponse" && root.namespaceURI==casNs) { "CAS-03: 学校响应不是 CAS XML" }
         val success=root.getElementsByTagNameNS(casNs,"authenticationSuccess")
-        require(success.length==1 && root.getElementsByTagNameNS(casNs,"authenticationFailure").length==0) { "学校未确认认证" }
+        require(success.length==1 && root.getElementsByTagNameNS(casNs,"authenticationFailure").length==0) { "CAS-04: 学校未确认票据" }
         val node=success.item(0) as Element
         fun value(parent:Element,key:String):String =
             parent.getElementsByTagNameNS(casNs,key).let { if(it.length==1) it.item(0).textContent.trim() else "" }
@@ -65,7 +81,7 @@ internal object SchoolCas {
         val id=attrs?.let { value(it,"uid").ifBlank { value(it,"employeeNumber") } }.orEmpty().ifBlank { value(node,"user") }
         val name=attrs?.let { value(it,"name") }.orEmpty()
         require(id.matches(Regex("[A-Za-z0-9]{4,40}")) && name.isNotBlank() && name.length<=100 && name.none { it.isISOControl() }) {
-            "学校未返回完整的学工号和姓名，请确认属性授权"
+            "CAS-05: 学校未返回完整学工号和姓名"
         }
         return SchoolIdentity(id,name,now)
     }
@@ -77,13 +93,22 @@ internal object SchoolCas {
         val url="https://auth.bupt.edu.cn/authserver/serviceValidate".toHttpUrl().newBuilder()
             .addQueryParameter("service",serviceUrl).addQueryParameter("ticket",ticket).build()
         client.newCall(Request.Builder().url(url).header("Accept","application/xml,text/xml").build()).execute().use { res ->
-            require(res.isSuccessful) { "学校认证校验暂不可用" }
+            if(!res.isSuccessful) throw SchoolLoginException("CAS-02：票据校验 HTTP "+res.code)
             val body=res.body ?: error("认证响应为空")
             require(body.contentLength()<=65536)
             val source=body.source()
             source.request(65537)
             require(source.buffer.size<=65536)
-            parse(source.readByteArray(),System.currentTimeMillis())
+            val bytes=source.readByteArray()
+            try { parse(bytes,System.currentTimeMillis()) }
+            catch(e:IllegalArgumentException) {
+                val code=e.message?.substringBefore(":")?.takeIf { it in setOf("CAS-03","CAS-04","CAS-05") } ?: "CAS-03"
+                throw SchoolLoginException(when(code) {
+                    "CAS-04" -> "CAS-04：学校拒绝票据校验，请重新认证。"
+                    "CAS-05" -> "CAS-05：学校未返回完整学工号和姓名，需要确认属性授权。"
+                    else -> "CAS-03：学校返回内容不是可解析的 CAS XML。"
+                })
+            } catch(_:Exception) { throw SchoolLoginException("CAS-03：无法安全解析学校身份响应。") }
         }
     }
 }

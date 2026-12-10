@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     var password by remember { mutableStateOf("") }
     var captcha by remember { mutableStateOf("") }
     LaunchedEffect(identity) { if(identity!=null) { editing=false;password="";captcha="" } }
+    LaunchedEffect(Unit) { if(identity==null && challenge==null && !busy) vm.prepareSchoolLogin() }
     DisposableEffect(Unit) { onDispose { password="";captcha="" } }
     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp)
         .clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),
@@ -42,7 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             OutlinedTextField(account,{account=it},label={Text("学工号")},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(password,{password=it},label={Text("学校密码")},singleLine=true,enabled=!busy,
                 visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.fillMaxWidth())
-            if(challenge==null) OutlinedButton(enabled=!busy,onClick={vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text("加载学校认证") }
+            OutlinedButton(enabled=!busy,onClick={captcha="";vm.prepareSchoolLogin()},interactionSource=rememberCampusPressSource()) { Text(if(challenge==null) "加载学校认证" else "重新加载认证页面") }
             challenge?.image?.let { bitmap ->
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     Image(bitmap.asImageBitmap(),"学校验证码",modifier=Modifier.width(120.dp).height(48.dp))
@@ -60,7 +61,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         }
         if(identity!=null && TeachingCloud.configured) OutlinedButton(enabled=!busy,onClick={vm.refreshSchoolSession()},interactionSource=rememberCampusPressSource()) { Text("刷新教学云会话") }
         if(busy) CircularProgressIndicator(Modifier.size(24.dp))
-        if(status.isNotBlank()) Text(status,color=muted,fontSize=14.sp)
+        if(status.isNotBlank()) {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(status,color=muted,fontSize=14.sp) }
+        }
         if(!TeachingCloud.configured) Text("当前为 CAS 基础身份认证模式。教学云长期会话需要已授权的 OAuth 客户端配置。",color=muted,fontSize=13.sp)
         if(SchoolCas.configured) OutlinedButton(enabled=!busy,onClick={vm.beginSchoolAuth(launchBrowser=open)},interactionSource=rememberCampusPressSource()) { Text("官方浏览器认证") }
         OutlinedButton(onClick={open("https://ucloud.bupt.edu.cn/")},interactionSource=rememberCampusPressSource()) { Text("打开官方教学云（双因素认证）") }
