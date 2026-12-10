@@ -52,26 +52,41 @@ import androidx.compose.ui.unit.sp
 }
 
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
-    bg:Color,outline:Color,ink:Color,muted:Color,onSwitchSchool:()->Unit) {
+    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,onSwitchSchool:()->Unit) {
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var smsCode by remember { mutableStateOf("") }
+    val smsStep=school.id=="tust" && tustSms
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val fill=if(bg==CampusPalette.darkBackground) CampusPalette.darkControl else Color.White
     val buttonInk=if(bg==CampusPalette.darkBackground) Color.Black else Color.White
-    val canSubmit=!busy && !succeeded && account.isNotBlank() && password.isNotEmpty()
+    val canSubmit=!busy && !succeeded && if(smsStep) smsCode.matches(Regex("[0-9]{4,8}")) else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
-        vm.submitSchoolLogin(account,password)
-        password=""
+        if(smsStep) { vm.submitTustSms(smsCode);smsCode="" }
+        else { vm.submitSchoolLogin(account,password);password="" }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
         SchoolChoiceRow(school,fill,outline,ink,muted,!busy) {
-            focus.clearFocus(force=true);keyboard?.hide();password="";onSwitchSchool()
+            focus.clearFocus(force=true);keyboard?.hide();password="";vm.cancelTustChallenge();onSwitchSchool()
         }
-        SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
-        SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
+        if(smsStep) {
+            Text("学校要求短信二次认证，请输入本人手机收到的验证码。",color=muted,fontSize=14.sp)
+            OutlinedTextField(smsCode,{smsCode=it.filter(Char::isDigit).take(8)},singleLine=true,
+                enabled=!busy,modifier=Modifier.fillMaxWidth().settingsRowHeight(),
+                label={Text("短信验证码")},shape=RoundedCornerShape(50),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number,imeAction=ImeAction.Done),
+                keyboardActions=KeyboardActions(onDone={submit()}))
+            OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
+                Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
+            }
+            TextButton(onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
+        } else {
+            SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
+            SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
+        }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,

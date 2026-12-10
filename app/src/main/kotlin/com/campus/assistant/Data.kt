@@ -130,10 +130,21 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
+    private val tustFlow=TustLogin()
+    private val _tustSms=MutableStateFlow(false)
+    internal val tustSms=_tustSms.asStateFlow()
+    internal fun cancelTustChallenge() {
+        if(_schoolBusy.value) return
+        tustFlow.clear();_tustSms.value=false;_schoolStatus.value=""
+    }
     init {
         viewModelScope.launch {
             val generation=schoolGeneration
-            val restored=withContext(Dispatchers.IO) { runCatching { schoolStore.read() to schoolStore.readSession() }.getOrNull() }
+            val restored=withContext(Dispatchers.IO) { runCatching {
+                val stored=schoolStore.read()
+                val school=repo.school.first()
+                if(stored?.schoolId==school.id) stored to schoolStore.readSession() else null
+            }.getOrNull() }
             if(generation==schoolGeneration) {
                 _schoolIdentity.value=restored?.first
                 teachingSession=restored?.second
@@ -144,6 +155,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     internal fun submitSchoolLogin(username:String,password:String) {
         if(_schoolBusy.value || username.isBlank() || password.isEmpty()) return
+        if(selectedSchool.value.id=="tust") {
+            launchTust { tustFlow.start(username,password) }
+            return
+        }
         _schoolBusy.value=true
         _schoolStatus.value=""
         ++schoolGeneration
@@ -165,6 +180,46 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("AUTH-NET",e) }
             finally { _schoolLoginSucceeded.value=false;schoolFlow.clear();_schoolBusy.value=false }
+        }
+    }
+    internal fun submitTustSms(code:String) {
+        if(selectedSchool.value.id!="tust" || !_tustSms.value || !code.matches(Regex("[0-9]{4,8}"))) return
+        launchTust { tustFlow.complete(code) }
+    }
+    internal fun sendTustSms() {
+        if(_schoolBusy.value || !_tustSms.value || selectedSchool.value.id!="tust") return
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try { tustFlow.sendSms();_schoolStatus.value="验证码已发送，请查看学校绑定的手机。" }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-SMS",e) }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    private fun launchTust(action:suspend ()->SchoolIdentity?) {
+        if(_schoolBusy.value) return
+        _schoolBusy.value=true;_schoolStatus.value=""
+        val generation=++schoolGeneration
+        viewModelScope.launch {
+            try {
+                val identity=action()
+                if(generation!=schoolGeneration || selectedSchool.value.id!="tust") return@launch
+                if(identity==null) {
+                    _tustSms.value=true;_schoolStatus.value="请获取并输入短信验证码。"
+                } else {
+                    withContext(Dispatchers.IO) { schoolStore.save(identity) }
+                    teachingSession=null;_tustSms.value=false
+                    _schoolLoginSucceeded.value=true
+                    kotlinx.coroutines.delay(650)
+                    _schoolIdentity.value=identity
+                    _schoolSessionState.value="学校身份已校验";_schoolStatus.value=""
+                    tustFlow.clear()
+                }
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-NET",e) }
+            finally { _schoolLoginSucceeded.value=false;_schoolBusy.value=false }
         }
     }
     internal fun schoolForeground(active:Boolean) {
@@ -219,7 +274,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun acceptSchoolCallback(uri:Uri) {
-        if(!SchoolCas.matchesCallback(uri) || _schoolBusy.value) return
+        if(selectedSchool.value.id!="bupt" || !SchoolCas.matchesCallback(uri) || _schoolBusy.value) return
         val state=uri.getQueryParameters("state").singleOrNull()?:return
         val ticket=uri.getQueryParameters("ticket").singleOrNull()?:return
         _schoolBusy.value=true
@@ -251,7 +306,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
-                teachingSession=null;schoolFlow.clear()
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false
                 _schoolSessionState.value="未认证"
                 _schoolStatus.value=""
             } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
@@ -271,7 +326,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 // Fail closed: clear old identity before persisting a different provider.
                 withContext(Dispatchers.IO) { schoolStore.clear() }
-                teachingSession=null;schoolFlow.clear();_schoolIdentity.value=null
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_schoolIdentity.value=null
                 _schoolSessionState.value="未认证";_schoolStatus.value=""
                 repo.setSchool(id)
                 onDone()

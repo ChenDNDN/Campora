@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -226,6 +227,7 @@ private val appIconVector: ImageVector by lazy {
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
     val schoolLoginSucceeded by vm.schoolLoginSucceeded.collectAsStateWithLifecycle()
+    val tustSms by vm.tustSms.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
@@ -285,10 +287,12 @@ private val appIconVector: ImageVector by lazy {
         val pageSection=stack.last()
         Box(Modifier.fillMaxSize().background(bg)) {
         Box(Modifier.fillMaxSize().imePadding()) {
+        val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
+        val indexScope=rememberCoroutineScope()
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
-            state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
-            contentPadding=PaddingValues(start=16.dp,end=16.dp,top=safeTop+80.dp,
+            state=pageListState,
+            contentPadding=PaddingValues(start=16.dp,end=if(pageSection=="更换学校") 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
@@ -298,16 +302,20 @@ private val appIconVector: ImageVector by lazy {
                 "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
                 "学校统一身份认证" -> item {
                     if(identity==null || schoolLoginSucceeded) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,
                             onSwitchSchool={openSection("更换学校")})
                     } else {
                         SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
                             onSwitchSchool={openSection("更换学校")},onForget={vm.forgetSchoolIdentity()})
                     }
                 }
-                "更换学校" -> item {
-                    SchoolSelectionPage(selectedSchool,identity!=null,schoolBusy,panel,outline,ink,muted,
-                        onSelect={ id,confirmed -> vm.selectSchool(id,confirmed,onDone={back()}) })
+                "更换学校" -> {
+                    CampusSchools.groups.entries.forEach { (letter,schools) ->
+                        item(key="school-"+letter) {
+                            SchoolSelectionPage(letter,schools,selectedSchool,identity!=null,schoolBusy,panel,outline,ink,muted,
+                                onSelect={ id,confirmed -> vm.selectSchool(id,confirmed,onDone={back()}) })
+                        }
+                    }
                 }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
@@ -362,7 +370,9 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "常用校区" -> item {
-                    if(availableCampuses.isEmpty()) {
+                    if(identity!=null && availableCampuses.isEmpty()) {
+                        Text("该学校的校区列表暂未接入。",color=muted)
+                    } else if(availableCampuses.isEmpty()) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp),
                             horizontalAlignment=Alignment.CenterHorizontally) {
                             Text("请先完成学校统一身份认证",Modifier.fillMaxWidth(),color=muted,fontSize=15.sp,
@@ -394,6 +404,8 @@ private val appIconVector: ImageVector by lazy {
                                 Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
+                    } else if(verified.schoolId!="bupt") {
+                        Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
                     } else key(verified.studentId) {
                         MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
                     }
@@ -445,6 +457,19 @@ private val appIconVector: ImageVector by lazy {
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
                         Text("原生迁移预览版。学校身份认证实验接入；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                    }
+                }
+            }
+        }
+        if(pageSection=="更换学校") {
+            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+60.dp,bottom=safeBottom+12.dp)
+                .width(29.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                ('A'..'Z').forEach { letter ->
+                    val index=CampusSchools.groups.keys.indexOf(letter)
+                    Box(Modifier.fillMaxWidth().weight(1f).campusClickable(enabled=index>=0) {
+                        indexScope.launch { pageListState.scrollToItem(index) }
+                    },contentAlignment=Alignment.Center) {
+                        Text(letter.toString(),fontSize=10.sp,color=if(index>=0) ink else muted.copy(alpha=.4f))
                     }
                 }
             }

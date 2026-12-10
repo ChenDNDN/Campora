@@ -1,11 +1,18 @@
 package com.campus.assistant
 
 internal data class CampusSchool(val id:String,val name:String,val teachingCloudUrl:String,
-    val campuses:List<Pair<String,String>> = emptyList())
+    val campuses:List<Pair<String,String>> = emptyList(),
+    val firstPinyin:String="",val firstStrokes:Int=0) {
+    val initial:Char get()=firstPinyin.firstOrNull()?.uppercaseChar() ?: '#'
+}
 internal object CampusSchools {
     val bupt=CampusSchool("bupt","北京邮电大学","https://ucloud.bupt.edu.cn/",
-        listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"))
-    val supported=listOf(bupt)
+        listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区"),"bei",5)
+    val tust=CampusSchool("tust","天津科技大学","",emptyList(),"tian",4)
+    fun sorted(schools:List<CampusSchool>)=schools.sortedWith(compareBy<CampusSchool>(
+        {it.initial},{it.firstPinyin},{it.firstStrokes},{it.name}))
+    val supported=sorted(listOf(bupt,tust))
+    val groups=supported.groupBy { it.initial }.toSortedMap()
     fun find(id:String):CampusSchool?=supported.firstOrNull { it.id==id }
     fun resolve(id:String):CampusSchool=find(id)?:bupt
     fun availableCampuses(id:String,authenticated:Boolean):List<Pair<String,String>> =

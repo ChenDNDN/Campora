@@ -29,7 +29,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal data class SchoolIdentity(val studentId:String,val name:String,val verifiedAt:Long)
+internal data class SchoolIdentity(val studentId:String,val name:String,val verifiedAt:Long,val schoolId:String="bupt")
 
 internal object SchoolCas {
     const val officialPortal="https://auth.bupt.edu.cn/authserver/login"
@@ -130,7 +130,7 @@ internal class SchoolIdentityStore(context:Context) {
     fun save(identity:SchoolIdentity,session:TeachingSession?=null) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
-        val json=JSONObject().put("id",identity.studentId).put("name",identity.name).put("at",identity.verifiedAt)
+        val json=JSONObject().put("id",identity.studentId).put("name",identity.name).put("at",identity.verifiedAt).put("school",identity.schoolId)
         session?.let { json.put("access",it.access).put("refresh",it.refresh).put("expires",it.expiresAt) }
         val encrypted=cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
         check(prefs.edit().putString("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
@@ -143,10 +143,11 @@ internal class SchoolIdentityStore(context:Context) {
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(iv,Base64.NO_WRAP)))
         return JSONObject(String(cipher.doFinal(Base64.decode(value,Base64.NO_WRAP)),Charsets.UTF_8))
     }
-    fun read():SchoolIdentity? = readJson()?.let { SchoolIdentity(it.getString("id"),it.getString("name"),it.getLong("at")) }
+    fun read():SchoolIdentity? = readJson()?.let { SchoolIdentity(it.getString("id"),it.getString("name"),it.getLong("at"),it.optString("school","bupt")) }
     fun readSession():TeachingSession? = readJson()?.let { json ->
         val access=json.optString("access");val refresh=json.optString("refresh");val expiry=json.optLong("expires")
         if(access.isBlank() || refresh.isBlank() || expiry<=0) null
+        else if(json.optString("school","bupt")!="bupt") null
         else TeachingSession(SchoolIdentity(json.getString("id"),json.getString("name"),json.getLong("at")),access,refresh,expiry)
     }
     fun begin():String {

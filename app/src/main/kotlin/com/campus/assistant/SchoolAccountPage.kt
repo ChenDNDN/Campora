@@ -74,6 +74,9 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
                             drawCircle(Color.White,radius=size.minDimension*(43.5f/96f))
                         } else Modifier.fillMaxSize().background(Color.White).padding(3.dp),
                         contentScale=ContentScale.Fit)
+                    "tust" -> Icon(painterResource(R.drawable.school_emblem_tust),
+                        contentDescription=school.name+"校徽",tint=Color(0xFF17366A),
+                        modifier=Modifier.fillMaxSize().background(Color.White).padding(3.dp))
                     else -> Box(Modifier.fillMaxSize().background(if(dark) panel else Color.White),
                         contentAlignment=Alignment.Center) {
                         Icon(Icons.Default.Home,school.name,tint=if(dark) ink else Color(0xFF555555),modifier=Modifier.size(46.dp))
@@ -114,24 +117,29 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
 }
 
 @Composable internal fun SchoolSelectionPage(
-    selected:CampusSchool,authenticated:Boolean,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
+    letter:Char,schools:List<CampusSchool>,selected:CampusSchool,authenticated:Boolean,busy:Boolean,panel:Color,outline:Color,ink:Color,muted:Color,
     onSelect:(String,Boolean)->Unit
 ) {
     var pending by remember { mutableStateOf<CampusSchool?>(null) }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(start=SettingsCapsule.horizontal))
         AccountCard(panel,outline) {
-            CampusSchools.supported.forEachIndexed { i,school ->
+            schools.forEachIndexed { i,school ->
                 if(i>0) HorizontalDivider(Modifier.padding(horizontal=16.dp),color=outline)
                 Row(Modifier.fillMaxWidth().settingsRowHeight()
                     .campusClickable(enabled=!busy,role=Role.Button) {
                         if(authenticated && school.id!=selected.id) pending=school else onSelect(school.id,false)
                     }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
+                    val emblem=if(school.id=="tust") R.drawable.school_emblem_tust else R.drawable.school_emblem_bupt
+                    if(school.id=="tust") Icon(painterResource(emblem),null,tint=Color(0xFF17366A),
+                        modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White).padding(1.dp))
+                    else Image(painterResource(emblem),null,modifier=Modifier.size(29.dp).clip(CircleShape).background(Color.White))
+                    Spacer(Modifier.width(12.dp))
                     Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
                     if(selected.id==school.id) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
                 }
             }
         }
-        Text("目前仅支持北京邮电大学。",fontSize=14.sp,color=muted,modifier=Modifier.padding(horizontal=8.dp))
     }
     pending?.let { school ->
         val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
