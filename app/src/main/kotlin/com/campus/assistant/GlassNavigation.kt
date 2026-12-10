@@ -41,9 +41,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -60,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
+internal val CampusHeaderButtonSize=48.dp
+internal val CampusHeaderCorner=24.dp
 internal val LocalPageTop=staticCompositionLocalOf { 12.dp }
 internal val LocalPageBottom=staticCompositionLocalOf { 12.dp }
 
@@ -118,7 +119,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
     )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-        Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape)
+        Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
             .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
             val color=MaterialTheme.colorScheme.onSurface
@@ -128,7 +129,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(pill)
+            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
                 .campusClickable(role=Role.Button){menuState.targetState=true},
                 contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
             CampusOverflowMenu(menuState) {
@@ -172,9 +173,9 @@ internal val scanGlyph:ImageVector by lazy {
         label="overflow reveal"
     ) { if(it) 1f else 0f }
     if(state.currentState || state.targetState || !state.isIdle) {
-        // Shadow is rendered in a padded transparent surface, not by a
-        // rectangular/clipped popup window. The same radius follows the panel.
-        val padding=12.dp
+        // Keep a transparent shadow margin, and anchor the actual surface,
+        // not its shadow, exactly to the original 48dp button.
+        val padding=14.dp
         val offset=with(androidx.compose.ui.platform.LocalDensity.current) {
             IntOffset(padding.roundToPx(),(if(belowAnchor) 54.dp-padding else -padding).roundToPx())
         }
@@ -182,36 +183,38 @@ internal val scanGlyph:ImageVector by lazy {
             onDismissRequest={state.targetState=false},
             properties=PopupProperties(focusable=true,dismissOnBackPress=true,dismissOnClickOutside=true)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-            val corner=if(belowAnchor) 16.dp else 24.dp
+            val corner=if(belowAnchor) 16.dp else CampusHeaderCorner
             val shape=RoundedCornerShape(corner)
-            Box(Modifier.graphicsLayer {
-                val p=reveal.coerceIn(0f,1f)
-                // Pivot at the panel's own upper-right corner inside the padding.
-                val pad=padding.toPx()
-                transformOrigin=TransformOrigin(
-                    (1f-pad/size.width.coerceAtLeast(1f)).coerceIn(0f,1f),
-                    (pad/size.height.coerceAtLeast(1f)).coerceIn(0f,1f))
-                scaleX=if(belowAnchor) 0.70f+0.30f*p else 0.43f+0.57f*p
-                scaleY=if(belowAnchor) 0.55f+0.45f*p else 0.24f+0.76f*p
-                // Keep the surface opaque for the visible part of the motion.
-                alpha=(p*5f).coerceIn(0f,1f)
-            }.padding(padding)) {
-                Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
-                    .drawBehind {
-                        val radius=corner.toPx()
-                        // Small concentric round rects form a soft, shape-matched shadow.
-                        for(step in 12 downTo 1) {
-                            val spread=(step*0.7f).dp.toPx()
-                            val y=1.4.dp.toPx()
-                            val color=Color.Black.copy(alpha=if(dark) 0.018f else 0.009f+0.001f*(12-step))
-                            drawRoundRect(color,topLeft=Offset(-spread,-spread+y),
-                                size=Size(size.width+2*spread,size.height+2*spread),
-                                cornerRadius=CornerRadius(radius+spread))
-                        }
-                    }.clip(shape)
-                    .background(if(dark) CampusPalette.darkControl else Color.White)
-                    .border(0.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape)
-                    .padding(vertical=8.dp),content=content)
+            val p=reveal.coerceIn(0f,1f)
+            val panel=if(dark) CampusPalette.darkControl else Color.White
+            val start=MaterialTheme.colorScheme.surfaceVariant
+            val color=if(belowAnchor) panel else lerp(start,panel,p)
+            val contentAlpha=((p-.24f)/.76f).coerceIn(0f,1f)
+            Box(Modifier.padding(padding)) {
+                Layout(
+                    modifier=Modifier.campusShadow(CampusElevation.Menu,corner,strength=.35f+.65f*p)
+                        .clip(shape).background(color)
+                        .border(.5.dp,if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8),shape),
+                    content={
+                        Column(Modifier.widthIn(min=144.dp,max=288.dp).width(IntrinsicSize.Max)
+                            .graphicsLayer { alpha=contentAlpha }
+                            .then(if(belowAnchor) Modifier.padding(vertical=6.dp) else Modifier),
+                            content=content)
+                        if(!belowAnchor) Box(Modifier.size(CampusHeaderButtonSize)
+                            .graphicsLayer { alpha=(1f-p*3f).coerceIn(0f,1f) },
+                            contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,null) }
+                    }
+                ) { children,constraints ->
+                    val full=children.first().measure(constraints.copy(minWidth=0,minHeight=0))
+                    val base=CampusHeaderButtonSize.roundToPx()
+                    val w=constraints.constrainWidth((base+(full.width-base)*p).toInt())
+                    val h=constraints.constrainHeight((base+(full.height-base)*p).toInt())
+                    val glyph=children.getOrNull(1)?.measure(constraints.copy(minWidth=0,minHeight=0))
+                    layout(w,h) {
+                        full.placeRelative(0,0)
+                        glyph?.placeRelative(w-glyph.width,0)
+                    }
+                }
             }
         }
     }
@@ -222,7 +225,7 @@ internal val scanGlyph:ImageVector by lazy {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-    Row(Modifier.fillMaxWidth().heightIn(min=46.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
         .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
         .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
         .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -319,7 +322,7 @@ internal val scanGlyph:ImageVector by lazy {
             val returnSource=rememberCampusPressSource()
             val returnPressed by returnSource.collectIsPressedAsState()
             val primaryColor=MaterialTheme.colorScheme.primary
-            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50))
+            Row(Modifier.height(52.dp).campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50))
                 .background(primaryColor)
                 .background(if(returnPressed) Color.Black.copy(alpha=0.13f) else Color.Transparent)
                 .clickable(enabled=footerEnabled,role=Role.Button,interactionSource=returnSource,indication=null,onClick=onClose)
@@ -329,7 +332,7 @@ internal val scanGlyph:ImageVector by lazy {
                 Spacer(Modifier.width(10.dp))
                 Text("返回",fontSize=16.sp,fontWeight=FontWeight.Medium,color=foreground)
             }
-            Row(Modifier.height(52.dp).clip(RoundedCornerShape(50)).background(capsule)
+            Row(Modifier.height(52.dp).campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50)).background(capsule)
                 .border(1.dp,capsuleBorder,RoundedCornerShape(50)),
                 verticalAlignment=Alignment.CenterVertically) {
                 DrawerFooterButton(footerEnabled,light,{onGo("settings")}) {

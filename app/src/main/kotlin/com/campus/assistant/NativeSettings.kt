@@ -240,7 +240,7 @@ private val appIconVector: ImageVector by lazy {
                     item { Text("已导入昵称：${data.optString("nickname").ifBlank{"未提供"}}\nQQ 登录与原生账户同步尚未迁移。",color=muted,fontSize=14.sp) }
                 }
                 "外观" -> item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
+                    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
                         listOf("system" to "跟随系统","light" to "浅色","dark" to "深色").forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
                             Row(Modifier.fillMaxWidth().heightIn(min=60.dp).campusClickable{vm.theme(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -256,7 +256,7 @@ private val appIconVector: ImageVector by lazy {
                     val pendingApply=appIcon!=activeOnDisk
                     val cardSurface=if(dark) Color(0xFF1C1C1C) else Color.White
                     Column(Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp)).padding(16.dp)) {
+                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp)).padding(16.dp)) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                                 AppIconOption.entries.forEach { option ->
                                     val selected=appIcon==option
@@ -296,7 +296,7 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "常用校区" -> item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
+                    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
                         listOf("shahe" to "沙河校区","xitucheng" to "西土城路校区").forEachIndexed { i,(id,label) ->
                             if(i>0) HorizontalDivider(color=outline)
                             Row(Modifier.fillMaxWidth().heightIn(min=60.dp).campusClickable{vm.campus(id)}.padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -324,7 +324,7 @@ private val appIconVector: ImageVector by lazy {
                     ),panel,outline,ink,muted)
                 }
                 "关于" -> item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Image(
                             painter=painterResource(appIcon.previewRes),
                             contentDescription="Campus Assistant 图标",
@@ -341,12 +341,12 @@ private val appIconVector: ImageVector by lazy {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            Box(Modifier.align(Alignment.TopStart).size(48.dp).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
+            Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(panel).campusClickable{infoMenu.targetState=true},contentAlignment=Alignment.Center) {
+                Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{infoMenu.targetState=true},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
                 CampusOverflowMenu(infoMenu,belowAnchor=true) {
@@ -364,7 +364,7 @@ private val appIconVector: ImageVector by lazy {
             .navigationBarsPadding().padding(start=13.dp,end=13.dp,top=24.dp,bottom=12.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(52.dp)
-                .clip(RoundedCornerShape(50)).background(panel)
+                .campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50)).background(panel)
                 .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
@@ -401,7 +401,7 @@ private val appIconVector: ImageVector by lazy {
 }
 
 @Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(29.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(29.dp))) {
+    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,29.dp).clip(RoundedCornerShape(29.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(29.dp))) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
             val actionModifier=if(e.checked!=null) Modifier.toggleable(

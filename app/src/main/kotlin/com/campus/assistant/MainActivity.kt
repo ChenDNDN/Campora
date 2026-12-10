@@ -33,6 +33,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -182,6 +185,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var drawerProgress by rememberSaveable { mutableStateOf(0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
+    val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
+    scannerVisibility.targetState=scannerOpen
+    val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
     fun settleDrawer(open:Boolean,velocity:Float=0f) {
         drawerAnimation?.cancel()
@@ -244,8 +250,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val menuProgress=drawerProgress
         val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .pointerInput(settingsOpen,scannerOpen,drawerWidthPx) {
-                if(!settingsOpen && !scannerOpen) awaitEachGesture {
+             .pointerInput(settingsOpen,scannerShowing,drawerWidthPx) {
+                if(!settingsOpen && !scannerShowing) awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                     val tracker=VelocityTracker()
                     tracker.addPosition(down.uptimeMillis,down.position)
@@ -373,14 +379,14 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsOpen && !scannerOpen && menuProgress==0f) {
+            BackHandler(enabled=!settingsOpen && !scannerShowing && menuProgress==0f) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
                 else if(activeTab!="home") switchTab("home")
                 else activity?.moveTaskToBack(true)
             }
-            BackHandler(enabled=menuProgress>0f && !settingsOpen) { settleDrawer(false) }
-            BackHandler(enabled=settingsOpen && !scannerOpen) { exitSettings() }
-            BackHandler(enabled=scannerOpen) { scannerOpen=false }
+            BackHandler(enabled=menuProgress>0f && !settingsOpen && !scannerShowing) { settleDrawer(false) }
+            BackHandler(enabled=settingsOpen && !scannerShowing) { exitSettings() }
+            BackHandler(enabled=scannerShowing) { scannerOpen=false }
             AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
                 enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
                 exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
@@ -392,14 +398,18 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings)
                 }
             }
-            if(scannerOpen) CampusScanner(onBack={scannerOpen=false},onOpen=::open)
+            AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
+                enter=scaleIn(tween(300,easing=FastOutSlowInEasing),initialScale=.18f,transformOrigin=TransformOrigin.Center)+fadeIn(tween(260)),
+                exit=scaleOut(tween(240,easing=FastOutSlowInEasing),targetScale=.18f,transformOrigin=TransformOrigin.Center)+fadeOut(tween(210))) {
+                CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
+            }
         }
-        if(pending!=null) AlertDialog(onDismissRequest=vm::cancelImport,title={Text("导入旧版备份？")},text={Text("将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。")},confirmButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::confirmImport){Text("导入")}},dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::cancelImport){Text("取消")}})
+        if(pending!=null) AlertDialog(modifier=Modifier.campusShadow(CampusElevation.Modal,28.dp),onDismissRequest=vm::cancelImport,title={Text("导入旧版备份？")},text={Text("将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。")},confirmButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::confirmImport){Text("导入")}},dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick=vm::cancelImport){Text("取消")}})
     } }
 }
 @Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) { LazyColumn(Modifier.fillMaxSize(),state=rememberCampusListState(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current),verticalArrangement=Arrangement.spacedBy(12.dp),content=content) }
 @Composable private fun Heading(title:String,subtitle:String="") { Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) } }
-@Composable private fun Panel(content:@Composable ColumnScope.()->Unit) { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
+@Composable private fun Panel(content:@Composable ColumnScope.()->Unit) { Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,18.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
 @Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
     val mod=if(action!=null) Modifier.campusClickable(role=Role.Button,onClick=action) else Modifier
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(mod).padding(vertical=11.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {

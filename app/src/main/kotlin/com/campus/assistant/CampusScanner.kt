@@ -1,6 +1,11 @@
 package com.campus.assistant
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.os.Build
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,11 +13,19 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,6 +52,15 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.BarcodeView
 import com.google.zxing.ResultPoint
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 
 private fun Context.cameraGranted()=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
 private fun Context.appPermissionSettings() {
@@ -70,67 +95,196 @@ private fun Context.appPermissionSettings() {
         OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("打开系统应用权限设置") }
     }
 }
-@Composable internal fun CampusScanner(onBack:()->Unit,onOpen:(String)->Unit) {
+
+/** Bounded local image decoding: no uploads, no broad storage permission. */
+internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
+    val resolver=context.contentResolver
+    val maxSide=2560
+    val bitmap=if(Build.VERSION.SDK_INT>=28) {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { decoder,info,_ ->
+            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+            val ratio=minOf(1f,maxSide.toFloat()/maxOf(info.size.width,info.size.height))
+            decoder.setTargetSize((info.size.width*ratio).toInt().coerceAtLeast(1),
+                (info.size.height*ratio).toInt().coerceAtLeast(1))
+        }
+    } else {
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+        val sample=generateSequence(1){it*2}.first { maxOf(bounds.outWidth,bounds.outHeight)/it<=maxSide }
+        resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {
+                inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888
+            })
+        } ?: return null
+    }
+    try {
+        val reader=MultiFormatReader()
+        for(turn in 0..3) {
+            val rotated=if(turn==0) bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
+                Matrix().apply { postRotate(turn*90f) },true)
+            try {
+                val pixels=IntArray(rotated.width*rotated.height)
+                rotated.getPixels(pixels,0,rotated.width,0,0,rotated.width,rotated.height)
+                val source=RGBLuminanceSource(rotated.width,rotated.height,pixels)
+                for(luminance in listOf(source,source.invert())) {
+                    try {
+                        return reader.decode(BinaryBitmap(HybridBinarizer(luminance)),
+                            mapOf(DecodeHintType.TRY_HARDER to true)).text
+                    } catch(_:com.google.zxing.ReaderException) {
+                        reader.reset()
+                    }
+                }
+            } finally { if(rotated!==bitmap) rotated.recycle() }
+        }
+        return null
+    } finally { bitmap.recycle() }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit) {
     val context=LocalContext.current
+    val activity=LocalActivity.current
     val owner=LocalLifecycleOwner.current
     val current=rememberCameraPermission()
+    val scope=rememberCoroutineScope()
+    val activeNow by rememberUpdatedState(active)
     var revision by remember { mutableIntStateOf(0) }
-    var asked by rememberSaveable { mutableStateOf(false) }
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val granted=remember(current,revision) { context.cameraGranted() }
     val hasCamera=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var torch by remember { mutableStateOf(false) }
+    var processing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     val hasFlash=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) }
-    LaunchedEffect(granted,hasCamera) {
-        if(hasCamera && !granted && !asked) { asked=true;launcher.launch(Manifest.permission.CAMERA) }
-    }
-    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp),
-            verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick=onBack,interactionSource=rememberCampusPressSource()) { Icon(Icons.Default.ArrowBack,"返回") }
-                Text("扫一扫",style=MaterialTheme.typography.titleLarge)
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null && activeNow) {
+            result=null;torch=false;processing=true;error=null
+            scope.launch {
+                try {
+                    val decoded=withContext(Dispatchers.IO) { decodeImageBarcode(context,uri) }
+                    if(activeNow) {
+                        result=decoded
+                        if(decoded==null) error="未识别到二维码或条形码，请尝试清晰的图片。"
+                    }
+                } catch(e:CancellationException) { throw e }
+                catch(_:Exception) { if(activeNow) error="无法读取此图片，请重新选择。" }
+                finally { processing=false }
             }
-            if(!hasCamera) Text("当前设备没有可用相机。")
-            else if(!granted) {
-                Text("允许相机权限后即可识别二维码和条形码。")
-                Button(onClick={launcher.launch(Manifest.permission.CAMERA)},interactionSource=rememberCampusPressSource()) { Text("允许相机") }
-                OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("打开系统权限设置") }
-            } else if(result==null) {
-                val view=remember(context) { BarcodeView(context) }
-                DisposableEffect(view,owner) {
-                    view.decodeSingle(object:BarcodeCallback {
-                        override fun barcodeResult(value:BarcodeResult) { result=value.text;view.pause() }
-                        override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
-                    })
+        }
+    }
+    // Restore the previous system-bar state after the closing transition completes.
+    DisposableEffect(activity) {
+        val window=activity?.window
+        val decor=window?.decorView
+        val controller=if(window!=null && decor!=null) WindowCompat.getInsetsController(window,decor) else null
+        val insets=decor?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it) }
+        val statusVisible=insets?.isVisible(WindowInsetsCompat.Type.statusBars())?:true
+        val navVisible=insets?.isVisible(WindowInsetsCompat.Type.navigationBars())?:true
+        val behavior=controller?.systemBarsBehavior
+        controller?.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            if(statusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
+            else controller?.hide(WindowInsetsCompat.Type.statusBars())
+            if(navVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
+            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+            if(behavior!=null) controller?.systemBarsBehavior=behavior
+        }
+    }
+    val cameraVisible=hasCamera && granted && result==null && !processing
+    Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},color=MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize()) {
+            if(cameraVisible) {
+                val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }
+                DisposableEffect(view,owner,active) {
+                    if(active) {
+                        view.decodeSingle(object:BarcodeCallback {
+                            override fun barcodeResult(value:BarcodeResult) { if(activeNow) { result=value.text;view.pause() } }
+                            override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
+                        })
+                    }
                     val observer=LifecycleEventObserver { _,event ->
-                        if(event==Lifecycle.Event.ON_RESUME) view.resume()
+                        if(event==Lifecycle.Event.ON_RESUME && active) view.resume()
                         if(event==Lifecycle.Event.ON_PAUSE) view.pause()
                     }
                     owner.lifecycle.addObserver(observer)
+                    if(!active) view.pause()
                     onDispose { owner.lifecycle.removeObserver(observer);view.pause() }
                 }
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment=Alignment.Center) {
-                    AndroidView(factory={view},modifier=Modifier.fillMaxSize())
-                    Box(Modifier.size(230.dp).border(2.dp,androidx.compose.ui.graphics.Color.White,RoundedCornerShape(16.dp)))
+                AndroidView(factory={view},modifier=Modifier.fillMaxSize())
+                Canvas(Modifier.fillMaxSize()) {
+                    val edge=minOf(size.width*.70f,size.height*.43f)
+                    val left=(size.width-edge)/2;val top=(size.height-edge)/2
+                    val right=left+edge;val bottom=top+edge
+                    val shade=Color.Black.copy(alpha=.47f)
+                    drawRect(shade,size=Size(size.width,top))
+                    drawRect(shade,topLeft=Offset(0f,bottom),size=Size(size.width,size.height-bottom))
+                    drawRect(shade,topLeft=Offset(0f,top),size=Size(left,edge))
+                    drawRect(shade,topLeft=Offset(right,top),size=Size(size.width-right,edge))
+                    val length=edge*.12f
+                    for(x in listOf(left,right)) for(y in listOf(top,bottom)) {
+                        drawLine(Color.White,Offset(x,y),Offset(x+if(x==left) length else -length,y),3.dp.toPx(),StrokeCap.Round)
+                        drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
+                    }
                 }
-                Text("将二维码或条形码放入取景框",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(hasFlash) OutlinedButton(onClick={torch=!torch;view.setTorch(torch)},interactionSource=rememberCampusPressSource()) { Text(if(torch) "关闭手电筒" else "打开手电筒") }
-            } else {
+                if(hasFlash && active) SideEffect { view.setTorch(torch) }
+                Text("将二维码或条形码放入取景框",color=Color.White,
+                    modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
+            } else if(result!=null) {
                 val value=result.orEmpty()
-                Text("识别结果",style=MaterialTheme.typography.titleLarge)
-                SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
-                OutlinedButton(onClick={
-                    val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果",value))
-                },interactionSource=rememberCampusPressSource()) { Text("复制结果") }
-                val uri=Uri.parse(value)
-                if(uri.scheme?.lowercase() in setOf("http","https") && !uri.host.isNullOrBlank()) {
-                    OutlinedButton(onClick={onOpen(value)},interactionSource=rememberCampusPressSource()) { Text("在浏览器中打开链接") }
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+                    .padding(start=22.dp,end=22.dp,top=84.dp,bottom=24.dp),
+                    verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text("识别结果",style=MaterialTheme.typography.titleLarge)
+                    SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
+                    OutlinedButton(onClick={
+                        val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果",value))
+                    },interactionSource=rememberCampusPressSource()) { Text("复制结果") }
+                    val uri=Uri.parse(value)
+                    if(uri.scheme?.lowercase() in setOf("http","https") && !uri.host.isNullOrBlank()) {
+                        OutlinedButton(onClick={onOpen(value)},interactionSource=rememberCampusPressSource()) { Text("在浏览器中打开链接") }
+                    }
+                    Button(onClick={result=null;torch=false;error=null},interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
+                    OutlinedButton(onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片") }
                 }
-                Button(onClick={result=null;torch=false},interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
+            } else {
+                Column(Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    if(processing) { CircularProgressIndicator();Text("正在本地识别图片") }
+                    else {
+                        Text(if(hasCamera) "允许相机权限，或直接选择图片识别" else "当前设备没有可用相机，可选择图片识别")
+                        if(hasCamera) Button(onClick={launcher.launch(Manifest.permission.CAMERA)},interactionSource=rememberCampusPressSource()) { Text("允许相机") }
+                        if(hasCamera) OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("系统权限设置") }
+                    }
+                }
+            }
+            val controls=if(cameraVisible) Color(0xFF303030) else MaterialTheme.colorScheme.surfaceVariant
+            val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Surface(shape=RoundedCornerShape(24.dp),color=controls,
+                    modifier=Modifier.campusShadow(CampusElevation.Floating,24.dp)) {
+                    IconButton(onClick=onBack,interactionSource=rememberCampusPressSource()) { Icon(Icons.Default.ArrowBack,"返回",tint=ink) }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("扫一扫",color=ink,style=MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.weight(1f));Spacer(Modifier.width(48.dp))
+            }
+            if(result==null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                error?.let { Text(it,color=if(cameraVisible) Color.White else MaterialTheme.colorScheme.error,
+                    modifier=Modifier.background(controls,RoundedCornerShape(12.dp)).padding(10.dp)) }
+                Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                    Surface(shape=RoundedCornerShape(26.dp),color=controls,modifier=Modifier.campusShadow(CampusElevation.Floating,26.dp)) {
+                        TextButton(enabled=active && !processing,onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片",color=ink) }
+                    }
+                    if(cameraVisible && hasFlash) Surface(shape=RoundedCornerShape(26.dp),color=controls,modifier=Modifier.campusShadow(CampusElevation.Floating,26.dp)) {
+                        TextButton(enabled=active,onClick={torch=!torch},interactionSource=rememberCampusPressSource()) { Text(if(torch) "关闭手电筒" else "打开手电筒",color=ink) }
+                    }
+                }
             }
         }
     }
