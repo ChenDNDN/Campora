@@ -73,7 +73,7 @@ import androidx.compose.ui.unit.sp
         SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
         SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
-            modifier=Modifier.fillMaxWidth().settingsRowHeight(),
+            modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),
@@ -89,7 +89,7 @@ import androidx.compose.ui.unit.sp
                         drawLine(buttonInk,Offset(size.width*.27f,size.height*.51f),Offset(size.width*.44f,size.height*.67f),w,StrokeCap.Round)
                         drawLine(buttonInk,Offset(size.width*.44f,size.height*.67f),Offset(size.width*.74f,size.height*.34f),w,StrokeCap.Round)
                     }
-                    else -> Text("认证",fontSize=17.sp)
+                    else -> Text("认证",fontSize=SchoolAuthButtonTextSize)
                 }
             }
         }

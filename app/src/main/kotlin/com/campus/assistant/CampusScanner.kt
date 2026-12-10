@@ -36,6 +36,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -333,12 +337,24 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 error?.let { Text(it,color=if(cameraVisible) Color.White else MaterialTheme.colorScheme.error,
                     modifier=Modifier.background(controls,RoundedCornerShape(12.dp)).padding(10.dp)) }
-                Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    Surface(shape=RoundedCornerShape(26.dp),color=controls,modifier=Modifier.campusShadow(CampusElevation.Floating,26.dp)) {
-                        TextButton(enabled=active && !processing,onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片",color=ink) }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Surface(shape=CircleShape,color=controls,
+                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
+                        IconButton(enabled=active && !processing,onClick={picker.launch("image/*")},
+                            modifier=Modifier.fillMaxSize(),interactionSource=rememberCampusPressSource()) {
+                            Icon(Icons.Default.Image,"选择图片",tint=ink,modifier=Modifier.size(26.dp))
+                        }
                     }
-                    if(cameraVisible && hasFlash) Surface(shape=RoundedCornerShape(26.dp),color=controls,modifier=Modifier.campusShadow(CampusElevation.Floating,26.dp)) {
-                        TextButton(enabled=active,onClick={torch=!torch},interactionSource=rememberCampusPressSource()) { Text(if(torch) "关闭手电筒" else "打开手电筒",color=ink) }
+                    if(cameraVisible && hasFlash) Surface(shape=CircleShape,
+                        color=if(torch) Color.White else controls,
+                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
+                        IconButton(enabled=active,onClick={torch=!torch},modifier=Modifier.fillMaxSize(),
+                            interactionSource=rememberCampusPressSource()) {
+                            Icon(if(torch) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
+                                if(torch) "关闭手电筒" else "打开手电筒",
+                                tint=if(torch) Color.Black else ink,modifier=Modifier.size(26.dp))
+                        }
                     }
                 }
             }

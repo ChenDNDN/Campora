@@ -362,11 +362,13 @@ private val appIconVector: ImageVector by lazy {
                 }
                 "常用校区" -> item {
                     if(availableCampuses.isEmpty()) {
-                        Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                            Text("请先完成学校统一身份认证",color=muted,fontSize=15.sp)
-                            Button(onClick={auth()},modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true),shape=RoundedCornerShape(SettingsCapsule.corner),
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text("请先完成学校统一身份认证",Modifier.fillMaxWidth(),color=muted,fontSize=15.sp,
+                                textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                            Button(onClick={auth()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg),
-                                interactionSource=rememberCampusPressSource()) { Text("前往学校统一身份认证") }
+                                interactionSource=rememberCampusPressSource()) { Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize) }
                         }
                     } else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                         availableCampuses.forEachIndexed { i,(id,label) ->

@@ -3,6 +3,8 @@ package com.campus.assistant
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -27,3 +29,6 @@ internal object SettingsCapsule {
 
 internal fun Modifier.settingsRowHeight(large:Boolean=false):Modifier =
     heightIn(min=SettingsCapsule.rowHeight(large))
+
+internal val SchoolAuthButtonTextSize=17.sp
+internal fun Modifier.schoolAuthButtonSize():Modifier=fillMaxWidth().settingsRowHeight()

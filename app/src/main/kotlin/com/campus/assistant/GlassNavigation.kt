@@ -116,35 +116,75 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
 }
 
 /**
- * Capture the page once per drawn frame. Keep the native blur graph fixed for
- * the current dimensions; only the opacity changes during the drawer gesture.
- * This avoids rebuilding GPU blur kernels on tiny progress changes.
+ * Cache a ladder of nearby blur strengths and blend only adjacent stages.
+ * Mixing the untouched page with a fully blurred page leaves readable ghosts
+ * throughout a slow gesture. Nearby kernels preserve continuous defocus.
  */
 @Composable internal fun Modifier.drawerBackdropBlur(progress:()->Float):Modifier {
     if(Build.VERSION.SDK_INT<31) return this
     val source=rememberGraphicsLayer()
-    val filtered=rememberGraphicsLayer()
+    val lower=rememberGraphicsLayer()
+    val upper=rememberGraphicsLayer()
     return drawWithCache {
-        val effect=if(size.width>1f && size.height>1f) {
-            if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,1f,1.dp.toPx(),false,112.dp.toPx(),
-                    112.dp.toPx(),39.dp.toPx(),true)
-            }.getOrElse {
-                NativeEffect.createBlurEffect(34.dp.toPx(),34.dp.toPx(),Shader.TileMode.CLAMP)
-            } else NativeEffect.createBlurEffect(34.dp.toPx(),34.dp.toPx(),Shader.TileMode.CLAMP)
-        } else null
-        filtered.renderEffect=effect?.asComposeRenderEffect()
-        onDrawWithContent {
-            val p=progress().coerceIn(0f,1f)
-            if(p<=0f || effect==null) drawContent()
-            else {
-                source.record { this@onDrawWithContent.drawContent() }
-                filtered.record { drawLayer(source) }
-                filtered.alpha=p
-                if(p<1f) drawLayer(source)
-                drawLayer(filtered)
+        val effects=DrawerMotion.blurStops.map { strength ->
+            if(strength==0f || size.width<=1f || size.height<=1f) null else {
+                val radius=34.dp.toPx()*strength
+                val native=if(Build.VERSION.SDK_INT>=33) runCatching {
+                    spatialEffect(size.width,size.height,strength,1.dp.toPx(),false,112.dp.toPx(),
+                        112.dp.toPx(),39.dp.toPx(),true)
+                }.getOrElse { NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP) }
+                else NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP)
+                native.asComposeRenderEffect()
             }
         }
+        var lastLower=-1
+        var lastUpper=-1
+        onDrawWithContent {
+            val strength=DrawerMotion.backdrop(progress())
+            if(strength<=0f) drawContent()
+            else {
+                val blend=DrawerMotion.blurBlend(strength)
+                source.record { this@onDrawWithContent.drawContent() }
+                if(lastLower!=blend.lower) {
+                    lower.renderEffect=effects[blend.lower]
+                    lastLower=blend.lower
+                }
+                if(lastUpper!=blend.upper) {
+                    upper.renderEffect=effects[blend.upper]
+                    lastUpper=blend.upper
+                }
+                if(blend.lower==0) drawLayer(source)
+                else {
+                    lower.record { drawLayer(source) }
+                    drawLayer(lower)
+                }
+                if(blend.fraction>0f && blend.upper!=blend.lower) {
+                    upper.record { drawLayer(source) }
+                    upper.alpha=blend.fraction
+                    drawLayer(upper)
+                }
+            }
+        }
+    }
+}
+
+/** Incoming menu itself resolves from blurred to sharp. Cache the small
+ * foreground kernels so pointer updates never allocate a native blur graph. */
+@Composable private fun Modifier.drawerForegroundBlur(strength:Float,maxRadius:Dp):Modifier {
+    if(Build.VERSION.SDK_INT<31) return this
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    val kernels=remember(density,maxRadius) {
+        with(density) {
+            (0..24).map { step ->
+                if(step==0) null else {
+                    val radius=maxRadius.toPx()*step/24f
+                    NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.DECAL).asComposeRenderEffect()
+                }
+            }
+        }
+    }
+    return graphicsLayer {
+        renderEffect=kernels[(strength.coerceIn(0f,1f)*24f+0.5f).toInt().coerceIn(0,24)]
     }
 }
 
@@ -301,9 +341,9 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
     val primary=BusinessNavigation.tabs.map { it.route to it.title }
     val groups=BusinessNavigation.drawerGroups
     val interactive=progress>=0.995f
-    val textOpacity=(progress*1.6f).coerceIn(0f,1f)
-    val buttonProgress=((progress-0.12f)/0.72f).coerceIn(0f,1f)
-    val drawerAlpha=buttonProgress*buttonProgress*(3f-2f*buttonProgress)
+    val motion=DrawerMotion.foreground(progress)
+    val textOpacity=motion.opacity
+    val drawerAlpha=motion.footerOpacity
     val listState=rememberCampusListState("drawer")
     // Footer is independent of vertical list scrolling; only drawer opening
     // and closing control its opacity. Direct button press feedback remains.
@@ -311,12 +351,12 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
     val footerEnabled=interactive
     val closeLatest by rememberUpdatedState(onClose)
     // Parent detects blank taps only; child clickable/scroll gestures consume their own events.
-    Box(Modifier.fillMaxSize().background(bg.copy(alpha=progress*0.10f))
+    Box(Modifier.fillMaxSize().background(bg.copy(alpha=DrawerMotion.backdrop(progress)*0.06f))
         .pointerInput(Unit) { detectTapGestures(onTap={closeLatest()}) }) {
         LazyColumn(Modifier.fillMaxSize().graphicsLayer {
-                translationX=-(1f-progress)*size.width*0.38f
+                translationX=-motion.slide*size.width*0.22f
                 alpha=textOpacity
-            }.padding(horizontal=18.dp),
+            }.drawerForegroundBlur(motion.blur,9.dp).padding(horizontal=18.dp),
             state=listState,
             userScrollEnabled=interactive,
             contentPadding=PaddingValues(top=safeTop+60.dp,bottom=safeBottom+94.dp)) {
@@ -349,9 +389,10 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
         // background in place, so no moving rectangular edge can cross the screen.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .height(safeBottom+88.dp)
-            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.55f*drawerAlpha))))
+            .background(Brush.verticalGradient(0f to Color.Transparent,1f to bg.copy(alpha=0.28f*drawerAlpha))))
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .graphicsLayer { alpha=buttonAlpha }
+            .drawerForegroundBlur(motion.footerBlur,6.dp)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             val returnSource=rememberCampusPressSource()
