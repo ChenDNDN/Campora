@@ -120,6 +120,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolIdentity=_schoolIdentity.asStateFlow()
     private val _schoolBusy=MutableStateFlow(false)
     internal val schoolBusy=_schoolBusy.asStateFlow()
+    private val _schoolLoginSucceeded=MutableStateFlow(false)
+    internal val schoolLoginSucceeded=_schoolLoginSucceeded.asStateFlow()
     private val _schoolStatus=MutableStateFlow("")
     internal val schoolStatus=_schoolStatus.asStateFlow()
     private var schoolGeneration=0
@@ -152,13 +154,17 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
                 catch(e:kotlinx.coroutines.CancellationException) { throw e }
                 catch(_:Exception) { throw SchoolLoginException("STORE-01：身份已返回，但本机加密存储失败。") }
-                teachingSession=session;_schoolIdentity.value=identity
+                teachingSession=session
+                // Only acknowledge success after the school response and encrypted save.
+                _schoolLoginSucceeded.value=true
+                kotlinx.coroutines.delay(650)
+                _schoolIdentity.value=identity
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("AUTH-NET",e) }
-            finally { schoolFlow.clear();_schoolBusy.value=false }
+            finally { _schoolLoginSucceeded.value=false;schoolFlow.clear();_schoolBusy.value=false }
         }
     }
     internal fun schoolForeground(active:Boolean) {

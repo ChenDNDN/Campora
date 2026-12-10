@@ -171,7 +171,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                 .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
                 contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
             CampusOverflowMenu(menuState) {
-                FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface) {
+                FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {
                     menuState.targetState=false;onGo("scanner")
                 }
                 listOf(
@@ -180,7 +180,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
                     Triple("personal","个人中心",Icons.Default.Person),
                     Triple("settings","设置",Icons.Outlined.Settings)
                 ).forEach { (route,label,icon) ->
-                    FloatingMenuRow(label,icon,MaterialTheme.colorScheme.onSurface) {
+                    FloatingMenuRow(label,icon,MaterialTheme.colorScheme.onSurface,last=route=="settings") {
                         menuState.targetState=false;onGo(route)
                     }
                 }
@@ -258,24 +258,25 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
                     Column(Modifier.width(if(belowTrigger) 254.dp else 200.dp)
                         .campusShadow(CampusElevation.Menu,corner)
-                        .clip(shape).background(panel).border(.5.dp,outline,shape)
-                        .padding(vertical=8.dp),content=content)
+                        .clip(shape).background(panel).border(.5.dp,outline,shape),content=content)
                 }
             }
         }
     }
 }
 @Composable internal fun FloatingMenuRow(
-    label:String,icon:ImageVector,ink:Color,subtitle:String="",brandLogo:Boolean=false,onClick:()->Unit
+    label:String,icon:ImageVector,ink:Color,subtitle:String="",brandLogo:Boolean=false,
+    first:Boolean=false,last:Boolean=false,onClick:()->Unit
 ) {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
     val enabled=LocalOverflowInteractive.current
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+    Row(Modifier.fillMaxWidth()
         .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
         .clickable(enabled=enabled,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
-        .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        .padding(top=if(first) 8.dp else 0.dp,bottom=if(last) 8.dp else 0.dp)
+        .heightIn(min=48.dp).padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         if(brandLogo) Icon(androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_monochrome),null,
             tint=if(dark) Color.White else Color.Black,modifier=Modifier.size(28.dp))
         else Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))

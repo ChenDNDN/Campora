@@ -207,6 +207,7 @@ private val appIconVector: ImageVector by lazy {
     BackHandler(enabled=section.isNotEmpty() || searching){back()}
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
+    val schoolLoginSucceeded by vm.schoolLoginSucceeded.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
@@ -216,7 +217,7 @@ private val appIconVector: ImageVector by lazy {
     val groups=listOf(
         listOf(
             SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")},
-            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(identity!=null) "身份已记录" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()}
+            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(identity!=null) "已认证" else "未认证",keywords="学工号 学号 姓名 更换学校 选择学校 北京邮电大学"){auth()}
         ),
         listOf(
             SettingEntry("触觉反馈",SettingsGlyphs.vibration,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
@@ -268,17 +269,17 @@ private val appIconVector: ImageVector by lazy {
         LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else ""),
-            contentPadding=PaddingValues(start=17.dp,end=17.dp,top=safeTop+90.dp,
+            contentPadding=PaddingValues(start=16.dp,end=16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty()) 105.dp else 24.dp),
-            verticalArrangement=Arrangement.spacedBy(30.dp)
+            verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
                 "学校统一身份认证" -> item {
-                    if(identity==null) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolStatus,bg,outline,ink,muted,
+                    if(identity==null || schoolLoginSucceeded) {
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,
                             onSwitchSchool={openSection("更换学校")})
                     } else {
                         SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
@@ -376,17 +377,26 @@ private val appIconVector: ImageVector by lazy {
                         SettingEntry("导出本机备份",SettingsGlyphs.upload,"包含个人数据，请妥善保存",action=exportBackup)
                     ),panel,outline,ink,muted)
                 }
-                "关于" -> item {
-                    AccountCard(panel,outline) {
-                        AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
-                        HorizontalDivider(color=outline)
-                        AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
-                        HorizontalDivider(color=outline)
-                        AboutMenuRow("隐私政策",ink,muted) { openSection("隐私说明") }
-                        HorizontalDivider(color=outline)
-                        AboutMenuRow("许可证",ink,muted) { openSection("开源许可") }
-                        HorizontalDivider(color=outline)
-                        AboutMenuRow("Campus Assistant Android 版",ink,muted) { openSection("Campus Assistant Android 版") }
+                "关于" -> {
+                    item {
+                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,27.dp)
+                            .clip(RoundedCornerShape(27.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(27.dp))) {
+                            AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                            HorizontalDivider(color=outline)
+                            AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
+                            HorizontalDivider(color=outline)
+                            AboutMenuRow("隐私政策",ink,muted) { openSection("隐私说明") }
+                            HorizontalDivider(color=outline)
+                            AboutMenuRow("开源许可",ink,muted) { openSection("开源许可") }
+                        }
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,27.dp)
+                            .clip(RoundedCornerShape(27.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(27.dp))) {
+                            AboutMenuRow("Campus Assistant Android 版",ink,muted,subtitle=BuildConfig.VERSION_NAME) {
+                                openSection("Campus Assistant Android 版")
+                            }
+                        }
                     }
                 }
                 "使用条款" -> item {
@@ -424,26 +434,27 @@ private val appIconVector: ImageVector by lazy {
             Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
-            Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            if(pageSection!="Campus Assistant Android 版")
+                Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
                 CampusOverflowMenu(infoMenu,belowTrigger=true) {
-                    FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
+                    FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                     FloatingMenuRow("隐私说明",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私说明") }
                     FloatingMenuRow("开源许可",SettingsGlyphs.code,ink) { infoMenu.targetState=false;openSection("开源许可") }
-                    FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true) { infoMenu.targetState=false;openSection("关于") }
+                    FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true,last=true) { infoMenu.targetState=false;openSection("关于") }
                 }
             }
         }
         if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
-            .navigationBarsPadding().padding(start=13.dp,end=13.dp,top=24.dp,bottom=12.dp),
+            .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).height(52.dp)
-                .campusShadow(CampusElevation.Floating,26.dp).clip(RoundedCornerShape(50)).background(panel)
+            Row(Modifier.weight(1f).height(48.dp)
+                .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(panel)
                 .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
@@ -471,10 +482,10 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
             Box(
-                Modifier.width(64.dp*searchExpansion).height(52.dp).clip(RoundedCornerShape(50)),
+                Modifier.width(60.dp*searchExpansion).height(48.dp).clip(RoundedCornerShape(50)),
                 contentAlignment=Alignment.CenterEnd
             ) {
-                Box(Modifier.requiredSize(52.dp).graphicsLayer {
+                Box(Modifier.requiredSize(48.dp).graphicsLayer {
                         alpha=searchExpansion
                         scaleX=0.85f+0.15f*searchExpansion
                         scaleY=0.85f+0.15f*searchExpansion
@@ -505,10 +516,13 @@ private val appIconVector: ImageVector by lazy {
     }
 }
 
-@Composable private fun AboutMenuRow(label:String,ink:Color,muted:Color,external:Boolean=false,onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).campusClickable(onClick=onClick)
-        .padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f),fontSize=17.sp,color=ink)
+@Composable private fun AboutMenuRow(label:String,ink:Color,muted:Color,external:Boolean=false,subtitle:String="",onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=if(subtitle.isEmpty()) 54.dp else 70.dp).campusClickable(onClick=onClick)
+        .padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label,fontSize=16.sp,color=ink)
+            if(subtitle.isNotEmpty()) Text(subtitle,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
+        }
         Spacer(Modifier.width(8.dp))
         if(external) Text("↗",fontSize=22.sp,color=muted,fontWeight=FontWeight.Medium)
         else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(22.dp))
@@ -516,18 +530,18 @@ private val appIconVector: ImageVector by lazy {
 }
 
 @Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
-    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,29.dp).clip(RoundedCornerShape(29.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(29.dp))) {
+    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,27.dp).clip(RoundedCornerShape(27.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(27.dp))) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
             val actionModifier=if(e.checked!=null) Modifier.toggleable(
                 value=e.checked,role=Role.Switch,interactionSource=rememberCampusPressSource(),
                 indication=LocalIndication.current,onValueChange={e.action()}
             ) else Modifier.campusClickable(onClick=e.action)
-            Row(Modifier.fillMaxWidth().heightIn(min=59.dp).then(actionModifier).padding(horizontal=17.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(e.icon,null,tint=ink,modifier=Modifier.size(25.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min=if(e.sub.isEmpty()) 54.dp else 70.dp).then(actionModifier).padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Icon(e.icon,null,tint=ink,modifier=Modifier.size(24.dp))
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(e.title,fontSize=17.sp,color=ink)
+                    Text(e.title,fontSize=16.sp,color=ink)
                     if(e.sub.isNotEmpty()) Text(e.sub,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
                 }
                 if(e.trailing.isNotEmpty()) Text(e.trailing,fontSize=14.sp,color=muted,modifier=Modifier.padding(start=6.dp))

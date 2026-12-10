@@ -1,6 +1,15 @@
 package com.campus.assistant
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,7 +51,7 @@ import androidx.compose.ui.unit.sp
     }
 }
 
-@Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,status:String,
+@Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
     bg:Color,outline:Color,ink:Color,muted:Color,onSwitchSchool:()->Unit) {
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -50,7 +59,7 @@ import androidx.compose.ui.unit.sp
     val keyboard=LocalSoftwareKeyboardController.current
     val fill=if(bg==CampusPalette.darkBackground) CampusPalette.darkControl else Color.White
     val buttonInk=if(bg==CampusPalette.darkBackground) Color.Black else Color.White
-    val canSubmit=!busy && account.isNotBlank() && password.isNotEmpty()
+    val canSubmit=!busy && !succeeded && account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
@@ -65,10 +74,24 @@ import androidx.compose.ui.unit.sp
         SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.fillMaxWidth().heightIn(min=54.dp),
-            colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
+            colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
+                disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
+                disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),
             interactionSource=rememberCampusPressSource()) {
-            if(busy) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
-            else Text("认证",fontSize=17.sp)
+            AnimatedContent(targetState=if(succeeded) 2 else if(busy) 1 else 0,
+                transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(100))},
+                contentAlignment=Alignment.Center,label="school auth feedback") { state ->
+                when(state) {
+                    1 -> CircularProgressIndicator(Modifier.size(23.dp),color=buttonInk,strokeWidth=2.dp)
+                    2 -> Canvas(Modifier.size(25.dp).semantics { contentDescription="认证成功" }) {
+                        val w=2.dp.toPx()
+                        drawCircle(buttonInk,radius=size.minDimension/2-w/2,style=Stroke(w))
+                        drawLine(buttonInk,Offset(size.width*.27f,size.height*.51f),Offset(size.width*.44f,size.height*.67f),w,StrokeCap.Round)
+                        drawLine(buttonInk,Offset(size.width*.44f,size.height*.67f),Offset(size.width*.74f,size.height*.34f),w,StrokeCap.Round)
+                    }
+                    else -> Text("认证",fontSize=17.sp)
+                }
+            }
         }
         if(status.isNotBlank() && !busy) {
             androidx.compose.foundation.text.selection.SelectionContainer { Text(status,color=muted,fontSize=14.sp) }

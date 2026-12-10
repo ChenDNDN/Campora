@@ -19,6 +19,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import android.view.TextureView
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -198,22 +204,51 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         Box(Modifier.fillMaxSize()) {
             if(cameraVisible) {
                 val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }
+                var resumed by remember(view) { mutableStateOf(false) }
+                var previewReady by remember(view) { mutableStateOf(false) }
                 DisposableEffect(view,owner,active) {
-                    if(active) {
+                    val observer=LifecycleEventObserver { _,event ->
+                        if(event==Lifecycle.Event.ON_RESUME && active) {
+                            previewReady=false;resumed=true;view.resume()
+                        }
+                        if(event==Lifecycle.Event.ON_PAUSE) {
+                            resumed=false;previewReady=false;view.pause()
+                        }
+                    }
+                    owner.lifecycle.addObserver(observer)
+                    if(!active) { resumed=false;view.pause() }
+                    onDispose { owner.lifecycle.removeObserver(observer);view.pause() }
+                }
+                LaunchedEffect(view,resumed,active) {
+                    if(resumed && active) {
+                        previewReady=false
+                        val stability=PreviewStability()
+                        while(!previewReady) {
+                            // BarcodeView owns its TextureView listener. Observe its actual
+                            // frame timestamps without replacing the library's callbacks.
+                            val texture=(0 until view.childCount).asSequence()
+                                .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
+                            val timestamp=texture?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp ?: 0L
+                            previewReady=stability.observe(timestamp,SystemClock.uptimeMillis())
+                            if(!previewReady) delay(16)
+                        }
+                    }
+                }
+                val blackAlpha by animateFloatAsState(
+                    if(previewReady && resumed) 0f else 1f,
+                    animationSpec=tween(if(previewReady) 300 else 0,easing=FastOutSlowInEasing),label="camera reveal")
+                LaunchedEffect(view,previewReady,resumed,active) {
+                    if(previewReady && resumed && active) {
+                        // Keep decoding from racing the initial visual reveal.
+                        delay(300)
                         view.decodeSingle(object:BarcodeCallback {
                             override fun barcodeResult(value:BarcodeResult) { if(activeNow) { result=value.text;view.pause() } }
                             override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
                         })
-                    }
-                    val observer=LifecycleEventObserver { _,event ->
-                        if(event==Lifecycle.Event.ON_RESUME && active) view.resume()
-                        if(event==Lifecycle.Event.ON_PAUSE) view.pause()
-                    }
-                    owner.lifecycle.addObserver(observer)
-                    if(!active) view.pause()
-                    onDispose { owner.lifecycle.removeObserver(observer);view.pause() }
+                    } else view.stopDecoding()
                 }
                 AndroidView(factory={view},modifier=Modifier.fillMaxSize())
+                if(blackAlpha>0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))
                 Canvas(Modifier.fillMaxSize()) {
                     val edge=minOf(size.width*.70f,size.height*.43f)
                     val left=(size.width-edge)/2;val top=(size.height-edge)/2
