@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,11 +172,14 @@ private val appIconVector: ImageVector by lazy {
     val campusLabel=if(campus=="xitucheng") "西土城路校区" else "沙河校区"
     fun back(){ if(sectionStack.size>1) sectionStack=ArrayList(sectionStack.dropLast(1)) else if(searching) closeSearch() else onBack() }
     BackHandler(enabled=section.isNotEmpty() || searching){back()}
-    val auth={open("https://auth.bupt.edu.cn/authserver/login?service=https%3A%2F%2Fucloud.bupt.edu.cn")}
+    val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
+    val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
+    val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
+    val auth={openSection("学校统一身份认证")}
     val groups=listOf(
         listOf(
-            SettingEntry("账户",Icons.Default.AccountCircle,trailing=data.optString("nickname").ifBlank{"未登录"}){openSection("账户")},
-            SettingEntry("学校统一身份认证",Icons.Default.Refresh){auth()}
+            SettingEntry("账户",Icons.Default.AccountCircle,trailing=identity?.name?:"未认证"){openSection("账户")},
+            SettingEntry("学校统一身份认证",Icons.Default.Refresh,trailing=if(identity!=null) "身份已记录" else "未认证"){auth()}
         ),
         listOf(
             SettingEntry("触觉反馈",Icons.Default.Notifications,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
@@ -235,8 +239,41 @@ private val appIconVector: ImageVector by lazy {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户" -> {
-                    item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,"通过浏览器完成登录",action=auth)),panel,outline,ink,muted) }
-                    item { Text("已导入昵称：${data.optString("nickname").ifBlank{"未提供"}}\nQQ 登录与原生账户同步尚未迁移。",color=muted,fontSize=14.sp) }
+                    item { SettingsGroup(listOf(SettingEntry("学校统一身份认证",Icons.Default.AccountCircle,
+                        trailing=if(identity!=null) "身份已记录" else "未认证",action=auth)),panel,outline,ink,muted) }
+                    identity?.let { id -> item {
+                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp))
+                            .background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Text(id.name,fontSize=20.sp,fontWeight=FontWeight.Medium,color=ink)
+                            Text("学工号："+id.studentId,color=ink)
+                            Text("学校已校验的本机身份记录，不代表当前在线会话有效。",color=muted,fontSize=13.sp)
+                        }
+                    } }
+                    if(identity==null) item { Text("未认证。旧版备份中的昵称不作为学校身份凭据。",color=muted,fontSize=14.sp) }
+                }
+                "学校统一身份认证" -> {
+                    item {
+                        Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp))
+                            .background(panel).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Text(if(identity==null) "尚未认证" else "已记录学校校验身份",fontSize=20.sp,fontWeight=FontWeight.Medium,color=ink)
+                            identity?.let { id ->
+                                Text("姓名："+id.name,color=ink)
+                                Text("学工号："+id.studentId,color=ink)
+                                Text("上次校验："+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(id.verifiedAt)),fontSize=13.sp,color=muted)
+                                Text("本机加密保留身份；在线会话是否有效须重新向学校确认。",fontSize=13.sp,color=muted)
+                            }
+                            if(!SchoolCas.configured) Text("接入尚未启用：需要学校批准的应用回调域名和姓名属性权限。当前可打开官方教学云，但无法将浏览器登录自动绑定到本应用。",color=muted,fontSize=14.sp)
+                            if(schoolBusy) CircularProgressIndicator(Modifier.size(24.dp))
+                            if(schoolStatus.isNotBlank()) Text(schoolStatus,color=muted,fontSize=14.sp)
+                            Button(enabled=SchoolCas.configured && !schoolBusy,onClick={vm.beginSchoolAuth(launchBrowser=open)},interactionSource=rememberCampusPressSource()) {
+                                Text(if(identity==null) "学校统一身份认证" else "重新校验身份")
+                            }
+                            if(identity!=null) OutlinedButton(enabled=!schoolBusy,onClick={vm.beginSchoolAuth(renew=true,launchBrowser=open)},interactionSource=rememberCampusPressSource()) { Text("切换账号") }
+                            OutlinedButton(onClick={open("https://ucloud.bupt.edu.cn/")},interactionSource=rememberCampusPressSource()) { Text("打开学校官方教学云") }
+                            if(identity!=null) TextButton(enabled=!schoolBusy,onClick={vm.forgetSchoolIdentity()},interactionSource=rememberCampusPressSource()) { Text("清除本机认证记录") }
+                        }
+                    }
+                    item { Text("密码、验证码和多因素认证均由学校官方页面处理。应用不保存密码、浏览器 Cookie 或一次性票据，不将学校身份写入导出备份。",color=muted,fontSize=14.sp) }
                 }
                 "外观" -> item {
                     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,28.dp).clip(RoundedCornerShape(28.dp)).background(panel).border(1.dp,outline,RoundedCornerShape(28.dp))) {
@@ -332,7 +369,7 @@ private val appIconVector: ImageVector by lazy {
                         )
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
-                        Text("原生迁移预览版。实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                        Text("原生迁移预览版。学校身份认证接入待回调授权；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
                     }
                 }
             }

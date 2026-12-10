@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -83,9 +84,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
+    private val campusVm:CampusViewModel by viewModels()
+    private fun handleSchoolLink(value:Intent?) {
+        value?.data?.let { campusVm.acceptSchoolCallback(it) }
+        if(value?.data!=null) setIntent(Intent(this,MainActivity::class.java))
+    }
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        handleSchoolLink(intent)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleSchoolLink(intent)
         // Hold the first real frame until the saved theme and initial system insets
         // have both arrived. Do not draw a transient default theme/layout.
         val decor=window.decorView
@@ -110,7 +121,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         setContent {
-            val vm:CampusViewModel=viewModel()
+            val vm=campusVm
             val savedMode by vm.theme.collectAsStateWithLifecycle()
             val mode=savedMode
             if(mode!=null) {
@@ -166,6 +177,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable fun CampusApp(vm:CampusViewModel,mode:String) {
+    val schoolIdentity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val data by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
     val campus by vm.campus.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
@@ -329,7 +341,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                                         enterTransition={EnterTransition.None},exitTransition={ExitTransition.None},
                                         popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
-                    campusPage("home") { Home(data,reference,campus,{ goLatest(it) }) }
+                    campusPage("home") { Home(data,reference,campus,schoolIdentity?.name,{ goLatest(it) }) }
                     campusPage("schedule") { Schedule(data,::open,{ goLatest(it) }) }
                     campusPage("grades") { Grades(data,::open) }
                     campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open) }
@@ -439,8 +451,8 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
     return courses to rules.size
 }
 
-@Composable private fun Home(data:JSONObject,reference:JSONObject,campus:String,go:(String)->Unit) = Page {
-    item { Heading("你好，${data.text("nickname").ifBlank { "同学" }}", "${today()} · ${campusName(campus)}") }
+@Composable private fun Home(data:JSONObject,reference:JSONObject,campus:String,schoolName:String?,go:(String)->Unit) = Page {
+    item { Heading("你好，${schoolName?:data.text("nickname").ifBlank { "同学" }}", "${today()} · ${campusName(campus)}") }
     val schedule=data.optJSONObject("academicSchedule")
     val currentWeek=runCatching { AcademicLogic.week(LocalDate.parse(schedule?.text("termStart")),today(),schedule?.optInt("weeks")?:0) }.getOrNull()
     val courses=currentWeek?.let { visibleCourses(data,it).first.filter { c -> c.optInt("day")==today().dayOfWeek.value } }.orEmpty()

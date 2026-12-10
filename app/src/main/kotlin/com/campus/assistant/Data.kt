@@ -110,6 +110,70 @@ class CampusRepository(private val context: Context) {
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     val data = repo.data
+    private val schoolStore=SchoolIdentityStore(app)
+    private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)
+    internal val schoolIdentity=_schoolIdentity.asStateFlow()
+    private val _schoolBusy=MutableStateFlow(false)
+    internal val schoolBusy=_schoolBusy.asStateFlow()
+    private val _schoolStatus=MutableStateFlow("")
+    internal val schoolStatus=_schoolStatus.asStateFlow()
+    private var schoolGeneration=0
+    init {
+        viewModelScope.launch {
+            val generation=schoolGeneration
+            val restored=withContext(Dispatchers.IO) { runCatching { schoolStore.read() }.getOrNull() }
+            if(generation==schoolGeneration) _schoolIdentity.value=restored
+        }
+    }
+    internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
+        if(!SchoolCas.configured) {
+            _schoolStatus.value="尚未配置学校批准的 Campus Assistant 回调地址。"
+            return
+        }
+        if(_schoolBusy.value) return
+        viewModelScope.launch {
+            try {
+                val state=withContext(Dispatchers.IO) { schoolStore.begin() }
+                _schoolStatus.value="请在学校官方页面完成认证，返回应用后校验身份。"
+                launchBrowser(SchoolCas.loginUrl(state,renew))
+            } catch(_:Exception) { _schoolStatus.value="无法发起认证，请重试。" }
+        }
+    }
+    internal fun acceptSchoolCallback(uri:Uri) {
+        if(!SchoolCas.matchesCallback(uri) || _schoolBusy.value) return
+        val state=uri.getQueryParameters("state").singleOrNull()?:return
+        val ticket=uri.getQueryParameters("ticket").singleOrNull()?:return
+        _schoolBusy.value=true
+        val generation=++schoolGeneration
+        viewModelScope.launch {
+            try {
+                val accepted=withContext(Dispatchers.IO) { schoolStore.consume(state) }
+                if(!accepted) { _schoolStatus.value="认证请求已过期或不匹配，请重新认证。";return@launch }
+                val identity=SchoolCas.validate(ticket,state)
+                if(generation!=schoolGeneration) return@launch
+                withContext(Dispatchers.IO) { schoolStore.save(identity) }
+                if(generation==schoolGeneration) {
+                    _schoolIdentity.value=identity
+                    _schoolStatus.value="学校身份校验成功。"
+                }
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) { _schoolStatus.value="身份校验失败或学校未开放姓名属性，请重新认证。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    internal fun forgetSchoolIdentity() {
+        if(_schoolBusy.value) return
+        ++schoolGeneration
+        viewModelScope.launch {
+            _schoolBusy.value=true
+            try {
+                withContext(Dispatchers.IO) { schoolStore.clear() }
+                _schoolIdentity.value=null
+                _schoolStatus.value="本机身份已清除；学校浏览器会话不受影响。"
+            } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
     internal val pageScrollMemory=PageScrollMemory()
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
