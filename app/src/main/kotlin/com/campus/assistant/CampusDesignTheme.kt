@@ -53,7 +53,6 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.glass.*
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
-import io.github.neoruaa.glasmio.preference.GlasmioListPreference
 import io.github.neoruaa.glasmio.preference.GlasmioSwitchPreference
 import io.github.neoruaa.glasmio.scaffold.GlasmioListPage
 import io.github.neoruaa.glasmio.ui.*
@@ -212,12 +211,21 @@ private val homeOverflowEntries=listOf(
             showTopSeparator=false)
     }
 }
-@Composable internal fun CampusGlasmioChoice(label:String,selected:String,options:List<Pair<String,String>>,onSelect:(String)->Unit) {
+@Composable internal fun CampusGlasmioChoice(label:String,selected:String,options:List<Pair<String,String>>,
+    enabled:Boolean,emptyLabel:String,onSelect:(String)->Unit) {
     val tap=rememberCampusGlassHaptic()
     GlasmioGroupedList {
-        GlasmioListPreference(modifier=Modifier.campusGlassTapFeedback(),title={Text(label)},selectedValue=selected,values=options.map{it.first},
-            valueText={id -> options.firstOrNull{it.first==id}?.second.orEmpty()},
-            onValueSelected={tap();onSelect(it)},showTopSeparator=false)
+        Row(Modifier.fillMaxWidth().settingsRowHeight()
+            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+            verticalAlignment=Alignment.CenterVertically) {
+            Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
+            // The native inline Pop-up Button supplies its own chevrons, selection
+            // checkmark, glass menu, gesture handling and source transition.
+            GlasmioPopUpButton(selected=selected,items=options.map { it.first },
+                onSelected={ id -> if(enabled && id!=selected && options.any { it.first==id }) { tap();onSelect(id) } },
+                label={ id -> options.firstOrNull { it.first==id }?.second ?: emptyLabel },
+                enabled=enabled && options.isNotEmpty())
+        }
     }
 }
 @Composable internal fun CampusGlasmioConfirm(title:String,message:String,confirmLabel:String,destructive:Boolean,
@@ -276,7 +284,7 @@ private val homeOverflowEntries=listOf(
         enabled=enabled,onClick={tap();onClick()},content=content)
 }
 @Composable internal fun CampusGlasmioSettingsHeader(section:String,onBack:()->Unit,onAuthHelp:()->Unit,
-                                                    onOpenMenu:()->Unit,menuOpen:Boolean) {
+                                                    onOpenMenu:()->Unit) {
     val ink=MaterialTheme.colorScheme.onSurface
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
         Text(section.ifBlank{"设置"},modifier=Modifier.padding(horizontal=58.dp),
@@ -285,7 +293,7 @@ private val homeOverflowEntries=listOf(
         if(section=="学校统一身份认证") CampusClearIconButton(onAuthHelp,Modifier.align(Alignment.CenterEnd)) {
             Icon(Icons.Default.Info,"认证错误码说明",tint=ink)
         }
-        if(section.isEmpty() && !menuOpen) CampusClearIconButton(onOpenMenu,Modifier.align(Alignment.CenterEnd)) {
+        if(section.isEmpty()) CampusClearIconButton(onOpenMenu,Modifier.align(Alignment.CenterEnd)) {
             Icon(Icons.Default.Info,"应用菜单",tint=ink)
         }
     }

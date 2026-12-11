@@ -355,7 +355,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 repo.setSchool(id)
                 onDone()
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(_:Exception) { _schoolStatus.value="更换学校失败，请重试。" }
+            catch(_:Exception) { _schoolStatus.value="切换学校失败，请重试。" }
             finally { _schoolBusy.value=false }
         }
     }

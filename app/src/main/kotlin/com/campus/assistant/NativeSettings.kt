@@ -116,6 +116,10 @@ private val appIconVector: ImageVector by lazy {
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true
 ) {
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
+    // Older saved navigation state may still refer to the removed campus subpage.
+    LaunchedEffect(Unit) {
+        if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("","学校") })
+    }
     val section=sectionStack.last()
     var pendingStack by remember { mutableStateOf<List<String>?>(null) }
     var pendingInfoMenu by remember { mutableStateOf(false) }
@@ -284,7 +288,7 @@ private val appIconVector: ImageVector by lazy {
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="更换学校 切换学校 选择学校 常用校区 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 实时教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()},
+            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="切换学校 选择学校 常用校区 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 实时教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()},
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
@@ -299,7 +303,7 @@ private val appIconVector: ImageVector by lazy {
         )
     )
     if(confirmSchoolLogout) SchoolConfirmationCard(
-        title="退出认证并更换学校？",
+        title="退出认证并切换学校？",
         message=if(schoolCandidate=="none") "取消学校选择将退出当前学校认证。是否继续？" else "切换至"+CampusSchools.resolve(schoolCandidate).name+"将退出当前学校认证。是否继续？",
         confirmLabel="退出并切换",panel=panel,ink=ink,muted=muted,
         confirmInk=if(dark) Color(0xFFFF6969) else Color(0xFFCC3434),
@@ -404,16 +408,10 @@ private val appIconVector: ImageVector by lazy {
                         AccountCard(panel,outline) { SchoolListRow(selectedSchool,ink,showCheck=false) }
                     }
                     item(key="school-campus") {
-                        AccountCard(panel,outline) {
-                            Row(Modifier.fillMaxWidth().settingsRowHeight()
-                                .campusClickable(enabled=hasSchool && !schoolBusy) { openSection("常用校区") }
-                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text("常用校区",Modifier.weight(1f),fontSize=16.sp,color=if(hasSchool) ink else muted)
-                                Text(campusLabel,fontSize=14.sp,color=muted)
-                                Spacer(Modifier.width(8.dp))
-                                Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
-                            }
+                        key(selectedSchool.id) {
+                            GeneralChoiceCapsule("常用校区",schoolCampus,availableCampuses,
+                                panel,outline,ink,muted,enabled=hasSchool && !schoolBusy,
+                                emptyLabel=campusLabel,onSelect={vm.campus(it)})
                         }
                     }
                     if(selectedSchool.id=="bupt") {
@@ -433,7 +431,7 @@ private val appIconVector: ImageVector by lazy {
                         Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
-                            Text("更换学校",fontSize=16.sp,color=ink)
+                            Text("切换学校",fontSize=16.sp,color=ink)
                         }
                     }
                 }
@@ -514,19 +512,6 @@ private val appIconVector: ImageVector by lazy {
                             "更换图标需要退出应用。确认后将关闭 Campus Assistant，请从桌面重新打开。",
                             color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=6.dp)
                         )
-                    }
-                }
-                "常用校区" -> item {
-                    if(availableCampuses.isEmpty()) {
-                        Text(if(hasSchool) "该学校的校区列表暂未接入。" else "请先选择学校",color=muted)
-                    } else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                        availableCampuses.forEachIndexed { i,(id,label) ->
-                            if(i>0) HorizontalDivider(color=outline)
-                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable{vm.campus(id)}.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                                Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                if(schoolCampus==id) Icon(Icons.Default.Check,"已选中",tint=ink)
-                            }
-                        }
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
@@ -663,7 +648,7 @@ private val appIconVector: ImageVector by lazy {
         }
         if(glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
             CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},::openInfoMenu,infoMenu.targetState)
+                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},::openInfoMenu)
             }
         } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
@@ -715,7 +700,7 @@ private val appIconVector: ImageVector by lazy {
                 Text("点击此处",Modifier.campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                     color=if(schoolBusy) muted else ink,fontSize=13.sp,
                     textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
-                Text("更换学校",fontSize=13.sp,color=muted)
+                Text("切换学校",fontSize=13.sp,color=muted)
             }
         }
         if(pageSection.isEmpty() && glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal=16.dp,vertical=12.dp)) {
@@ -856,20 +841,25 @@ private val appIconVector: ImageVector by lazy {
 }
 
 
-/** Compact, right-aligned single-choice popup, shared by theme and navigation. */
+/** Shared single-choice control for appearance, theme and school campus. */
 @Composable private fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
-    panel:Color,outline:Color,ink:Color,muted:Color,onSelect:(String)->Unit) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioChoice(label,selected,options,onSelect);return }
+    panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
+    val selectable=enabled && options.isNotEmpty()
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
+        CampusGlasmioChoice(label,selected,options,selectable,emptyLabel,onSelect)
+        return
+    }
     val menu=remember { MutableTransitionState(false) }
+    LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
     val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,
         animationSpec=tween(180,easing=FastOutSlowInEasing),label="choice chevron")
     Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
-            .campusClickable(role=Role.Button) { menu.targetState=!menu.targetState }
+            .campusClickable(enabled=selectable,role=Role.Button) { menu.targetState=!menu.targetState }
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
             verticalAlignment=Alignment.CenterVertically) {
             Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
-            Text(options.firstOrNull { it.first==selected }?.second ?: options.first().second,
+            Text(options.firstOrNull { it.first==selected }?.second ?: emptyLabel,
                 fontSize=14.sp,color=muted)
             Spacer(Modifier.width(7.dp))
             Icon(Icons.Default.KeyboardArrowDown,if(menu.targetState) "收起" else "展开",
@@ -879,7 +869,7 @@ private val appIconVector: ImageVector by lazy {
             Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
                 options.forEach { (id,title) ->
                     Row(Modifier.fillMaxWidth().heightIn(min=46.dp)
-                        .campusClickable(role=Role.Button) {
+                        .campusClickable(enabled=selectable,role=Role.Button) {
                             menu.targetState=false
                             if(id!=selected) onSelect(id)
                         }.padding(horizontal=20.dp,vertical=10.dp),

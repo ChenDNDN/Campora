@@ -1,3 +1,10 @@
+# 1.0.40 Settings popup controls and school wording
+
+- Liquid Glass settings overflow keeps the top-right trigger visible throughout the existing in-window menu. Appearance, theme and campus use the native Glasmio 0.1.6 Pop-up Button with checked selection.
+- Classic campus uses the same choice capsule and dropdown as appearance/theme. Remove the separate campus picker route; migrate a restored legacy navigation stack. Empty campus lists and school changes remain guarded.
+- Both themes use 切换学校 in the school/identity pages and confirmation/error wording; retain authentication, theme confirmation/restart and data persistence behavior.
+- Version 1.0.40/code41; CI and device acceptance pending. Previous 1.0.39 build 48740056128 succeeded.
+
 # 1.0.39 Stable scanner exit and dead resource cleanup
 
 - Liquid Glass home header and bottom bar use visibility-independent system-bar insets, matching the classic theme. Scanner fade and camera behavior remain unchanged; physical-device transition verification pending.
