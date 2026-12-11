@@ -106,6 +106,47 @@ internal fun restartCampusActivity(activity:Activity) {
     }
 }
 
+/** Keep Glasmio's original moving lens, gesture recognition, transforms,
+ * physics, and selected-content sampling plane. Only palette and glyphs
+ * are supplied by the app; neither glyph shape nor tint is route-driven here. */
+@Composable internal fun CampusGlasmioBottomBar(route:String,onBounds:(Rect)->Unit,onSelect:(String)->Unit) {
+    val items=remember { listOf(
+        GlasmioTabItem("home","首页",SfSymbol.House),
+        GlasmioTabItem("schedule","课程表",SfSymbol.SquareStack),
+        GlasmioTabItem("services","更多",SfSymbol.Ellipsis)
+    ) }
+    val expanded=remember { mutableFloatStateOf(0f) }
+    val resolver=remember { GlasmioIconResolver { name ->
+        when(name) {
+            "house","house.fill" -> ClassicTabVectors.get("home",false)
+            "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule",false)
+            "ellipsis" -> ClassicTabVectors.get("services",false)
+            else -> null
+        }
+    } }
+    val colors=LocalGlassColors.current
+    // Opaque and distinct: the stock lens's hidden accent plane supplies
+    // the covered ink, while the ordinary plane uses normal ink. Do not
+    // collapse accent to content or recolor a glyph based on route.
+    val navigationColors=colors.copy(
+        content=if(colors.isDark) Color(0xFFAAAAAF) else Color(0xFF66666B),
+        accent=if(colors.isDark) Color.White else Color.Black
+    )
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=20.dp,vertical=8.dp),
+        contentAlignment=Alignment.Center) {
+        CompositionLocalProvider(
+            LocalCampusHaptics provides false,
+            LocalGlassColors provides navigationColors
+        ) {
+            GlasmioIconProvider(resolver=resolver) {
+                GlasmioNavigationBar(items=items,selectedKey=route,onSelected=onSelect,onReselect=onSelect,
+                    onExpand={},compactProgress=expanded,compactSize=44.dp,
+                    modifier=Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) })
+            }
+        }
+    }
+}
+
 private data class GlassMenuEntry(val route:String,val label:String,val icon:ImageVector)
 
 @Composable internal fun CampusGlasmioHeader(route:String,onMenu:()->Unit,onGo:(String)->Unit) {

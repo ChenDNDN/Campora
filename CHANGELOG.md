@@ -1,3 +1,9 @@
+# 1.0.36 Restore original Glasmio navigation
+
+- Owner requested restoration of original Glasmio 0.1.6 navigation motion, followed by a color-only integration. Removed MaskedGlassNavigation and its obsolete geometry tests; reinstated the published GlasmioNavigationBar without modifying library physics, lens geometry, gestures, or shader. Only the app-local navigation palette and existing classic outline icon resolver are supplied. No app navigation haptic.
+- Normal ink uses opaque gray (light #66666B, dark #AAAAAF); selected/lens accent uses black in light, white in dark. Do not collapse accent into content. The vector resolver is independent of selected route so whole-icon fill cannot jump on route changes. Keep both original upstream rendering planes and their color-filter behavior.
+- Important: Glasmio's native resting selection filter is still upstream-controlled; the exact per-pixel color behavior during all transitions must be verified on a physical device. No claim of an exact independent pixel mask; no fork or custom gesture code. Settings/search/scanner changes from 1.0.35 retained. Fixed signing and package unchanged. CI pending.
+
 # 1.0.35 Liquid Glass refinements
 
 - Liquid Glass navigation uses Glasmio Clear surfaces with one moving capsule geometry and complementary path clips for original/selected icon planes. Route only drives destination/semantics, not glyph tint or fill. No tab haptics. The public stock navigation component is replaced by a host using the same Glasmio material renderer; gesture feel is not identical to the upstream stock component.
