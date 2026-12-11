@@ -64,6 +64,11 @@ internal object SettingsGlyphs {
         moveTo(22f,12f);curveTo(22f,25.3f,2f,25.3f,2f,12f);curveTo(2f,-1.3f,22f,-1.3f,22f,12f)
         moveTo(9f,8f);curveTo(9f,4f,16f,5f,15f,9f);quadTo(14f,11f,12f,12f);lineTo(12f,14f);moveTo(12f,17f);lineTo(12f,17.1f)
     }
+    val terms=glyph("Terms") {
+        moveTo(6f,3f);lineTo(15f,3f);lineTo(20f,8f);lineTo(20f,21f);lineTo(6f,21f);close()
+        moveTo(15f,3f);lineTo(15f,8f);lineTo(20f,8f)
+        moveTo(9f,12f);lineTo(17f,12f);moveTo(9f,16f);lineTo(17f,16f)
+    }
     val code=glyph("Code") {
         moveTo(8f,6f);lineTo(2f,12f);lineTo(8f,18f);moveTo(16f,6f);lineTo(22f,12f);lineTo(16f,18f);moveTo(14f,4f);lineTo(10f,20f)
     }

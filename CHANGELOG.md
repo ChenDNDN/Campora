@@ -1,3 +1,8 @@
+# 1.0.42 Settings overflow terms entry
+
+- Add 使用条款 to the settings top-right overflow in both themes, routing to the existing native terms page. Preserve shared row pitch, horizontal padding, icon gap, card width measurement and symmetric end padding; only one row is added. Home overflow remains unchanged.
+- Extend spacing unit test to cover six rows. Version 1.0.42/code43; CI and device verification pending.
+
 # 1.0.41 Compact SFCompose catalog and settings polish
 
 - Pin official Glasmio v0.1.6 source in a Git submodule, substitute source modules in Gradle, enable official source scanning and retain runtime names. CI checks compact catalog, index, shards and required names in both APK variants and reports sizes.

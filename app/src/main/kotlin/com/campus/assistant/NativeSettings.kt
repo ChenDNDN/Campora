@@ -672,9 +672,10 @@ private val appIconVector: ImageVector by lazy {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
-                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","隐私政策","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
+                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                    FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { infoMenu.targetState=false;openSection("使用条款") }
                     FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私政策") }
                     FloatingMenuRow("开源许可",SettingsGlyphs.code,ink) { infoMenu.targetState=false;openSection("开源许可") }
                     FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true,last=true) { infoMenu.targetState=false;openSection("关于") }
