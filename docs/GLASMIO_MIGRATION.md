@@ -1,3 +1,10 @@
+# 1.0.35 Liquid Glass refinements
+
+- Liquid Glass navigation uses Glasmio Clear surfaces with one moving capsule geometry and complementary path clips for original/selected icon planes. Route only drives destination/semantics, not glyph tint or fill. No tab haptics. The public stock navigation component is replaced by a host using the same Glasmio material renderer; gesture feel is not identical to the upstream stock component.
+- Search X grows as a whole fixed circle, never clipped into a narrowing slot. Opening spring, existing IME close progress. Settings overflow becomes in-window Clear surface with 70dp minimum brand row and content-driven height; single owner of back handling removes it before exiting. Clip settings transition and consume extra back during exit. OS predictive back artifact still requires device validation.
+- New scanner: rounded aperture, top-left close, centered gallery/flash capsule, opaque vertical panel transition; native preview mounts after entry and unmounts before exit. Camera-safe translucent controls, no live camera backdrop sampling. Existing scanner business flows preserved.
+- Classic theme design unchanged. Version 1.0.35 / code 36. Package/signing unchanged. CI and device tests pending.
+
 # 1.0.34 Liquid Glass fixes
 
 - Only Liquid Glass mode: upstream Glasmio Clear diffusion 0; settings header/search use explicit Clear surfaces and stable full-window opaque background recording, independent of IME resizing. Search retains original keyboard-inset close timing and avoids compositing a fading sampled layer. Actual device verification pending.
