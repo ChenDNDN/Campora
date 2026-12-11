@@ -1,3 +1,7 @@
+# 1.0.33 CI retry
+
+PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 does not accept `switchContentDescription` on GlasmioSwitchPreference. Removed unsupported optional argument, retained title and switch callback. Version unchanged; retry unverified.
+
 # 1.0.33 Glasmio theme migration candidate
 
 - Actual Glasmio 0.1.6 upstream, source reference 8cd9a9416a3a57dad41dc43f5d4c4137d9006e13. Replaces custom Haze/AGSL bottom bar, deletes GlassMotion/GlassAgslLens/LiquidGlassBottomNav and their tests. Classic UI remains selectable. Theme labels: 经典 / Liquid Glass. Appearance (system/light/dark) remains independent.

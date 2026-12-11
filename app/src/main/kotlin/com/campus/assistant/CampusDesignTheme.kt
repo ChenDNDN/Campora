@@ -119,7 +119,7 @@ internal fun restartCampusActivity(activity:Activity) {
 @Composable internal fun CampusGlasmioHaptics(checked:Boolean,onChange:(Boolean)->Unit) {
     GlasmioGroupedList {
         GlasmioSwitchPreference(title={Text("触觉反馈")},checked=checked,onCheckedChange=onChange,
-            switchContentDescription="触觉反馈",showTopSeparator=false)
+            showTopSeparator=false)
     }
 }
 @Composable internal fun CampusGlasmioChoice(label:String,selected:String,options:List<Pair<String,String>>,onSelect:(String)->Unit) {
