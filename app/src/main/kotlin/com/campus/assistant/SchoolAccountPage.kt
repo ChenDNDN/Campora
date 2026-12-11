@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.sp
 internal val SchoolRowHeight=SettingsCapsule.smallHeight
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioGroupedList(content=content)
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioGroupedList(modifier=Modifier.campusGlassGroupOutline(),content=content)
     else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {

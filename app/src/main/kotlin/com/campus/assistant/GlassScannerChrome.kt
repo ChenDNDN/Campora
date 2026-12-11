@@ -7,13 +7,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -61,50 +62,47 @@ import androidx.compose.ui.text.font.FontWeight
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun BoxScope.GlassScannerChrome(cameraVisible:Boolean,hasFlash:Boolean,torch:Boolean,
     showActions:Boolean,enabled:Boolean,error:String?,onBack:()->Unit,onGallery:()->Unit,onTorch:()->Unit) {
+    val palette=io.github.neoruaa.glasmio.core.LocalGlassColors.current
+    val colors=if(cameraVisible) io.github.neoruaa.glasmio.core.defaultGlassColors(true) else palette
     val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
-    val fill=if(cameraVisible) Color.Black.copy(alpha=.46f) else MaterialTheme.colorScheme.surface.copy(alpha=.94f)
-    val rim=if(cameraVisible) Color.White.copy(alpha=.23f) else MaterialTheme.colorScheme.outlineVariant
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal=20.dp,vertical=12.dp)
-        .height(52.dp),contentAlignment=Alignment.Center) {
-        Surface(modifier=Modifier.align(Alignment.CenterStart).size(48.dp).border(1.dp,rim,CircleShape),
-            shape=CircleShape,color=fill) {
-            IconButton(onClick=onBack,interactionSource=rememberCampusPressSource()) {
-                Icon(Icons.Default.Close,"关闭扫一扫",tint=ink,modifier=Modifier.size(24.dp))
-            }
+    CompositionLocalProvider(LocalCampusDark provides (cameraVisible || LocalCampusDark.current),
+        io.github.neoruaa.glasmio.core.LocalGlassColors provides colors) {
+        // Same topbar, horizontal inset, vertical center and iconButtonSize as
+        // home navigation. Ignoring-visibility insets keep alignment in immersive mode.
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            io.github.neoruaa.glasmio.ui.GlasmioTopBar(title="扫一扫",
+                modifier=Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
+                navigation={CampusGlassHeaderButton(onBack,camera=cameraVisible) {
+                    Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(24.dp))
+                }})
         }
-        Text("扫一扫",fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=ink)
-    }
-    if(showActions) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-        .background(Brush.verticalGradient(listOf(Color.Transparent,if(cameraVisible) Color.Black.copy(alpha=.60f) else Color.Transparent)))
-        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-        .padding(start=20.dp,end=20.dp,top=28.dp,bottom=24.dp),
-        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        error?.let { Text(it,color=ink,fontSize=13.sp,modifier=Modifier.background(fill,RoundedCornerShape(16.dp)).padding(12.dp)) }
-        if(cameraVisible) Text("将二维码或条形码对准取景框",fontSize=14.sp,color=Color.White.copy(alpha=.86f))
-        val pair=cameraVisible && hasFlash
-        Surface(modifier=Modifier.width(if(pair) 216.dp else 112.dp).height(76.dp).border(1.dp,rim,CircleShape),
-            shape=CircleShape,color=fill) {
-            Row(Modifier.fillMaxSize().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.SpaceEvenly) {
-                GlassScannerAction(ScannerGlyphs.image,"相册",ink,enabled,onGallery,Modifier.weight(1f))
-                if(pair) {
-                    Box(Modifier.width(1.dp).height(32.dp).background(rim))
-                    GlassScannerAction(if(torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
-                        if(torch) "关闭补光" else "补光",ink,enabled,onTorch,Modifier.weight(1f),torch)
-                }
+        if(showActions) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            error?.let { Text(it,color=ink,fontSize=13.sp,modifier=Modifier.background(
+                if(cameraVisible) Color.Black.copy(alpha=.55f) else MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(16.dp)).campusGlassOutline(RoundedCornerShape(16.dp)).padding(10.dp)) }
+            if(cameraVisible) Text("将二维码或条形码对准取景框",fontSize=14.sp,color=Color.White.copy(alpha=.86f))
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                GlassScannerAction(ScannerGlyphs.image,"选择图片",ink,enabled,cameraVisible,false,onGallery)
+                if(cameraVisible && hasFlash) GlassScannerAction(if(torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
+                    if(torch) "关闭手电筒" else "打开手电筒",ink,enabled,true,torch,onTorch)
             }
         }
     }
 }
+
 @Composable private fun GlassScannerAction(icon:ImageVector,label:String,ink:Color,enabled:Boolean,
-    onClick:()->Unit,modifier:Modifier=Modifier,selected:Boolean=false) {
-    Column(modifier.padding(4.dp).fillMaxHeight().background(
-        if(selected) Color.White.copy(alpha=.20f) else Color.Transparent,CircleShape)
-        .campusClickable(enabled=enabled,onClick=onClick),
-        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-        Icon(icon,label,tint=ink.copy(alpha=if(enabled) 1f else .45f),modifier=Modifier.size(25.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label,fontSize=11.sp,color=ink.copy(alpha=if(enabled) 1f else .45f))
+    camera:Boolean,selected:Boolean,onClick:()->Unit) {
+    val tap=rememberCampusGlassHaptic()
+    io.github.neoruaa.glasmio.glass.GlassSurface(
+        modifier=Modifier.size(52.dp).campusGlassOutline(),shape=CircleShape,
+        material=io.github.neoruaa.glasmio.glass.NavigationGlassMaterial.Clear,
+        // Native TextureView is not an ordinary Compose backdrop. Use Clear
+        // material's non-sampling fallback while the camera is showing.
+        sampleBackdrop=!camera,enabled=enabled,
+        navigationSurfaceColor=if(selected) Color.White.copy(alpha=.85f) else null,
+        onClick={tap();onClick()}) {
+        Icon(icon,label,tint=if(selected) Color.Black else ink,modifier=Modifier.size(26.dp))
     }
 }

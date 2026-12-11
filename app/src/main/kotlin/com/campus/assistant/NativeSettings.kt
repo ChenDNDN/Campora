@@ -684,7 +684,7 @@ private val appIconVector: ImageVector by lazy {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
-                CampusOverflowMenu(infoMenu,belowTrigger=true) {
+                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","隐私说明","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                     FloatingMenuRow("隐私说明",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私说明") }
@@ -822,7 +822,7 @@ private val appIconVector: ImageVector by lazy {
 
 @Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
     if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
-        io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+        io.github.neoruaa.glasmio.ui.GlasmioGroupedList(modifier=Modifier.campusGlassGroupOutline()) {
             entries.forEachIndexed { i,e ->
                 val tap=rememberCampusGlassHaptic()
                 io.github.neoruaa.glasmio.ui.GlasmioListRow(title=e.title,subtitle=e.sub.ifBlank { null },detail=e.trailing.ifBlank { null },

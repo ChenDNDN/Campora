@@ -216,6 +216,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val focusManager = LocalFocusManager.current
     val drawerWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
     var drawerProgress by rememberSaveable { mutableStateOf(0f) }
+    var glassOverflowOpen by remember { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val settingsVisibility=remember { MutableTransitionState(settingsOpen) }
     settingsVisibility.targetState=settingsOpen
@@ -242,6 +243,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
     fun go(key:String) {
+        glassOverflowOpen=false
         if(key=="scanner") {
             settleDrawer(false)
             focusManager.clearFocus(force=true)
@@ -288,8 +290,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val menuProgress=drawerProgress
         val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-             .pointerInput(settingsShowing,scannerShowing,drawerWidthPx,glassMode) {
-                if(!settingsShowing && !scannerShowing) awaitEachGesture {
+             .pointerInput(settingsShowing,scannerShowing,drawerWidthPx,glassMode,glassOverflowOpen) {
+                if(!settingsShowing && !scannerShowing && !glassOverflowOpen) awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                     // This ancestor observes Initial before descendants. Reserve the entire
                     // glass capsule for its own gesture, but only while the drawer is closed.
@@ -406,25 +408,30 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     },overlay={
                     if(glassMode) {
-                        if(!scannerShowing || !scannerVisibility.isIdle) CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
+                        CampusGlasmioHeader(route,onMenu={glassOverflowOpen=false;settleDrawer(true)},onOverflow={glassOverflowOpen=true},menuOpen=glassOverflowOpen)
                     } else CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
-                    if(!glassMode || !scannerShowing || !scannerVisibility.isIdle) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         CampusBottomNav(activeTab,{ glassBounds=it }) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }
+                    }
+                    if(glassMode && glassOverflowOpen && !scannerShowing && !settingsShowing && menuProgress==0f) {
+                        val top=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+5.dp
+                        CampusGlasmioHomeMenu(top,{glassOverflowOpen=false},::go)
                     }
                     })
                 })
             if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsShowing && !scannerShowing && menuProgress==0f) {
+            BackHandler(enabled=!settingsShowing && !scannerShowing && menuProgress==0f && !glassOverflowOpen) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
                 else if(activeTab!="home") switchTab("home")
                 else activity?.moveTaskToBack(true)
             }
             BackHandler(enabled=menuProgress>0f && !settingsShowing && !scannerShowing) { settleDrawer(false) }
+            BackHandler(enabled=glassMode && glassOverflowOpen && !scannerShowing && !settingsShowing) { glassOverflowOpen=false }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
             BackHandler(enabled=glassMode && settingsShowing && !settingsOpen && !scannerShowing) { }
             AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize().then(if(glassMode) Modifier.clipToBounds() else Modifier),
@@ -440,13 +447,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
             }
             if(glassMode) {
-                // No cross-fade of a live Android TextureView with recorded glass.
-                // Opaque camera root is outside the page sampling host, and only
-                // the preview inside it animates from black when ready.
+                // Same 220ms classic fade, but keep live TextureView out of the
+                // transitioning glass layer until the panel has settled.
                 if(scannerShowing) Box(Modifier.fillMaxSize().zIndex(9f).pointerInput(Unit) { detectTapGestures { } })
                 AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
-                    enter=slideInVertically(tween(330,easing=FastOutSlowInEasing)){it},
-                    exit=slideOutVertically(tween(270,easing=FastOutSlowInEasing)){it}) {
+                    enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
+                    exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
                     Box(Modifier.fillMaxSize().background(Color.Black)) {
                         CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,previewAllowed=scannerOpen && scannerVisibility.isIdle)
                     }

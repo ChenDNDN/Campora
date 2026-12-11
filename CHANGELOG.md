@@ -1,3 +1,10 @@
+# 1.0.37 Overflow layout, scanner positioning, and glass outlines
+
+- Both themes' home/settings overflow use common 24dp icon slots, 60dp center pitch (scales with font scale), 10dp extra first/last edge inset, measured label width, and edge-inclusive pressed backgrounds. The final version row uses the same pitch as all other rows; the title and subtitle are centered in the slot. Glass home popup now uses the same in-window panel as settings so native popup content insets cannot leave dead edge strips; its former Glasmio menu morph is replaced by the existing in-window reveal. The stock Glasmio navigation bar and its optical/gesture pipeline are unchanged.
+- Liquid Glass scanner: 220ms fade both ways as classic; gallery left/torch right 52dp, shared GlasmioTopBar and shared leading button size/geometry with home, back arrow. Camera preview still mounted after enter and removed before exit; live TextureView is excluded from sampled glass and controls use camera-safe non-sampling fallback.
+- Shared closed-contour outline in light/dark for app-owned Clear icon buttons/search/menu/drawer footer, card/group/settings capsule, external action and scanner controls. Native Glasmio navigation and library internal components keep their own renderer outlines. No device-side visual proof yet; verify all screens, theme modes, press edges, camera contrast, system insets and animations on target phone.
+- Version 1.0.37 / code 38; signing/package/SDK unchanged. CI pending.
+
 # 1.0.36 Restore original Glasmio navigation
 
 - Owner requested restoration of original Glasmio 0.1.6 navigation motion, followed by a color-only integration. Removed MaskedGlassNavigation and its obsolete geometry tests; reinstated the published GlasmioNavigationBar without modifying library physics, lens geometry, gestures, or shader. Only the app-local navigation palette and existing classic outline icon resolver are supplied. No app navigation haptic.

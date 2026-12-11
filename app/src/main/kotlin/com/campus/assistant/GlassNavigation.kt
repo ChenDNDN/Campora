@@ -211,7 +211,7 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
             Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
                 .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
                 contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
-            CampusOverflowMenu(menuState) {
+            CampusOverflowMenu(menuState,menuWidth=campusOverflowWidth(listOf("扫一扫","教务学习","校园生活","个人中心","设置"))) {
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {
                     menuState.targetState=false;onGo("scanner")
                 }
@@ -298,7 +298,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 alpha=p
             }.padding(padding)) {
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
-                    Column(Modifier.width(menuWidth)
+                    Column(Modifier.widthIn(max=menuWidth).width(menuWidth)
                         .campusShadow(CampusElevation.Menu,corner)
                         .clip(shape).background(panel).border(.5.dp,outline,shape),content=content)
                 }
@@ -308,25 +308,31 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
 }
 @Composable internal fun FloatingMenuRow(
     label:String,icon:ImageVector,ink:Color,subtitle:String="",brandLogo:Boolean=false,
-    first:Boolean=false,last:Boolean=false,onClick:()->Unit
+    first:Boolean=false,last:Boolean=false,interactive:Boolean=LocalOverflowInteractive.current,onClick:()->Unit
 ) {
     val interaction=rememberCampusPressSource()
     val pressed by interaction.collectIsPressedAsState()
-    val enabled=LocalOverflowInteractive.current
-    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-    Row(Modifier.fillMaxWidth()
-        .background(if(pressed) (if(dark) Color.White else Color.Black).copy(alpha=0.09f) else Color.Transparent)
-        .clickable(enabled=enabled,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
-        .padding(top=if(first) 8.dp else 0.dp,bottom=if(last) 8.dp else 0.dp)
-        .heightIn(min=48.dp).padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+    val dark=LocalCampusDark.current
+    val pitch=campusOverflowPitch()
+    val edge=CampusOverflowMetrics.edge
+    val top=if(first) edge else 0.dp
+    val bottom=if(last) edge else 0.dp
+    // Put edge padding INSIDE the pressable/painted row. Parent clips the
+    // highlight to the card contour; no unpainted stripe at either end.
+    Row(Modifier.fillMaxWidth().height(pitch+top+bottom)
+        .background(if(pressed && interactive) (if(dark) Color.White else Color.Black).copy(alpha=0.10f) else Color.Transparent)
+        .clickable(enabled=interactive,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
+        .padding(top=top,bottom=bottom)
+        .padding(horizontal=CampusOverflowMetrics.horizontal),verticalAlignment=Alignment.CenterVertically) {
         if(brandLogo) Icon(androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher_monochrome),null,
-            tint=if(dark) Color.White else Color.Black,modifier=Modifier.size(28.dp))
-        else Icon(icon,null,tint=ink,modifier=Modifier.size(21.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+            tint=ink,modifier=Modifier.size(CampusOverflowMetrics.iconSize))
+        else Icon(icon,null,tint=ink,modifier=Modifier.size(CampusOverflowMetrics.iconSize))
+        Spacer(Modifier.width(CampusOverflowMetrics.iconGap))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center) {
             Text(label,color=ink,fontSize=17.sp,fontWeight=FontWeight.Medium,
                 maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if(subtitle.isNotEmpty()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=14.sp)
+            if(subtitle.isNotEmpty()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize=14.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
@@ -401,7 +407,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             if(glass) {
                 val tap=rememberCampusGlassHaptic()
-                io.github.neoruaa.glasmio.glass.GlassSurface(modifier=Modifier.height(52.dp),shape=CircleShape,
+                io.github.neoruaa.glasmio.glass.GlassSurface(modifier=Modifier.height(52.dp).campusGlassOutline(),shape=CircleShape,
                     material=io.github.neoruaa.glasmio.glass.NavigationGlassMaterial.Clear,enabled=footerEnabled,
                     onClick={tap();onClose()}) {
                     Row(Modifier.padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
