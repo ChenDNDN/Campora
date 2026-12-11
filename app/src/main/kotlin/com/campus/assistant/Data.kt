@@ -95,6 +95,8 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")]=value }
     }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    internal val navigationStyle = context.settings.data.map { MainNavigationStyle.fromId(it[stringPreferencesKey("navigation_style")]) }
+    internal suspend fun setNavigationStyle(value:MainNavigationStyle) { context.settings.edit { it[stringPreferencesKey("navigation_style")]=value.id } }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
@@ -363,6 +365,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
         CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
     }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"")
+    internal val navigationStyle = repo.navigationStyle.stateIn(viewModelScope,SharingStarted.Eagerly,MainNavigationStyle.CLASSIC)
+    internal fun navigationStyle(value:MainNavigationStyle) = run { repo.setNavigationStyle(value) }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)

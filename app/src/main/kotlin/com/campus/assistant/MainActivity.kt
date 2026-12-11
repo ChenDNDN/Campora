@@ -190,6 +190,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val campus by vm.campus.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
+    val navigationStyle by vm.navigationStyle.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberNavController()
@@ -389,7 +390,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         onGo=::go
                     )
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        CampusBottomNav(activeTab) { key ->
+                        CampusBottomNav(activeTab,navigationStyle) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }

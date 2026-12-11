@@ -210,7 +210,7 @@ private val appIconVector: ImageVector by lazy {
     val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
     val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
     val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
-    val modeLabel=when(mode) {"dark"->"深色";"light"->"浅色";else->"跟随系统"}
+    val navigationStyle by vm.navigationStyle.collectAsStateWithLifecycle()
     fun back() {
         pendingInfoMenu=false
         pendingStack=null
@@ -282,9 +282,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
-            SettingEntry("触觉反馈",SettingsGlyphs.vibration,keywords="震动 振动 haptic",checked=hapticsEnabled){vm.haptics(!hapticsEnabled)},
-            SettingEntry("外观",SettingsGlyphs.appearance,trailing=modeLabel){openSection("外观")},
-            SettingEntry("应用图标",appIconVector,trailing=appIcon.label,keywords="桌面图标 图标 App Icon 切换 深色 浅色"){openSection("应用图标")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 主题 系统 深色 浅色 主页面导航 导航样式 液态玻璃 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
@@ -433,13 +431,36 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                 }
-                "外观" -> item {
-                    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                        listOf("system" to "跟随系统","light" to "浅色","dark" to "深色").forEachIndexed { i,(id,label) ->
-                            if(i>0) HorizontalDivider(color=outline)
-                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable{vm.theme(id)}.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                                Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                if(mode==id) Icon(Icons.Default.Check,"已选中",tint=ink)
+                "常规" -> {
+                    item(key="general-haptics") {
+                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                            .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
+                                indication=LocalIndication.current,onValueChange={vm.haptics(it)})
+                            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            Text("触觉反馈",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                            CampusToggle(hapticsEnabled)
+                        }
+                    }
+                    item(key="general-appearance") {
+                        GeneralChoiceCapsule("外观",mode,
+                            listOf("system" to "系统","light" to "浅色","dark" to "深色"),
+                            panel,outline,ink,muted,onSelect={vm.theme(it)})
+                    }
+                    item(key="general-navigation") {
+                        GeneralChoiceCapsule("主页面导航",navigationStyle.id,
+                            MainNavigationStyle.entries.map { it.id to it.label },
+                            panel,outline,ink,muted,onSelect={vm.navigationStyle(MainNavigationStyle.fromId(it))})
+                    }
+                    item(key="general-icon") {
+                        AccountCard(panel,outline) {
+                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("应用图标") }
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("应用图标",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                Text(appIcon.label,fontSize=14.sp,color=muted)
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
                             }
                         }
                     }
@@ -781,6 +802,43 @@ private val appIconVector: ImageVector by lazy {
                 Spacer(Modifier.width(7.dp))
                 if(e.checked!=null) CampusToggle(e.checked)
                 else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+
+/** Compact, right-aligned single-choice popup, shared by theme and navigation. */
+@Composable private fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
+    panel:Color,outline:Color,ink:Color,muted:Color,onSelect:(String)->Unit) {
+    val menu=remember { MutableTransitionState(false) }
+    val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,
+        animationSpec=tween(180,easing=FastOutSlowInEasing),label="choice chevron")
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+            .campusClickable(role=Role.Button) { menu.targetState=!menu.targetState }
+            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+            verticalAlignment=Alignment.CenterVertically) {
+            Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
+            Text(options.firstOrNull { it.first==selected }?.second ?: options.first().second,
+                fontSize=14.sp,color=muted)
+            Spacer(Modifier.width(7.dp))
+            Icon(Icons.Default.KeyboardArrowDown,if(menu.targetState) "收起" else "展开",
+                tint=muted,modifier=Modifier.size(20.dp).graphicsLayer { rotationZ=angle })
+        }
+        CampusOverflowMenu(menu,belowTrigger=true,menuWidth=196.dp) {
+            Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
+                options.forEach { (id,title) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min=46.dp)
+                        .campusClickable(role=Role.Button) {
+                            menu.targetState=false
+                            if(id!=selected) onSelect(id)
+                        }.padding(horizontal=20.dp,vertical=10.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text(title,Modifier.weight(1f),fontSize=16.sp,color=ink)
+                        if(id==selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(20.dp))
+                    }
+                }
             }
         }
     }

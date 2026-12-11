@@ -263,7 +263,8 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
 }
 
 @Composable internal fun CampusOverflowMenu(
-    state:MutableTransitionState<Boolean>,belowTrigger:Boolean=false,content:@Composable ColumnScope.()->Unit
+    state:MutableTransitionState<Boolean>,belowTrigger:Boolean=false,
+    menuWidth:Dp=if(belowTrigger) 254.dp else 200.dp,content:@Composable ColumnScope.()->Unit
 ) {
     val transition=updateTransition(state,label="floating overflow")
     val reveal by transition.animateFloat(
@@ -297,7 +298,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 alpha=p
             }.padding(padding)) {
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
-                    Column(Modifier.width(if(belowTrigger) 254.dp else 200.dp)
+                    Column(Modifier.width(menuWidth)
                         .campusShadow(CampusElevation.Menu,corner)
                         .clip(shape).background(panel).border(.5.dp,outline,shape),content=content)
                 }

@@ -19,6 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,15 +65,13 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
                 when(school.id) {
                     "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),
                         contentDescription=school.name+"校徽",
-                        modifier=if(dark) Modifier.fillMaxSize().drawBehind {
+                        modifier=Modifier.fillMaxSize().drawBehind {
                             // The vector's outer crest radius is 44 in a 96-unit viewport.
                             // Fill only inside the crest, not the surrounding transparent margin.
                             drawCircle(Color.White,radius=size.minDimension*(43.5f/96f))
-                        } else Modifier.fillMaxSize().background(Color.White).padding(3.dp),
+                        },
                         contentScale=ContentScale.Fit)
-                    "tust" -> Icon(painterResource(R.drawable.school_emblem_tust),
-                        contentDescription=school.name+"校徽",tint=Color(0xFF17366A),
-                        modifier=Modifier.fillMaxSize().background(Color.White).padding(3.dp))
+                    "tust" -> TustIdentityEmblem(school.name+"校徽")
                     else -> Box(Modifier.fillMaxSize().background(if(dark) panel else Color.White),
                         contentAlignment=Alignment.Center) {
                         Icon(Icons.Default.Home,school.name,tint=if(dark) ink else Color(0xFF555555),modifier=Modifier.size(46.dp))
@@ -78,6 +81,33 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
             Text(school.name,fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink,textAlign=TextAlign.Center)
             if(busy) CircularProgressIndicator(Modifier.size(22.dp))
         }
+}
+
+/** Match the BUPT vector's 88/96 visible diameter inside the 82dp header.
+ * The PNG is an alpha mask; crop only fully transparent outer padding. */
+@Composable private fun TustIdentityEmblem(description:String) {
+    val resources=LocalContext.current.resources
+    val emblem=remember(resources) {
+        val bitmap=BitmapFactory.decodeResource(resources,R.drawable.school_emblem_tust,
+            BitmapFactory.Options().apply { inScaled=false })
+        val pixels=IntArray(bitmap.width*bitmap.height)
+        bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+        var left=bitmap.width; var right=-1
+        var top=bitmap.height; var bottom=-1
+        for(y in 0 until bitmap.height) for(x in 0 until bitmap.width) {
+            if((pixels[y*bitmap.width+x] ushr 24)>16) {
+                left=minOf(left,x);right=maxOf(right,x)
+                top=minOf(top,y);bottom=maxOf(bottom,y)
+            }
+        }
+        (if(right>=left && bottom>=top)
+            Bitmap.createBitmap(bitmap,left,top,right-left+1,bottom-top+1) else bitmap).asImageBitmap()
+    }
+    Image(emblem,contentDescription=description,
+        colorFilter=ColorFilter.tint(Color(0xFF17366A)),
+        modifier=Modifier.size(75.17.dp).clip(CircleShape).drawBehind {
+            drawCircle(Color.White,radius=size.minDimension*(43.5f/44f)/2f)
+        },contentScale=ContentScale.Fit)
 }
 
 @Composable internal fun SchoolIdentityPage(
