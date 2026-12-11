@@ -1,3 +1,11 @@
+# 1.1.2 (versionCode 48)
+
+- School authentication footer is a normal child of the scrollable form, bottom-aligned only when enough viewport space remains. It never overlays inputs or the submit button; preserves selected school and existing drafts.
+- Reorganize authentication diagnostics into six titled sections, with current error, cause and actionable guidance; retain all existing wire codes and redaction.
+- Remove the Campus Assistant brand row from settings overflow (About remains in settings). Remove account identifier display and manual profile refresh, retain automatic foreground refresh and QQ authorization behavior.
+- Prefer optional highest-resolution authorized QQ avatar field, fall back to known fields and retain previous valid URL when omitted; request original image size. No new permissions or QQ-number lookups.
+- Fixed signing unchanged; CI and device verification pending.
+
 # 1.1.1 (versionCode 47)
 
 - Replace the application-wide Liquid Glass theme with a tab-bar-only choice. Classic pages, settings, menus, scanner and authentication remain Material3; retain the original Glasmio bottom bar and legacy preference migration. No restart for tab style changes.

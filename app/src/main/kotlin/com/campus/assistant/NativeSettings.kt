@@ -56,10 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,47 +64,6 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
 private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
-
-private val appIconVector: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "AppIconSetting",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.9f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(7.5f, 3.5f)
-            lineTo(16.5f, 3.5f)
-            quadTo(20.5f, 3.5f, 20.5f, 7.5f)
-            lineTo(20.5f, 16.5f)
-            quadTo(20.5f, 20.5f, 16.5f, 20.5f)
-            lineTo(7.5f, 20.5f)
-            quadTo(3.5f, 20.5f, 3.5f, 16.5f)
-            lineTo(3.5f, 7.5f)
-            quadTo(3.5f, 3.5f, 7.5f, 3.5f)
-            close()
-        }
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.9f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            moveTo(12f, 8.2f)
-            curveTo(9.9f, 8.2f, 8.2f, 9.9f, 8.2f, 12f)
-            curveTo(8.2f, 14.1f, 9.9f, 15.8f, 12f, 15.8f)
-            curveTo(14.1f, 15.8f, 15.8f, 14.1f, 15.8f, 12f)
-            curveTo(15.8f, 9.9f, 14.1f, 8.2f, 12f, 8.2f)
-            close()
-        }
-    }.build()
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
@@ -352,18 +308,25 @@ private val appIconVector: ImageVector by lazy {
         }
         if(legalAsset!=null) {
             LegalWebPage(legalAsset,dark,open,Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom))
-        } else LazyColumn(
+        } else BoxWithConstraints(Modifier.fillMaxSize()) {
+        // A minimum only: when the IME or a large font reduces the viewport,
+        // the form and footer may grow beyond it and scroll as one item.
+        val authMinHeight=(maxHeight-safeTop-80.dp-safeBottom-24.dp).coerceAtLeast(0.dp)
+        LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker) 40.dp else 16.dp,top=safeTop+80.dp,
-                bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker || (pageSection=="学校统一身份认证" && hasSchool)) 105.dp else 24.dp),
+                bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
-                "学校统一身份认证" -> item {
+                "学校统一身份认证" -> item(key="school-auth-form") {
+                    Column(Modifier.fillMaxWidth().heightIn(min=authMinHeight),
+                        verticalArrangement=Arrangement.SpaceBetween) {
+                    Column(Modifier.fillMaxWidth()) {
                     if(!hasSchool) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -379,18 +342,51 @@ private val appIconVector: ImageVector by lazy {
                         SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
                             onForget={vm.forgetSchoolIdentity()})
                     }
+                    }
+                    if(hasSchool) Row(Modifier.fillMaxWidth().padding(top=24.dp),
+                        horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+                        Text("点击此处",Modifier.campusClickable(enabled=!schoolBusy && pageSection==section,role=Role.Button) {
+                            openSchoolPicker()
+                        }.padding(vertical=8.dp),color=if(schoolBusy) muted else ink,fontSize=13.sp,
+                            textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
+                        Text("切换学校",fontSize=13.sp,color=muted)
+                    }
+                    }
                 }
                 "认证错误码说明" -> {
-                    schoolErrorGroups.forEach { (prefix,entries) ->
-                        item(key="auth-error-group-"+prefix) {
-                            Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                                entries.forEachIndexed { index,entry ->
-                                    if(index>0) HorizontalDivider(Modifier.padding(horizontal=SettingsCapsule.horizontal),color=outline)
-                                    Column(Modifier.fillMaxWidth().settingsRowHeight(large=true)
-                                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical)) {
-                                        Text(entry.key,fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(entry.value,fontSize=14.sp,color=muted)
+                    item(key="auth-error-intro") {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                            Text("认证遇到问题？",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                            Text("按下方分类查看原因和处理建议。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
+                            val currentCode=schoolErrorCode(schoolStatus)
+                            if(currentCode!=null) {
+                                Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp),
+                                    verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                    Text("当前错误",fontSize=13.sp,color=muted)
+                                    Text(currentCode,fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                                    Text(schoolErrorCatalog.getValue(currentCode),fontSize=15.sp,color=ink)
+                                    Text("处理建议："+schoolErrorAdvice(currentCode),fontSize=14.sp,color=muted)
+                                }
+                            }
+                            Text("反馈时只需提供错误码、学校和发生步骤。请勿发送学工号、密码、验证码、票据或完整登录链接。",fontSize=13.sp,color=muted)
+                        }
+                    }
+                    schoolErrorSections.forEach { group ->
+                        item(key="auth-error-group-"+group.id) {
+                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                Text(group.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink,
+                                    modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
+                                Text(group.summary,fontSize=13.sp,color=muted,
+                                    modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
+                                Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                                    group.codes.forEachIndexed { index,code ->
+                                        if(index>0) HorizontalDivider(Modifier.padding(horizontal=SettingsCapsule.horizontal),color=outline)
+                                        Column(Modifier.fillMaxWidth().padding(horizontal=SettingsCapsule.horizontal,vertical=14.dp),
+                                            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                            Text(code,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                                            Text(schoolErrorCatalog.getValue(code),fontSize=14.sp,color=ink)
+                                            Text("处理建议："+schoolErrorAdvice(code),fontSize=13.sp,color=muted)
+                                        }
                                     }
                                 }
                             }
@@ -579,6 +575,7 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
+        }
         },overlay={
         if(schoolPicker) {
             var pressedLetter by remember { mutableStateOf<Char?>(null) }
@@ -660,13 +657,12 @@ private val appIconVector: ImageVector by lazy {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
-                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
+                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                     FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { infoMenu.targetState=false;openSection("使用条款") }
                     FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私政策") }
-                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink) { infoMenu.targetState=false;openSection("开源许可") }
-                    FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true,last=true) { infoMenu.targetState=false;openSection("关于") }
+                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink,last=true) { infoMenu.targetState=false;openSection("开源许可") }
                 }
             }
         }
@@ -684,15 +680,6 @@ private val appIconVector: ImageVector by lazy {
                     if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=confirmInk,strokeWidth=2.dp)
                     else Text("确认",fontSize=17.sp,color=if(canConfirm) confirmInk else muted.copy(alpha=.5f))
                 }
-            }
-        }
-        if(pageSection=="学校统一身份认证" && hasSchool) {
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().background(bg)
-                .padding(bottom=24.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text("点击此处",Modifier.campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
-                    color=if(schoolBusy) muted else ink,fontSize=13.sp,
-                    textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
-                Text("切换学校",fontSize=13.sp,color=muted)
             }
         }
         if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()

@@ -24,4 +24,11 @@ class SchoolAuthDiagnosticsTest {
         assertTrue(schoolNetworkMessage("AUTH-NET",javax.net.ssl.SSLException("secret")).contains("TLS"))
         assertFalse(schoolNetworkMessage("AUTH-NET",javax.net.ssl.SSLException("secret")).contains("secret"))
     }
+    @Test fun presentationSectionsCoverEachCodeExactlyOnce() {
+        val codes=schoolErrorSections.flatMap { it.codes }
+        assertEquals(schoolErrorCatalog.keys,codes.toSet())
+        assertEquals(schoolErrorCatalog.size,codes.size)
+        assertEquals(6,schoolErrorSections.size)
+        assertTrue(codes.all { schoolErrorAdvice(it).isNotBlank() })
+    }
 }

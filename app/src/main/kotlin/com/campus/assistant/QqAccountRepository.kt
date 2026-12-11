@@ -38,6 +38,11 @@ internal object QqSessionRules {
         return now+seconds*1000L
     }
     fun remainingSeconds(now:Long,expires:Long):Long = if(now<0 || expires<=now) 0 else (expires-now)/1000L
+    // Prefer the largest authorized QQ image; do not derive a QQ number or
+    // rewrite CDN paths. The optional high-resolution field may be absent.
+    fun bestAvatar(fields:(String)->String):String? =
+        listOf("figureurl_qq","figureurl_qq_2","figureurl_qq_1","figureurl_2","figureurl_1","figureurl")
+            .firstNotNullOfOrNull { avatar(fields(it)) }
     fun avatar(raw:String):String? = runCatching {
         val u=URI(raw)
         val host=u.host?.lowercase() ?: return null
@@ -234,21 +239,20 @@ internal class QqAccountRepository(context:Context,private val scope:CoroutineSc
             val callback=listener(id,{ j ->
                 val ret=j.optInt("ret",-1)
                 if(ret==0) {
-                    val avatar=listOf("figureurl_qq_2","figureurl_qq_1","figureurl_2","figureurl_1")
-                        .firstNotNullOfOrNull { QqSessionRules.avatar(j.optString(it)) }
+                    val avatar=QqSessionRules.bestAvatar { j.optString(it) } ?: current.profile.avatar
                     val next=QqSession(QqProfile(current.profile.openId,j.optString("nickname").take(128),avatar),current.token,current.expires)
                     store.save(next);session=next
                     _state.value=_state.value.copy(profile=next.profile)
                     done("")
                 } else if(ret in setOf(100013,100014,100015,100016)) {
                     expire()
-                } else done("QQ 资料获取失败（错误码 "+ret+"），可刷新或重新登录")
+                } else done("QQ 资料获取失败（错误码 "+ret+"），可稍后自动重试或重新登录")
             },{ reason -> ++generation;done(reason+"；本机授权状态保留") })
             profileListener=callback
             userInfo=UserInfo(app,t.getQQToken())
-            startTimeout(id,30,"QQ 资料获取超时，可稍后刷新")
+            startTimeout(id,30,"QQ 资料获取超时，可稍后自动重试")
             userInfo!!.getUserInfo(callback)
-        } catch(_:Exception) { ++generation;done("QQ 资料获取失败，可稍后刷新") }
+        } catch(_:Exception) { ++generation;done("QQ 资料获取失败，可稍后自动重试") }
     }
     fun logout(withdraw:Boolean=false):Boolean {
         ++generation;expiryJob?.cancel();expiryJob=null;timeout?.cancel();timeout=null

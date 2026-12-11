@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
+import coil3.size.Size
 import androidx.compose.ui.platform.LocalContext
 
 /** Independent app account. School identity and school sessions are never read here. */
@@ -41,7 +42,7 @@ import androidx.compose.ui.platform.LocalContext
             Box(Modifier.size(82.dp).clip(CircleShape).background(panel),contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.Person,null,tint=ink,modifier=Modifier.size(46.dp))
                 if(profile?.avatar!=null) AsyncImage(
-                    model=ImageRequest.Builder(context).data(profile.avatar).diskCachePolicy(CachePolicy.DISABLED)
+                    model=ImageRequest.Builder(context).data(profile.avatar).size(Size.ORIGINAL).diskCachePolicy(CachePolicy.DISABLED)
                         .memoryCachePolicy(CachePolicy.DISABLED).build(),contentDescription="QQ 头像",
                     modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             }
@@ -62,13 +63,7 @@ import androidx.compose.ui.platform.LocalContext
                     Text("登录方式",Modifier.weight(1f),fontSize=16.sp,color=ink)
                     Text("QQ",fontSize=16.sp,color=muted)
                 }
-                HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
-                Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                    Text("账户标识",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                    Text(profile.openId.take(4)+"••••"+profile.openId.takeLast(4),fontSize=14.sp,color=muted)
-                }
-            }
-            QqPageButton("刷新账户资料",!state.busy,onClick=repo::refresh)
+             }
             QqPageButton("切换 QQ 账户",!state.busy && activity!=null) { confirmation="switch" }
             QqPageButton("退出登录",!state.busy,destructive=true) { confirmation="logout" }
         }

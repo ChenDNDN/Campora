@@ -126,7 +126,9 @@ internal class SchoolLoginDraft {
                 verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Text("错误码："+code,Modifier.fillMaxWidth(),color=muted,fontSize=14.sp,
                     textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                Text("请到页面右上角查看错误码详情",Modifier.fillMaxWidth(),color=muted,fontSize=13.sp,
+                Text(schoolErrorCatalog.getValue(code),Modifier.fillMaxWidth(),color=muted,fontSize=13.sp,
+                    textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                Text("请到页面右上角查看处理建议",Modifier.fillMaxWidth(),color=muted,fontSize=13.sp,
                     textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
         }

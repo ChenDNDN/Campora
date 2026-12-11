@@ -57,3 +57,39 @@ internal fun schoolErrorCode(status:String):String? {
 /** Group by the first code segment, not by individual network subtypes. */
 internal val schoolErrorGroups:Map<String,List<Map.Entry<String,String>>> =
     schoolErrorCatalog.entries.groupBy { it.key.substringBefore('-') }
+
+
+/** Presentation groups are intentionally independent of the wire-code prefixes. */
+internal data class SchoolErrorSection(val id:String,val title:String,val summary:String,val codes:List<String>)
+internal val schoolErrorSections:List<SchoolErrorSection> = listOf(
+    SchoolErrorSection("network","01  网络与连接","适用于登录、票据校验及二次验证各阶段。",schoolErrorCatalog.keys.filter { code ->
+        code.substringAfterLast('-') in setOf("DNS","TIMEOUT","TLS","CONNECT","IO","INTERNAL")
+    }),
+    SchoolErrorSection("bupt-login","02  北京邮电大学 · 登录","账号、密码、登录页面及学校签发票据。",listOf("LOGIN-01","LOGIN-02","LOGIN-03","LOGIN-04","LOGIN-05")),
+    SchoolErrorSection("cas","03  学校票据与身份校验","CAS 回调、学校身份响应和授权属性。",listOf("CAS-02","CAS-03","CAS-04","CAS-05")),
+    SchoolErrorSection("tust-login","04  天津科技大学 · 登录","登录表单、跳转安全与个人中心。",listOf("TUST-01","TUST-02","TUST-03","TUST-04","TUST-07","TUST-08","TUST-HTTP")),
+    SchoolErrorSection("tust-second","05  天津科技大学 · 二次认证","图片验证码、短信、动态口令和会话有效期。",listOf("TUST-05","TUST-06","TUST-09","TUST-10","TUST-11","TUST-SMS")),
+    SchoolErrorSection("local","06  本机存储与其他","本机加密保存、回调配置及其他异常。",listOf("STORE-01","AUTH-OTHER"))
+)
+internal fun schoolErrorAdvice(code:String):String = when(code.substringAfterLast('-')) {
+    "DNS" -> "检查网络、校园网接入与域名解析；确认官方认证网页能否打开。"
+    "TIMEOUT","CONNECT","IO" -> "切换可用网络，确认学校服务正常后稍候重试。"
+    "TLS" -> "核对系统日期、时间和网络；不要关闭证书验证或安装不可信证书。"
+    "INTERNAL" -> "重试一次；若持续出现，反馈错误码和操作步骤。"
+    else -> when(code) {
+        "LOGIN-01","CAS-02","TUST-HTTP" -> "在浏览器检查学校官方服务是否可用；服务异常时稍后再试。"
+        "LOGIN-02","TUST-04" -> "改用学校官方登录页，并反馈页面变更问题。"
+        "LOGIN-03","LOGIN-05" -> "核对学工号、密码及官方登录结果；若需要额外验证，请使用学校官方页面。"
+        "LOGIN-04","TUST-01","TUST-02" -> "在官方页面完成认证；不要绕过地址或安全校验。"
+        "CAS-03","TUST-03" -> "确认学校服务正常；若仍出现，请反馈错误码，不要提交完整响应。"
+        "CAS-04","TUST-07" -> "退出当前认证流程，重新从账号登录开始。"
+        "CAS-05","TUST-08" -> "确认学校账号信息完整；若官方页面正常而应用仍失败，请反馈。"
+        "TUST-05","TUST-06" -> "使用学校官方页面完成当前不支持的验证方式。"
+        "TUST-09" -> "返回账号登录，重新发起二次认证。"
+        "TUST-10" -> "至少等待一分钟，并遵守学校的发送频率限制。"
+        "TUST-11" -> "核对当前验证方式、验证码内容和有效期，再重试。"
+        "TUST-SMS" -> "检查学校绑定的验证渠道，稍后重新获取验证码。"
+        "STORE-01" -> "检查本机存储空间及系统状态，重启应用后重试；不要清除数据作为首选。"
+        else -> "重新认证一次；若仍失败，反馈错误码、学校和操作步骤。"
+    }
+}
