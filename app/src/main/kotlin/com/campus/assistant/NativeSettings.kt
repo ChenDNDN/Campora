@@ -220,6 +220,7 @@ private val appIconVector: ImageVector by lazy {
         pendingInfoMenu=false
         pendingStack=null
         if(infoMenu.targetState) { infoMenu.targetState=false; return }
+        if(glass && searching) { closeSearch();return }
         if(sectionStack.size>1) {
             // Pop exactly one actual page per event. The opaque IME backing
             // already protects the outgoing transition.
@@ -318,7 +319,7 @@ private val appIconVector: ImageVector by lazy {
     // and system dismissal sample the same IME timeline, without restarting a tween.
     val openProgress by animateFloatAsState(
         targetValue=if(searching) 1f else 0f,
-        animationSpec=tween(240,easing=FastOutSlowInEasing),label="search opening"
+        animationSpec=if(glass) androidx.compose.animation.core.spring(dampingRatio=.83f,stiffness=460f) else tween(240,easing=FastOutSlowInEasing),label="search opening"
     )
     val imeClosing=hadSoftIme && (imeTarget==0 && imeSource>0 || imeBottom<imePeak && imeTarget<=imeBottom)
     val searchExpansion=when {
@@ -662,7 +663,7 @@ private val appIconVector: ImageVector by lazy {
         }
         if(glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
             CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},open,::openSection)
+                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},::openInfoMenu,infoMenu.targetState)
             }
         } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
@@ -765,6 +766,11 @@ private val appIconVector: ImageVector by lazy {
                     .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"收起键盘",tint=ink,modifier=Modifier.size(28.dp))
                 }
+            }
+        }
+        if(glass && pageSection.isEmpty() && pageSection==section && infoMenu.targetState && active && stableSettingsBackdrop!=null) {
+            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
+                CampusGlasmioSettingsMenu(safeTop,{infoMenu.targetState=false},open,::openSection)
             }
         }
         })

@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -216,10 +217,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val drawerWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
     var drawerProgress by rememberSaveable { mutableStateOf(0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    val settingsVisibility=remember { MutableTransitionState(settingsOpen) }
+    settingsVisibility.targetState=settingsOpen
+    val settingsShowing=if(glassMode) settingsOpen || settingsVisibility.currentState || !settingsVisibility.isIdle else settingsOpen
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
     scannerVisibility.targetState=scannerOpen
-    val scannerShowing=if(glassMode) scannerOpen else scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
+    val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
     fun settleDrawer(open:Boolean,velocity:Float=0f) {
         drawerAnimation?.cancel()
@@ -284,8 +288,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val menuProgress=drawerProgress
         val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-             .pointerInput(settingsOpen,scannerShowing,drawerWidthPx,glassMode) {
-                if(!settingsOpen && !scannerShowing) awaitEachGesture {
+             .pointerInput(settingsShowing,scannerShowing,drawerWidthPx,glassMode) {
+                if(!settingsShowing && !scannerShowing) awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
                     // This ancestor observes Initial before descendants. Reserve the entire
                     // glass capsule for its own gesture, but only while the drawer is closed.
@@ -415,16 +419,17 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsOpen && !scannerShowing && menuProgress==0f) {
+            BackHandler(enabled=!settingsShowing && !scannerShowing && menuProgress==0f) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
                 else if(activeTab!="home") switchTab("home")
                 else activity?.moveTaskToBack(true)
             }
-            BackHandler(enabled=menuProgress>0f && !settingsOpen && !scannerShowing) { settleDrawer(false) }
+            BackHandler(enabled=menuProgress>0f && !settingsShowing && !scannerShowing) { settleDrawer(false) }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
-            AnimatedVisibility(visible=settingsOpen,modifier=Modifier.fillMaxSize(),
-                enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
-                exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
+            BackHandler(enabled=glassMode && settingsShowing && !settingsOpen && !scannerShowing) { }
+            AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize().then(if(glassMode) Modifier.clipToBounds() else Modifier),
+                enter=if(glassMode) slideInHorizontally(tween(300,easing=FastOutSlowInEasing)){it} else slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
+                exit=if(glassMode) slideOutHorizontally(tween(260,easing=FastOutSlowInEasing)){it} else slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
                 // The opaque backing must never be inset by an animating IME.
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
@@ -438,8 +443,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 // No cross-fade of a live Android TextureView with recorded glass.
                 // Opaque camera root is outside the page sampling host, and only
                 // the preview inside it animates from black when ready.
-                if(scannerOpen) Box(Modifier.fillMaxSize().zIndex(10f).background(Color.Black)) {
-                    CampusScanner(active=true,onBack={scannerOpen=false},onOpen=::open)
+                AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
+                    enter=slideInVertically(tween(330,easing=FastOutSlowInEasing)){it},
+                    exit=slideOutVertically(tween(270,easing=FastOutSlowInEasing)){it}) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,previewAllowed=scannerOpen && scannerVisibility.isIdle)
+                    }
                 }
             } else {
                 if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })

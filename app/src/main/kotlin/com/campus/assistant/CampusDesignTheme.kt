@@ -13,6 +13,14 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -98,36 +106,6 @@ internal fun restartCampusActivity(activity:Activity) {
     }
 }
 
-@Composable internal fun CampusGlasmioBottomBar(route:String,onBounds:(Rect)->Unit,onSelect:(String)->Unit) {
-    val items=remember { listOf(
-        GlasmioTabItem("home","首页",SfSymbol.House),
-        GlasmioTabItem("schedule","课程表",SfSymbol.SquareStack),
-        GlasmioTabItem("services","更多",SfSymbol.Ellipsis)
-    ) }
-    val expanded=remember { mutableFloatStateOf(0f) }
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=20.dp,vertical=8.dp),
-        contentAlignment=Alignment.Center) {
-        // The library owns the optical lens and gestures; only its symbol resolver
-        // is replaced by our original vector silhouettes. No navigation vibration.
-        val resolver=remember(route) { GlasmioIconResolver { name ->
-            when(name) {
-                "house","house.fill" -> ClassicTabVectors.get("home",route=="home")
-                "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule",route=="schedule")
-                "ellipsis" -> ClassicTabVectors.get("services",route=="services")
-                else -> null
-            }
-        } }
-        val colors=LocalGlassColors.current
-        CompositionLocalProvider(LocalCampusHaptics provides false,LocalGlassColors provides colors.copy(accent=colors.content)) {
-            GlasmioIconProvider(resolver=resolver) {
-                GlasmioNavigationBar(items=items,selectedKey=route,onSelected=onSelect,onReselect=onSelect,
-                    onExpand={},compactProgress=expanded,compactSize=44.dp,
-                    modifier=Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) })
-            }
-        }
-    }
-}
-
 private data class GlassMenuEntry(val route:String,val label:String,val icon:ImageVector)
 
 @Composable internal fun CampusGlasmioHeader(route:String,onMenu:()->Unit,onGo:(String)->Unit) {
@@ -203,8 +181,9 @@ private data class GlassMenuEntry(val route:String,val label:String,val icon:Ima
     val focusRequester=remember { FocusRequester() }
     val ink=MaterialTheme.colorScheme.onSurface
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        GlassSurface(modifier=Modifier.weight(1f).height(48.dp),shape=CircleShape,
+    val e=expansion.coerceIn(0f,1f)
+    Box(Modifier.fillMaxWidth().height(48.dp),contentAlignment=Alignment.CenterEnd) {
+        GlassSurface(modifier=Modifier.fillMaxWidth().padding(end=56.dp*e).height(48.dp),shape=CircleShape,
             material=NavigationGlassMaterial.Clear) {
             Row(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",modifier=Modifier.size(22.dp).clickable(interactionSource=null,indication=null) { focusRequester.requestFocus() },tint=ink)
@@ -220,13 +199,18 @@ private data class GlassMenuEntry(val route:String,val label:String,val icon:Ima
                     modifier=Modifier.size(28.dp).campusClickable { onQuery("") }.padding(4.dp),tint=muted)
             }
         }
-        val e=expansion.coerceIn(0f,1f)
-        if(e>.01f) Box(Modifier.width(56.dp*e).height(48.dp).clipToBounds(),
-            contentAlignment=Alignment.CenterEnd) {
-            GlassSurface(modifier=Modifier.requiredSize(44.dp).graphicsLayer {
-                scaleX=.86f+.14f*e;scaleY=scaleX
-            },shape=CircleShape,material=NavigationGlassMaterial.Clear,enabled=active && e>.8f,
-                onClick={tap();onClose()}) { Icon(Icons.Default.Close,"收起键盘",tint=ink) }
+        // Fixed circle, no width clipping. One progress controls scale, opacity and space.
+        if(e>.005f) Box(Modifier.size(48.dp).graphicsLayer {
+            transformOrigin=TransformOrigin.Center
+            val scale=.18f+.82f*e
+            scaleX=scale;scaleY=scale;alpha=(e*1.4f).coerceIn(0f,1f)
+            translationX=-18.dp.toPx()*(1f-e)
+        },contentAlignment=Alignment.Center) {
+            GlassSurface(modifier=Modifier.size(48.dp),shape=CircleShape,
+                material=NavigationGlassMaterial.Clear,
+                onClick=if(active && e>.8f) ({tap();onClose()}) else null) {
+                Icon(Icons.Default.Close,"收起键盘",modifier=Modifier.size(24.dp),tint=ink)
+            }
         }
     }
 }
@@ -237,45 +221,66 @@ private data class GlassMenuEntry(val route:String,val label:String,val icon:Ima
         enabled=enabled,onClick={tap();onClick()},content=content)
 }
 @Composable internal fun CampusGlasmioSettingsHeader(section:String,onBack:()->Unit,onAuthHelp:()->Unit,
-                                                    open:(String)->Unit,openSection:(String)->Unit) {
-    // Avoid the toolbar action group's merged material recording in moving
-    // settings pages. Each standalone Clear button uses the stable host source.
-    val tap=rememberCampusGlassHaptic()
-    val latestOpen by rememberUpdatedState(open)
-    val latestSection by rememberUpdatedState(openSection)
+                                                    onOpenMenu:()->Unit,menuOpen:Boolean) {
     val ink=MaterialTheme.colorScheme.onSurface
-    Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=16.dp),
-        contentAlignment=Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
         Text(section.ifBlank{"设置"},modifier=Modifier.padding(horizontal=58.dp),
             style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         CampusClearIconButton(onBack,Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack,"返回",tint=ink) }
         if(section=="学校统一身份认证") CampusClearIconButton(onAuthHelp,Modifier.align(Alignment.CenterEnd)) {
             Icon(Icons.Default.Info,"认证错误码说明",tint=ink)
         }
-        if(section.isEmpty()) Box(Modifier.align(Alignment.CenterEnd)) {
-            var show by remember { mutableStateOf(false) }
-            var next by remember { mutableStateOf<Int?>(null) }
-            val labels=listOf("报告应用问题","帮助中心","隐私说明","开源许可","Campus Assistant")
-            val icons=listOf(SettingsGlyphs.report,SettingsGlyphs.help,SettingsGlyphs.shield,SettingsGlyphs.code)
-            GlasmioMenu(expanded=show,onExpandedChange={show=it},itemCount=5,menuWidth=218.dp,
-                forceBelowAnchor=true,onClosed={
-                    val item=next;next=null
-                    when(item) {
-                        0 -> latestOpen("https://github.com/ChenDNDN/campus-assistant/issues")
-                        1 -> latestOpen("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
-                        2 -> latestSection("隐私说明")
-                        3 -> latestSection("开源许可")
-                        4 -> latestSection("关于")
-                        else -> Unit
+        if(section.isEmpty() && !menuOpen) CampusClearIconButton(onOpenMenu,Modifier.align(Alignment.CenterEnd)) {
+            Icon(Icons.Default.Info,"应用菜单",tint=ink)
+        }
+    }
+}
+
+/** In-window menu. No independently animated Popup survives a second back. */
+@Composable internal fun CampusGlasmioSettingsMenu(top:Dp,onDismiss:()->Unit,
+                                                   open:(String)->Unit,openSection:(String)->Unit) {
+    val ink=MaterialTheme.colorScheme.onSurface
+    val muted=MaterialTheme.colorScheme.onSurfaceVariant
+    val labels=listOf("报告应用问题","帮助中心","隐私说明","开源许可","Campus Assistant")
+    val icons=listOf(SettingsGlyphs.report,SettingsGlyphs.help,SettingsGlyphs.shield,SettingsGlyphs.code)
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared=true }
+    val reveal by animateFloatAsState(if(appeared) 1f else 0f,spring(dampingRatio=.84f,stiffness=500f),label="settings clear menu")
+    val dismissLatest by rememberUpdatedState(onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismissLatest() } })
+        Box(Modifier.align(Alignment.TopEnd).padding(top=top+64.dp,end=16.dp,start=16.dp)
+            .widthIn(max=242.dp).fillMaxWidth().graphicsLayer {
+                val p=reveal.coerceIn(0f,1f)
+                transformOrigin=TransformOrigin(1f,0f)
+                scaleX=.94f+.06f*p;scaleY=scaleX;alpha=p
+            }) {
+            GlassSurface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(30.dp),
+                material=NavigationGlassMaterial.Clear) {
+                Column(Modifier.fillMaxWidth().padding(vertical=10.dp)) {
+                    labels.forEachIndexed { index,label ->
+                        val brand=index==4
+                        Row(Modifier.fillMaxWidth().heightIn(min=if(brand) 70.dp else 50.dp)
+                            .campusClickable {
+                                onDismiss()
+                                when(index) {
+                                    0 -> open("https://github.com/ChenDNDN/campus-assistant/issues")
+                                    1 -> open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
+                                    2 -> openSection("隐私说明")
+                                    3 -> openSection("开源许可")
+                                    4 -> openSection("关于")
+                                }
+                            }.padding(horizontal=16.dp,vertical=if(brand) 12.dp else 10.dp),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            if(brand) Icon(painterResource(R.mipmap.ic_launcher_monochrome),null,tint=ink,modifier=Modifier.size(23.dp))
+                            else Icon(icons[index],null,tint=ink,modifier=Modifier.size(21.dp))
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(label,color=ink,fontSize=16.sp,fontWeight=FontWeight.Medium)
+                                if(brand) Text(BuildConfig.VERSION_NAME,color=muted,fontSize=13.sp,modifier=Modifier.padding(top=4.dp))
+                            }
+                        }
                     }
-                },anchor={click->CampusClearIconButton(click){Icon(Icons.Default.Info,"应用菜单",tint=ink)}}) { _,close ->
-                labels.forEachIndexed { i,label ->
-                    GlasmioMenuItem(title=label,onClick={tap();next=i;close()},
-                        rowHeight=48.dp,subtitle=if(i==4) BuildConfig.VERSION_NAME else null,
-                        icon={
-                            if(i==4) Icon(painterResource(R.mipmap.ic_launcher_monochrome),null,modifier=Modifier.size(23.dp))
-                            else Icon(icons[i],null,modifier=Modifier.size(21.dp))
-                        })
                 }
             }
         }
