@@ -6,8 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.zIndex
 import io.github.neoruaa.glasmio.core.LocalGlassDimensions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -18,14 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,7 +30,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlassColors
@@ -44,7 +38,6 @@ import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import io.github.neoruaa.glasmio.core.GlasmioTheme
@@ -115,6 +107,7 @@ internal fun restartCampusActivity(activity:Activity) {
 /** Keep Glasmio's original moving lens, gesture recognition, transforms,
  * physics, and selected-content sampling plane. Only palette and glyphs
  * are supplied by the app; neither glyph shape nor tint is route-driven here. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlasmioBottomBar(route:String,onBounds:(Rect)->Unit,onSelect:(String)->Unit) {
     val items=remember { listOf(
         GlasmioTabItem("home","首页",SfSymbol.House),
@@ -124,9 +117,9 @@ internal fun restartCampusActivity(activity:Activity) {
     val expanded=remember { mutableFloatStateOf(0f) }
     val resolver=remember { GlasmioIconResolver { name ->
         when(name) {
-            "house","house.fill" -> ClassicTabVectors.get("home",false)
-            "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule",false)
-            "ellipsis" -> ClassicTabVectors.get("services",false)
+            "house","house.fill" -> ClassicTabVectors.get("home")
+            "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule")
+            "ellipsis" -> ClassicTabVectors.get("services")
             else -> null
         }
     } }
@@ -138,7 +131,8 @@ internal fun restartCampusActivity(activity:Activity) {
         content=if(colors.isDark) Color(0xFFAAAAAF) else Color(0xFF66666B),
         accent=if(colors.isDark) Color.White else Color.Black
     )
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=20.dp,vertical=8.dp),
+    // The scanner hides system bars. Keep the home glass controls anchored during its fade.
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(horizontal=20.dp,vertical=8.dp),
         contentAlignment=Alignment.Center) {
         CompositionLocalProvider(
             LocalCampusHaptics provides false,
@@ -169,13 +163,14 @@ private val homeOverflowEntries=listOf(
         sampleBackdrop=!camera,content=content)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlasmioHeader(route:String,onMenu:()->Unit,onGo:(String)->Unit) {
     val tap=rememberCampusGlassHaptic()
     val latestGo by rememberUpdatedState(onGo)
     val width=campusOverflowWidth(homeOverflowEntries.map{it.label})
     val pitch=campusOverflowPitch()
     GlasmioTopBar(title=BusinessNavigation.titles[route].orEmpty(),
-        modifier=Modifier.fillMaxWidth().statusBarsPadding(),
+        modifier=Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
         navigation={CampusGlassHeaderButton(onMenu){SfIcon("line.3.horizontal","打开导航")}},
         actions={
             var show by remember { mutableStateOf(false) }

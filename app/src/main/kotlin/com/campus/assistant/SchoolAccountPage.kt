@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -30,8 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val SchoolRowHeight=SettingsCapsule.smallHeight
-
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
     if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioGroupedList(content=content)
     else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
@@ -44,20 +41,6 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
         Text(value,Modifier.weight(1f),fontSize=16.sp,color=ink,textAlign=TextAlign.End)
     }
 }
-@Composable internal fun SchoolChoiceRow(school:CampusSchool,panel:Color,outline:Color,ink:Color,muted:Color,
-    enabled:Boolean=true,onClick:()->Unit) {
-    val shape=RoundedCornerShape(SettingsCapsule.corner)
-    Row(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel).border(1.dp,outline,shape)
-        .campusClickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-        verticalAlignment=Alignment.CenterVertically) {
-        Text("学校",fontSize=16.sp,color=ink)
-        Spacer(Modifier.weight(1f))
-        Text(school.name,fontSize=16.sp,color=muted)
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.Default.KeyboardArrowRight,"更换学校",tint=muted,modifier=Modifier.size(22.dp))
-    }
-}
-
 @Composable internal fun SchoolIdentityHeader(school:CampusSchool,panel:Color,ink:Color,busy:Boolean=false) {
     Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {

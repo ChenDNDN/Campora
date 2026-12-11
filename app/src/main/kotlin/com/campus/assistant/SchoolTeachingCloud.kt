@@ -85,7 +85,7 @@ internal class SchoolLoginFlow {
                     target.port!=443 || target.username.isNotEmpty() || target.password.isNotEmpty())
                     throw SchoolLoginException("LOGIN-04：学校要求进一步验证或返回非预期地址，请使用官方页面。")
                 target.queryParameterValues("ticket").singleOrNull()
-                    ?.takeIf { it!=null && it.startsWith("ST-") && it.length<=2048 && it.none(Char::isWhitespace) }
+                    ?.takeIf { it.startsWith("ST-") && it.length<=2048 && it.none(Char::isWhitespace) }
                     ?:throw SchoolLoginException("LOGIN-05：未取得有效学校票据。")
             }
             // The ticket is one-time: select ONE exchange path, not both.

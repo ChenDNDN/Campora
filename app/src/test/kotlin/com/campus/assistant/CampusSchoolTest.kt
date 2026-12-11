@@ -26,9 +26,4 @@ class CampusSchoolTest {
         assertEquals("",CampusSchools.selectedCampus(CampusSchools.tust,"shahe"))
         assertEquals("",CampusSchools.selectedCampus(CampusSchools.bupt,"tust_hexi"))
     }
-    @Test fun maskDoesNotExposeEntireId() {
-        assertEquals("2026******",maskedSchoolId("2026123456"))
-        assertEquals("****",maskedSchoolId("1234"))
-        assertEquals("未认证",maskedSchoolId(""))
-    }
 }

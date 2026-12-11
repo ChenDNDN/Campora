@@ -74,7 +74,7 @@ internal class TustLogin(context:Context) {
             synchronized(cookies) {
                 cookies.firstOrNull { it.name=="REFERERCE_TOKEN" && it.matches(url) }?.let { builder.header("refererToken",it.value) }
             }
-            if(body!=null) builder.header("Origin",origin).post(body!!) else builder.get()
+            if(body!=null) builder.header("Origin",origin).post(body) else builder.get()
             client.newCall(builder.build()).execute().use { response ->
                 if(response.code in 300..399) {
                     if(!follow || response.code !in listOf(301,302,303)) fail("TUST-02：学校要求进一步认证。")

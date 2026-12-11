@@ -1,3 +1,10 @@
+# 1.0.39 Stable scanner exit and dead resource cleanup
+
+- Liquid Glass home header and bottom bar use visibility-independent system-bar insets, matching the classic theme. Scanner fade and camera behavior remain unchanged; physical-device transition verification pending.
+- Remove obsolete school-choice row and height alias, unused masked-ID helper and its obsolete test, unused filled tab-vector branches, and redundant imports/expressions where verified.
+- Remove 20 legacy density-specific launcher PNGs: minSdk 31 uses the retained v26 adaptive icons. Retain launcher artwork, monochrome, previews, school emblems, maps and campus data.
+- Version 1.0.39/code40; CI and device validation pending.
+
 # 1.0.38 Restore native home menu and refine overflow spacing
 
 - Compared the same-size 698x1536 screenshots: Campus Assistant regular icon centers about 116px apart; ChatGPT regular icon centers about 93px apart. Adjust shared menu center pitch from 60dp to 48dp (~20% tighter), end padding 10dp to 8dp, horizontal inset 16dp to 24dp, icon gap 14dp to 16dp. Content-measured width, original labels/brand version, equal center spacing and edge-inclusive pressed backgrounds for classic and in-window settings menus retained.

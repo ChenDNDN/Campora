@@ -23,11 +23,5 @@ internal object CampusSchools {
     fun availableCampuses(id:String):List<Pair<String,String>> =
         find(id)?.campuses.orEmpty()
 }
-internal fun maskedSchoolId(value:String):String {
-    if(value.isEmpty()) return "未认证"
-    val visible=if(value.length>4) 4 else 0
-    return value.take(visible)+"*".repeat(value.length-visible)
-}
-
 internal fun canSwitchSchool(current:String,target:String,authenticated:Boolean,confirmed:Boolean):Boolean =
     CampusSchools.find(target)!=null && (current==target || !authenticated || confirmed)
