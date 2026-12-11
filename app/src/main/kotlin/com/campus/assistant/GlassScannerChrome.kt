@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
         }
     }
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun BoxScope.GlassScannerChrome(cameraVisible:Boolean,hasFlash:Boolean,torch:Boolean,
     showActions:Boolean,enabled:Boolean,error:String?,onBack:()->Unit,onGallery:()->Unit,onTorch:()->Unit) {
     val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface

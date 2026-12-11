@@ -1,3 +1,7 @@
+# 1.0.35 CI repair
+
+Build #90 failed at compileDebugKotlin because GlassScannerChrome uses statusBarsIgnoringVisibility and navigationBarsIgnoringVisibility without ExperimentalLayoutApi opt-in. Added function-scoped opt-in, no UI or version change. Retry pending.
+
 # 1.0.35 Liquid Glass refinements
 
 - Liquid Glass navigation uses Glasmio Clear surfaces with one moving capsule geometry and complementary path clips for original/selected icon planes. Route only drives destination/semantics, not glyph tint or fill. No tab haptics. The public stock navigation component is replaced by a host using the same Glasmio material renderer; gesture feel is not identical to the upstream stock component.
