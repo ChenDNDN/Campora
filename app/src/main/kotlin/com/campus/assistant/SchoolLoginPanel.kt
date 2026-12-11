@@ -69,8 +69,9 @@ internal class SchoolLoginDraft {
     val smsStep=school.id=="tust" && tustSms
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val fill=if(bg==CampusPalette.darkBackground) CampusPalette.darkControl else Color.White
-    val buttonInk=if(bg==CampusPalette.darkBackground) Color.Black else Color.White
+    val dark=if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) LocalCampusDark.current else bg==CampusPalette.darkBackground
+    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val buttonInk=if(dark) Color.Black else Color.White
     val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
@@ -99,7 +100,7 @@ internal class SchoolLoginDraft {
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
-            modifier=Modifier.schoolAuthButtonSize(),
+            modifier=Modifier.schoolAuthButtonSize().campusGlassOutlineIfActive(RoundedCornerShape(50)),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),

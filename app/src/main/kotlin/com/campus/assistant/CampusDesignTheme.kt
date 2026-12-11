@@ -197,7 +197,7 @@ private val homeOverflowEntries=listOf(
 }
 @Composable internal fun CampusGlasmioAction(label:String,onClick:()->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth().campusGlassOutline()){Text(label)}
+    GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth().campusGlassOutline(com.kyant.shapes.Capsule())){Text(label)}
 }
 @Composable internal fun CampusGlasmioHaptics(checked:Boolean,onChange:(Boolean)->Unit) {
     val tap=rememberCampusGlassHaptic()
@@ -338,6 +338,7 @@ private val homeOverflowEntries=listOf(
             "privacy" -> openSection("隐私说明")
             "license" -> openSection("开源许可")
             "about" -> openSection("关于")
+            else -> Unit
         }
     }
 }

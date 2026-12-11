@@ -52,3 +52,8 @@ internal object CampusOverflowMetrics {
     campusGlassOutline(ContinuousRoundedRectangle(LocalGlassDimensions.current.regularCornerRadius))
 @Composable internal fun Modifier.campusGlassGroupOutline():Modifier =
     campusGlassOutline(ContinuousRoundedRectangle(26.dp))
+
+/** Keep classic components unchanged; filled Material buttons in the glass
+ * theme use the same closed rim as the app's custom glass surfaces. */
+@Composable internal fun Modifier.campusGlassOutlineIfActive(shape:Shape=CircleShape):Modifier =
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) campusGlassOutline(shape) else this

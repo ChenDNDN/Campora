@@ -358,7 +358,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
-                            Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+                            Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize().campusGlassOutlineIfActive(RoundedCornerShape(50)),shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
                             }
@@ -538,7 +538,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先完成学校统一身份认证",color=muted)
-                            Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
+                            Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize().campusGlassOutlineIfActive(RoundedCornerShape(50)),
                                 shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
@@ -702,6 +702,7 @@ private val appIconVector: ImageVector by lazy {
                 .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
                 Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
                     .clip(RoundedCornerShape(50)).background(if(confirmActive) confirmFill else panel)
+                    .campusGlassOutlineIfActive(RoundedCornerShape(50))
                     .campusClickable(enabled=canConfirm && pageSection==section,role=Role.Button) { confirmSchoolSelection() },
                     contentAlignment=Alignment.Center) {
                     if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=confirmInk,strokeWidth=2.dp)
