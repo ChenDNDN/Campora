@@ -247,7 +247,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         if(key=="settings") {
             // Keep the drawer underneath the settings overlay. No intermediate home frame.
             drawerAnimation?.cancel()
-            if(drawerProgress>0.5f) drawerProgress=1f
+            if(glassMode) drawerProgress=0f
+            else if(drawerProgress>0.5f) drawerProgress=1f
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -410,10 +411,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     })
                 })
-            if(menuProgress>0f) {
-                if(glassMode) CampusGlasmioDrawer(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
-                else CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
-            }
+            if(glassMode) CampusGlasmioDrawer(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
+            else if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
             BackHandler(enabled=!settingsOpen && !scannerShowing && menuProgress==0f) {

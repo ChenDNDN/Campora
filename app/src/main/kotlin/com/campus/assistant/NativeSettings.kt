@@ -336,9 +336,9 @@ private val appIconVector: ImageVector by lazy {
         val pageSection=stack.last()
         val schoolPicker=pageSection=="选择学校" || pageSection=="切换学校"
         Box(Modifier.fillMaxSize().background(bg)) {
-        Box(Modifier.fillMaxSize().imePadding()) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
         val indexScope=rememberCoroutineScope()
+        CampusPageLayers(Modifier.fillMaxSize().imePadding(),sampled={
         LazyColumn(
             Modifier.fillMaxSize().then(if(glass) Modifier else Modifier.spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()))),
             state=pageListState,
@@ -596,6 +596,7 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
+        },overlay={
         if(schoolPicker) {
             var pressedLetter by remember { mutableStateOf<Char?>(null) }
             val jump:(Char)->Unit={ letter ->
@@ -760,7 +761,7 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        }
+        })
         }
         }
     }
