@@ -188,7 +188,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 val (identity,session)=schoolFlow.login(username,password)
                 try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
                 catch(e:kotlinx.coroutines.CancellationException) { throw e }
-                catch(_:Exception) { throw SchoolLoginException("STORE-01：身份已返回，但本机加密存储失败。") }
+                catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
                 teachingSession=session
                 // Only acknowledge success after the school response and encrypted save.
                 _schoolLoginSucceeded.value=true
@@ -197,8 +197,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
-            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("AUTH-NET",e) }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-NET",e) }
             finally { _schoolLoginSucceeded.value=false;schoolFlow.clear();_schoolBusy.value=false }
         }
     }
@@ -212,7 +212,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             try { tustFlow.sendSms();_schoolStatus.value="验证码已发送，请查看对应验证渠道。" }
             catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-SMS",e) }
             finally { _schoolBusy.value=false }
         }
@@ -229,7 +229,9 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     _tustMethod.value=tustFlow.method
                     _tustSms.value=true;_schoolStatus.value=""
                 } else {
-                    withContext(Dispatchers.IO) { schoolStore.save(identity) }
+                    try { withContext(Dispatchers.IO) { schoolStore.save(identity) } }
+                    catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                    catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
                     teachingSession=null;_tustSms.value=false;_tustMethod.value=null
                     _schoolLoginSucceeded.value=true
                     kotlinx.coroutines.delay(650)
@@ -239,7 +241,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) {
-                _schoolStatus.value=e.friendly
+                _schoolStatus.value=canonicalSchoolMessage(e.friendly)
                 if(tustFlow.method==null) { _tustSms.value=false;_tustMethod.value=null }
             }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-NET",e) }
@@ -318,8 +320,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     _schoolStatus.value="学校身份校验成功。"
                 }
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:SchoolLoginException) { _schoolStatus.value=e.friendly }
-            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("CAS-NET",e) }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-CAS-NET",e) }
             finally { _schoolBusy.value=false }
         }
     }

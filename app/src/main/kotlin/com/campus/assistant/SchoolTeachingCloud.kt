@@ -59,11 +59,11 @@ internal class SchoolLoginFlow {
     suspend fun prepare():SchoolChallenge=withContext(Dispatchers.IO) {
         clear()
         client.newCall(Request.Builder().url(loginUrl).build()).execute().use { res ->
-            if(!res.isSuccessful) throw SchoolLoginException("LOGIN-01：学校登录页面 HTTP "+res.code)
+            if(!res.isSuccessful) throw SchoolLoginException("BUPT-LOGIN-01：学校登录页面 HTTP "+res.code)
             val html=String(res.bounded(524288),Charsets.UTF_8)
             val doc=Jsoup.parse(html)
             val execution=doc.selectFirst("input[name=execution]")?.attr("value").orEmpty()
-            if(execution.isBlank()) throw SchoolLoginException("LOGIN-02：未找到登录表单，学校页面可能已调整，请使用官方页面认证。")
+            if(execution.isBlank()) throw SchoolLoginException("BUPT-LOGIN-02：未找到登录表单，学校页面可能已调整，请使用官方页面认证。")
             SchoolChallenge(execution).also { challenge=it }
         }
     }
@@ -78,15 +78,15 @@ internal class SchoolLoginFlow {
             val ticket=client.newCall(Request.Builder().url(loginUrl).header("Referer",loginUrl.toString())
                 .post(form).build()).execute().use { res ->
                 if(res.code!=302 && res.code!=303) {
-                    throw SchoolLoginException("LOGIN-03：学校未签发票据（HTTP "+res.code+"）。请检查学工号和密码；若学校要求验证码或其他安全验证，请在官方认证页面完成。")
+                    throw SchoolLoginException("BUPT-LOGIN-03：学校未签发票据（HTTP "+res.code+"）。请检查学工号和密码；若学校要求验证码或其他安全验证，请在官方认证页面完成。")
                 }
                 val target=res.header("Location")?.let { loginUrl.resolve(it) }
                 if(target==null || target.scheme!="https" || target.host!="ucloud.bupt.edu.cn" ||
                     target.port!=443 || target.username.isNotEmpty() || target.password.isNotEmpty())
-                    throw SchoolLoginException("LOGIN-04：学校要求进一步验证或返回非预期地址，请使用官方页面。")
+                    throw SchoolLoginException("BUPT-LOGIN-04：学校要求进一步验证或返回非预期地址，请使用官方页面。")
                 target.queryParameterValues("ticket").singleOrNull()
                     ?.takeIf { it.startsWith("ST-") && it.length<=2048 && it.none(Char::isWhitespace) }
-                    ?:throw SchoolLoginException("LOGIN-05：未取得有效学校票据。")
+                    ?:throw SchoolLoginException("BUPT-LOGIN-05：未取得有效学校票据。")
             }
             // The ticket is one-time: select ONE exchange path, not both.
             if(TeachingCloud.configured) {

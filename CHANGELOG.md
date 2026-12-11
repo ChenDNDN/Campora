@@ -1,3 +1,10 @@
+# 1.1.3 (versionCode 49)
+
+- Add A–Z error-code index using the school picker interaction; A = APP (shared/local), B = BUPT, T = TUST. Sort by prefix, preserve login/CAS/second-factor/network subgroups and current-error card.
+- Canonicalize BUPT-specific login, CAS and network codes; keep old aliases accepted. TUST-specific codes remain TUST; common local errors use APP. Preserve safe error text and no credential disclosure.
+- Remove IME-dependent minimum form height and SpaceBetween; the school switch link now follows the form with fixed spacing in scroll content, never anchored to the keyboard. Entire text has a 48dp minimum-height rounded clickable area; no underline. Keyboard can clip the lower content; scrolling is available, not overlay.
+- Fixed signing unchanged. CI and physical IME validation pending.
+
 # 1.1.2 (versionCode 48)
 
 - School authentication footer is a normal child of the scrollable form, bottom-aligned only when enough viewport space remains. It never overlays inputs or the submit button; preserves selected school and existing drafts.

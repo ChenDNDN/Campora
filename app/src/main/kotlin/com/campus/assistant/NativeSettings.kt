@@ -296,6 +296,12 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             },label="settings page") { stack ->
         val pageSection=stack.last()
         val schoolPicker=pageSection=="选择学校" || pageSection=="切换学校"
+        val errorPicker=pageSection=="认证错误码说明"
+        val letterIndex=when {
+            schoolPicker -> CampusSchools.groups.keys.withIndex().associate { it.value to it.index+1 }
+            errorPicker -> schoolErrorIndex
+            else -> emptyMap()
+        }
         Box(Modifier.fillMaxSize().background(bg)) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
         val indexScope=rememberCoroutineScope()
@@ -308,14 +314,10 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         }
         if(legalAsset!=null) {
             LegalWebPage(legalAsset,dark,open,Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom))
-        } else BoxWithConstraints(Modifier.fillMaxSize()) {
-        // A minimum only: when the IME or a large font reduces the viewport,
-        // the form and footer may grow beyond it and scroll as one item.
-        val authMinHeight=(maxHeight-safeTop-80.dp-safeBottom-24.dp).coerceAtLeast(0.dp)
-        LazyColumn(
+        } else LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
-            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker) 40.dp else 16.dp,top=safeTop+80.dp,
+            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
@@ -324,8 +326,9 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             } else when(pageSection) {
                 "账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
                 "学校统一身份认证" -> item(key="school-auth-form") {
-                    Column(Modifier.fillMaxWidth().heightIn(min=authMinHeight),
-                        verticalArrangement=Arrangement.SpaceBetween) {
+                    // Fixed content spacing: never measure the footer against the IME viewport.
+                    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                        verticalArrangement=Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.fillMaxWidth()) {
                     if(!hasSchool) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
@@ -343,13 +346,11 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                             onForget={vm.forgetSchoolIdentity()})
                     }
                     }
-                    if(hasSchool) Row(Modifier.fillMaxWidth().padding(top=24.dp),
-                        horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                        Text("点击此处",Modifier.campusClickable(enabled=!schoolBusy && pageSection==section,role=Role.Button) {
-                            openSchoolPicker()
-                        }.padding(vertical=8.dp),color=if(schoolBusy) muted else ink,fontSize=13.sp,
-                            textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
-                        Text("切换学校",fontSize=13.sp,color=muted)
+                    if(hasSchool) Box(
+                        Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(50))
+                            .campusClickable(enabled=!schoolBusy && pageSection==section,role=Role.Button) { openSchoolPicker() }
+                            .padding(horizontal=20.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
+                        Text("点击此处切换学校",color=if(schoolBusy) muted else ink,fontSize=13.sp)
                     }
                     }
                 }
@@ -357,7 +358,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     item(key="auth-error-intro") {
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             Text("认证遇到问题？",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                            Text("按下方分类查看原因和处理建议。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
+                            Text("按右侧字母索引查找错误码，B 对应 BUPT，T 对应 TUST，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
                             val currentCode=schoolErrorCode(schoolStatus)
                             if(currentCode!=null) {
                                 Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp),
@@ -374,6 +375,9 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     schoolErrorSections.forEach { group ->
                         item(key="auth-error-group-"+group.id) {
                             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                val letter=group.codes.first().first()
+                                if(schoolErrorIndex[letter]==schoolErrorSections.indexOf(group)+1)
+                                    Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
                                 Text(group.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink,
                                     modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
                                 Text(group.summary,fontSize=13.sp,color=muted,
@@ -575,16 +579,14 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 }
             }
         }
-        }
         },overlay={
-        if(schoolPicker) {
+        if(schoolPicker || errorPicker) {
             var pressedLetter by remember { mutableStateOf<Char?>(null) }
             val jump:(Char)->Unit={ letter ->
-                val index=CampusSchools.groups.keys.indexOf(letter)
-                if(index>=0) indexScope.launch { pageListState.scrollToItem(index+1) }
+                letterIndex[letter]?.let { index -> indexScope.launch { pageListState.scrollToItem(index) } }
             }
             val latestJump by rememberUpdatedState(jump)
-            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+80.dp,bottom=safeBottom+100.dp)
+            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+80.dp,bottom=safeBottom+if(schoolPicker) 100.dp else 24.dp)
                 .width(29.dp).fillMaxHeight()
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -610,7 +612,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     }
                 },horizontalAlignment=Alignment.CenterHorizontally) {
                 ('A'..'Z').forEach { letter ->
-                    val available=letter in CampusSchools.groups
+                    val available=letter in letterIndex
                     val selected=pressedLetter==letter
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).semantics {
                         if(available) onClick(label="跳转到 "+letter) { jump(letter);true }

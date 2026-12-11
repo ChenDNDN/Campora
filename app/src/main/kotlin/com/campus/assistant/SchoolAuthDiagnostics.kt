@@ -10,11 +10,11 @@ internal fun schoolNetworkMessage(stage:String,error:Exception):String {
         is java.io.IOException -> "IO：学校网络请求失败"
         else -> "INTERNAL：认证客户端处理失败"
     }
-    return "$stage-$kind。请检查网络或提供此错误代码。"
+    return canonicalSchoolMessage("$stage-$kind。请检查网络或提供此错误代码。")
 }
 
 
-internal val schoolErrorCatalog:Map<String,String> = linkedMapOf(
+private val legacySchoolErrorCatalog:Map<String,String> = linkedMapOf(
     "LOGIN-01" to "北邮登录页面返回 HTTP 错误。检查网络和学校服务状态。",
     "LOGIN-02" to "北邮登录表单未识别，学校页面可能已更新。",
     "LOGIN-03" to "学校未签发登录票据。检查学工号、密码或学校是否要求额外验证。",
@@ -46,37 +46,54 @@ internal val schoolErrorCatalog:Map<String,String> = linkedMapOf(
         .map { (kind,detail) -> "$stage-$kind" to detail }
 }.toMap()
 
+/** Canonical public codes; old codes are accepted for historical reports. */
+private fun canonicalSchoolCode(code:String):String=when {
+    code.startsWith("LOGIN-") || code.startsWith("CAS-") -> "BUPT-"+code
+    code.startsWith("AUTH-NET-") -> "BUPT-NET-"+code.removePrefix("AUTH-NET-")
+    code=="STORE-01" -> "APP-STORE-01"
+    code=="AUTH-OTHER" -> "APP-AUTH-OTHER"
+    else -> code
+}
+internal val schoolErrorCatalog:Map<String,String> = legacySchoolErrorCatalog.entries
+    .associate { canonicalSchoolCode(it.key) to it.value }
+private val legacyCodeByCanonical=legacySchoolErrorCatalog.keys.associateBy(::canonicalSchoolCode)
 internal fun schoolErrorCode(status:String):String? {
     if(status.isBlank() || status.startsWith("验证码已发送") || status.startsWith("请获取并输入") ||
         status.startsWith("学校身份校验成功") || status.startsWith("学校会话刷新成功") ||
         status.startsWith("请在学校官方页面")) return null
     val prefix=status.substringBefore('：').substringBefore(':').trim()
-    return prefix.takeIf { it in schoolErrorCatalog } ?: "AUTH-OTHER"
+    return canonicalSchoolCode(prefix).takeIf { it in schoolErrorCatalog } ?: "APP-AUTH-OTHER"
 }
-
-/** Group by the first code segment, not by individual network subtypes. */
+/** Convert only a known code at the beginning of a diagnostic, never touch its payload. */
+internal fun canonicalSchoolMessage(status:String):String {
+    val prefix=status.substringBefore('：').substringBefore(':').trim()
+    val code=canonicalSchoolCode(prefix)
+    return if(prefix!=code && code in schoolErrorCatalog) code+status.substring(prefix.length) else status
+}
 internal val schoolErrorGroups:Map<String,List<Map.Entry<String,String>>> =
     schoolErrorCatalog.entries.groupBy { it.key.substringBefore('-') }
 
-
-/** Presentation groups are intentionally independent of the wire-code prefixes. */
 internal data class SchoolErrorSection(val id:String,val title:String,val summary:String,val codes:List<String>)
+private val networkKinds=setOf("DNS","TIMEOUT","TLS","CONNECT","IO","INTERNAL")
+private fun networkCodes(prefix:String)=schoolErrorCatalog.keys.filter { it.startsWith(prefix+"-") && it.substringAfterLast('-') in networkKinds }
 internal val schoolErrorSections:List<SchoolErrorSection> = listOf(
-    SchoolErrorSection("network","01  网络与连接","适用于登录、票据校验及二次验证各阶段。",schoolErrorCatalog.keys.filter { code ->
-        code.substringAfterLast('-') in setOf("DNS","TIMEOUT","TLS","CONNECT","IO","INTERNAL")
-    }),
-    SchoolErrorSection("bupt-login","02  北京邮电大学 · 登录","账号、密码、登录页面及学校签发票据。",listOf("LOGIN-01","LOGIN-02","LOGIN-03","LOGIN-04","LOGIN-05")),
-    SchoolErrorSection("cas","03  学校票据与身份校验","CAS 回调、学校身份响应和授权属性。",listOf("CAS-02","CAS-03","CAS-04","CAS-05")),
-    SchoolErrorSection("tust-login","04  天津科技大学 · 登录","登录表单、跳转安全与个人中心。",listOf("TUST-01","TUST-02","TUST-03","TUST-04","TUST-07","TUST-08","TUST-HTTP")),
-    SchoolErrorSection("tust-second","05  天津科技大学 · 二次认证","图片验证码、短信、动态口令和会话有效期。",listOf("TUST-05","TUST-06","TUST-09","TUST-10","TUST-11","TUST-SMS")),
-    SchoolErrorSection("local","06  本机存储与其他","本机加密保存、回调配置及其他异常。",listOf("STORE-01","AUTH-OTHER"))
+    SchoolErrorSection("app","APP · 通用与本机","本机存储及其他认证异常。",listOf("APP-STORE-01","APP-AUTH-OTHER")),
+    SchoolErrorSection("bupt-login","BUPT · 北京邮电大学 · 登录","账号、密码、登录页面及学校签发票据。",(1..5).map { "BUPT-LOGIN-0"+it }),
+    SchoolErrorSection("bupt-cas","BUPT · 票据与身份校验","CAS 回调、学校身份响应和授权属性。",(2..5).map { "BUPT-CAS-0"+it }),
+    SchoolErrorSection("bupt-network","BUPT · 网络与连接","登录及票据校验阶段的网络异常。",networkCodes("BUPT")),
+    SchoolErrorSection("tust-login","TUST · 天津科技大学 · 登录","登录表单、跳转安全与个人中心。",listOf("TUST-01","TUST-02","TUST-03","TUST-04","TUST-07","TUST-08","TUST-HTTP")),
+    SchoolErrorSection("tust-second","TUST · 二次认证","图片验证码、短信、动态口令和会话有效期。",listOf("TUST-05","TUST-06","TUST-09","TUST-10","TUST-11","TUST-SMS")),
+    SchoolErrorSection("tust-network","TUST · 网络与连接","登录及二次认证网络异常。",networkCodes("TUST"))
 )
+/** A-Z indexes point to the first matching group; item zero is the intro. */
+internal val schoolErrorIndex:Map<Char,Int> = schoolErrorSections.withIndex()
+    .groupBy { it.value.codes.first().first() }.mapValues { (_,groups)->groups.first().index+1 }
 internal fun schoolErrorAdvice(code:String):String = when(code.substringAfterLast('-')) {
     "DNS" -> "检查网络、校园网接入与域名解析；确认官方认证网页能否打开。"
     "TIMEOUT","CONNECT","IO" -> "切换可用网络，确认学校服务正常后稍候重试。"
     "TLS" -> "核对系统日期、时间和网络；不要关闭证书验证或安装不可信证书。"
     "INTERNAL" -> "重试一次；若持续出现，反馈错误码和操作步骤。"
-    else -> when(code) {
+    else -> when(legacyCodeByCanonical[code] ?: code) {
         "LOGIN-01","CAS-02","TUST-HTTP" -> "在浏览器检查学校官方服务是否可用；服务异常时稍后再试。"
         "LOGIN-02","TUST-04" -> "改用学校官方登录页，并反馈页面变更问题。"
         "LOGIN-03","LOGIN-05" -> "核对学工号、密码及官方登录结果；若需要额外验证，请使用学校官方页面。"
