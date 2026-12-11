@@ -288,8 +288,9 @@ private val appIconVector: ImageVector by lazy {
     // Each school's credentials are isolated; never use rememberSaveable for passwords.
     val loginDrafts=remember { mutableMapOf<String,SchoolLoginDraft>() }
     val loginDraft=remember(selectedSchool.id) { loginDrafts.getOrPut(selectedSchool.id) { SchoolLoginDraft() } }
+    val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val groups=listOf(
-        listOf(SettingEntry("账户",SettingsGlyphs.account,trailing="未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
+        listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
             SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="切换学校 选择学校 常用校区 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 实时教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()},
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
@@ -360,7 +361,7 @@ private val appIconVector: ImageVector by lazy {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
-                "账户" -> item { CampusAppAccountPage(panel,outline,ink,muted) }
+                "账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
                 "学校统一身份认证" -> item {
                     if(!hasSchool) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
@@ -541,7 +542,13 @@ private val appIconVector: ImageVector by lazy {
                     }
                 }
                 "隐私政策" -> item {
-                    Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
+                    Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
+                        Text("QQ 登录与第三方 SDK",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                        Text(QQ_PRIVACY_SUMMARY,color=ink,fontSize=15.sp)
+                        Text("QQ互联SDK隐私保护声明",color=ink,modifier=Modifier.campusClickable { open(QQ_PRIVACY_URL) },textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
+                        Text("登录信息仅保存在本机；可在账户页面退出登录或撤回 QQ SDK 授权。学校身份凭据不与 QQ 账户合并。当前不提供云同步。",color=muted,fontSize=14.sp)
+                    }
                 }
                 "开源许可" -> item {
                     SettingsGroup(listOf(
@@ -586,7 +593,7 @@ private val appIconVector: ImageVector by lazy {
                             modifier=Modifier.size(64.dp))
                         Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
                         Text(BuildConfig.VERSION_NAME,color=muted)
-                        Text("原生迁移预览版。学校身份认证实验接入；实时同步、提醒、QQ 登录、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                        Text("原生迁移预览版。学校身份认证实验接入；QQ 登录已接入客户端；实时同步、提醒、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
                     }
                 }
             }

@@ -54,6 +54,8 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f:
               f.write(f'VERSION_NAME={name}\nVERSION_CODE={code}\n')
           PY
+      - name: Prepare official QQ SDK 3.5.20
+        run: python3 scripts/prepare_qq_sdk.py
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Lint
@@ -91,6 +93,8 @@ jobs:
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' output/apk-signature.txt | tr '[:upper:]' '[:lower:]')
           [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || { echo "::error::APK signing certificate differs from fixed baseline"; exit 1; }
           test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' output/apk-signature.txt)" -eq 1
+          # QQ Connect approved the release certificate MD5, not a debug certificate.
+          grep -Fx 'Signer #1 certificate MD5 digest: b25693ca9c76f6496228620dadfd08ea' output/apk-signature.txt
           "$BT/aapt" dump badging "$OUT" | tee output/apk-info.txt
           grep -F "package: name='com.campus.assistant'" output/apk-info.txt
           grep -F "versionCode='${VERSION_CODE}'" output/apk-info.txt

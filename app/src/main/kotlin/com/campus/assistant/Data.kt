@@ -130,6 +130,7 @@ class CampusRepository(private val context: Context) {
 }
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
+    internal val qqAccount=QqAccountRepository(app,viewModelScope)
     val data = repo.data
     private val schoolStore=SchoolIdentityStore(app)
     private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)

@@ -1,3 +1,8 @@
+# 1.1.0 QQ account phase one
+
+- Integrate official QQ Connect Android SDK 3.5.20, APP ID 1906666851, consent-gated initialization, minimal user-info scope, callback handling, account profile and encrypted local session, expiry, logout, switching and consent withdrawal. Keep school identity independent; no APP Key or cloud services.
+- Download the official SDK in CI; verify release certificate MD5 against approved QQ registration. Update privacy policy and dual-theme account UI. VersionCode 46. SDK download/build and real-device QQ authorization still require verification.
+
 # 1.0.44 Native settings menu selection and uniform prominent buttons
 
 - Replace custom settings overflow rows with GlasmioMenuItem for native capsule selection, press and drag feedback and release animation. Keep six entries, brand logo, 48dp pitch, 24dp glyph size and 16dp glyph-to-label gap; adopt native horizontal menu gutters and measure width accordingly.

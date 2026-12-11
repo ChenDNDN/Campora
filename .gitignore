@@ -11,3 +11,6 @@ scratch/
 local.properties
 .kotlin/
 *.hprof
+
+# Downloaded official QQ SDK (not vendored)
+app/libs/qq-open-sdk-3.5.20.jar
