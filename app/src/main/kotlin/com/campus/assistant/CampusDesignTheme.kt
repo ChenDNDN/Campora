@@ -3,6 +3,7 @@ package com.campus.assistant
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import androidx.compose.foundation.layout.*
@@ -115,7 +117,8 @@ internal fun restartCampusActivity(activity:Activity) {
                 else -> null
             }
         } }
-        CompositionLocalProvider(LocalCampusHaptics provides false) {
+        val colors=LocalGlassColors.current
+        CompositionLocalProvider(LocalCampusHaptics provides false,LocalGlassColors provides colors.copy(accent=colors.content)) {
             GlasmioIconProvider(resolver=resolver) {
                 GlasmioNavigationBar(items=items,selectedKey=route,onSelected=onSelect,onReselect=onSelect,
                     onExpand={},compactProgress=expanded,compactSize=44.dp,
@@ -204,7 +207,7 @@ private data class GlassMenuEntry(val route:String,val label:String,val icon:Ima
         GlassSurface(modifier=Modifier.weight(1f).height(48.dp),shape=CircleShape,
             material=NavigationGlassMaterial.Clear) {
             Row(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Default.Search,"搜索设置",modifier=Modifier.size(22.dp).campusClickable { focusRequester.requestFocus() },tint=ink)
+                Icon(Icons.Default.Search,"搜索设置",modifier=Modifier.size(22.dp).clickable(interactionSource=null,indication=null) { focusRequester.requestFocus() },tint=ink)
                 Spacer(Modifier.width(10.dp))
                 BasicTextField(value=query,onValueChange=onQuery,singleLine=true,
                     modifier=Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged {
@@ -263,6 +266,7 @@ private data class GlassMenuEntry(val route:String,val label:String,val icon:Ima
                         2 -> latestSection("隐私说明")
                         3 -> latestSection("开源许可")
                         4 -> latestSection("关于")
+                        else -> Unit
                     }
                 },anchor={click->CampusClearIconButton(click){Icon(Icons.Default.Info,"应用菜单",tint=ink)}}) { _,close ->
                 labels.forEachIndexed { i,label ->
