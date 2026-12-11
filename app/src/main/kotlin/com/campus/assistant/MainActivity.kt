@@ -129,9 +129,7 @@ class MainActivity : ComponentActivity() {
             val savedDesign by vm.designTheme.collectAsStateWithLifecycle()
             val mode=savedMode
             if(mode!=null && savedDesign!=null) {
-                // The design is immutable for this activity lifetime. Confirming a new
-                // theme persists it, then launches a fresh task without restoring old UI.
-                val design=remember { requireNotNull(savedDesign) }
+                val design=requireNotNull(savedDesign)
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
                     window.setBackgroundDrawable(ColorDrawable(if(dark) 0xFF000000.toInt() else android.graphics.Color.WHITE))
@@ -194,9 +192,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
     }
     val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,outline=CampusPalette.darkOutline,outlineVariant=CampusPalette.darkOutline) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
-    CompositionLocalProvider(LocalCampusDesign provides design,LocalCampusDark provides dark) {
-        if(design==CampusDesignTheme.LIQUID_GLASS) CampusGlasmioTheme(dark,content)
-        else MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
+    CompositionLocalProvider(LocalCampusDesign provides CampusDesignTheme.CLASSIC,LocalCampusDark provides dark) {
+        MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
     }
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
@@ -225,7 +222,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val settingsVisibility=remember { MutableTransitionState(settingsOpen) }
     settingsVisibility.targetState=settingsOpen
-    val settingsShowing=if(glassMode) settingsOpen || settingsVisibility.currentState || !settingsVisibility.isIdle else settingsOpen
+    val settingsShowing=settingsOpen
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
     scannerVisibility.targetState=scannerOpen
@@ -360,7 +357,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val topSpace=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                     val bottomSpace=navBottom+98.dp // 76dp floating capsule envelope + 22dp breathing room
-                    CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),sampled={
+                    CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 // Keep every tab's NavHost and measured content alive. Switching
                 // only changes placement; no empty host or new blur layer is exposed.
@@ -368,7 +365,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .background(MaterialTheme.colorScheme.background)
-                        .then(if(glassMode) Modifier else Modifier.spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp)),
+                        .spatialBlur(1f,top=true,bottomEnabled=!glassMode,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
@@ -411,11 +408,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
                     }
                     },overlay={
-                    if(glassMode) {
-                        CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
-                    } else CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
+                    CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        CampusBottomNav(activeTab,{ glassBounds=it }) { key ->
+                        CampusBottomNav(activeTab,design,{ glassBounds=it }) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }
@@ -432,10 +427,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
             BackHandler(enabled=menuProgress>0f && !settingsShowing && !scannerShowing) { settleDrawer(false) }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
-            BackHandler(enabled=glassMode && settingsShowing && !settingsOpen && !scannerShowing) { }
-            AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize().then(if(glassMode) Modifier.clipToBounds() else Modifier),
-                enter=if(glassMode) slideInHorizontally(tween(300,easing=FastOutSlowInEasing)){it} else slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
-                exit=if(glassMode) slideOutHorizontally(tween(260,easing=FastOutSlowInEasing)){it} else slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
+            AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize(),
+                enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
+                exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
                 // The opaque backing must never be inset by an animating IME.
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
@@ -445,25 +439,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing)
                 }
             }
-            if(glassMode) {
-                // Same 220ms classic fade, but keep live TextureView out of the
-                // transitioning glass layer until the panel has settled.
-                if(scannerShowing) Box(Modifier.fillMaxSize().zIndex(9f).pointerInput(Unit) { detectTapGestures { } })
-                AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
-                    enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
-                    exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
-                    Box(Modifier.fillMaxSize().background(Color.Black)) {
-                        CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,previewAllowed=scannerOpen && scannerVisibility.isIdle)
-                    }
-                }
-            } else {
                 if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
                 AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
                     enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
                     exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
                     CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
                 }
-            }
         }
         if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
@@ -474,22 +455,19 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val state=rememberCampusListState()
     val padding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current)
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) CampusGlasmioPage(state,padding,content)
-    else LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
 }
 @Composable private fun Heading(title:String,subtitle:String="") { Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) } }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioCard(content);return }
     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,18.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
 @Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioRow(title,subtitle,action);return }
     val mod=if(action!=null) Modifier.campusClickable(role=Role.Button,onClick=action) else Modifier
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(mod).padding(vertical=11.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,fontWeight=FontWeight.Medium,fontSize=16.sp); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) }
         if(action!=null) Icon(Icons.Default.KeyboardArrowRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-@Composable private fun External(url:String, label:String="前往学校官方系统",open:(String)->Unit) { if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioAction(label){open(url)};return }; OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={open(url)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(50)) {Text(label)} }
+@Composable private fun External(url:String, label:String="前往学校官方系统",open:(String)->Unit) { OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={open(url)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(50)) {Text(label)} }
 @Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel { Text(if(s==null) "尚未导入数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold); Text(if(s==null) "请从旧版导出本人备份后在设置中导入。" else "获取时间：${s.text("fetchedAt").ifBlank { "未提供" }}。数据可能过期，不能作为实时查询结果。",fontSize=13.sp); Text("原生同步接口尚未迁移；浏览器登录不会回传会话。",fontSize=13.sp); portals[route]?.let { External(it,open=open) } } }
 private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
     val s=data.optJSONObject("academicSchedule")

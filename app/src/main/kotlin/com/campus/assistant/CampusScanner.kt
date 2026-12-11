@@ -178,7 +178,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit,previewAllowed:Boolean=true) {
+@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit) {
     val context=LocalContext.current
     val activity=LocalActivity.current
     val owner=LocalLifecycleOwner.current
@@ -230,11 +230,10 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         }
     }
     val cameraVisible=hasCamera && granted && result==null && !processing
-    val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
     Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
         color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
-            if(cameraVisible && (!glass || previewAllowed)) {
+            if(cameraVisible) {
                 val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }
                 var resumed by remember(view) { mutableStateOf(false) }
                 var previewReady by remember(view) { mutableStateOf(false) }
@@ -298,7 +297,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 }
                 AndroidView(factory={view},modifier=Modifier.fillMaxSize())
                 if(blackAlpha>0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))
-                if(!glass) Canvas(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize()) {
                     val edge=minOf(size.width*.70f,size.height*.43f)
                     val left=(size.width-edge)/2;val top=(size.height-edge)/2
                     val right=left+edge;val bottom=top+edge
@@ -314,10 +313,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     }
                 }
                 if(hasFlash && active) LaunchedEffect(view,torch) { view.setTorch(torch) }
-                if(!glass) Text("将二维码或条形码放入取景框",color=Color.White,
+                Text("将二维码或条形码放入取景框",color=Color.White,
                     modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
-            } else if(cameraVisible) {
-                Box(Modifier.fillMaxSize().background(Color.Black))
             } else if(result!=null) {
                 val value=result.orEmpty()
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
@@ -347,13 +344,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     }
                 }
             }
-            val controls=if(cameraVisible) (if(glass) Color(0xFF242424).copy(alpha=.82f) else Color(0xFF303030)) else MaterialTheme.colorScheme.surfaceVariant
+            val controls=if(cameraVisible) Color(0xFF303030) else MaterialTheme.colorScheme.surfaceVariant
             val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
-            if(glass) {
-                if(cameraVisible) GlassScanReticle(Modifier.fillMaxSize())
-                GlassScannerChrome(cameraVisible,hasFlash,torch,result==null,active && !processing,error,onBack,
-                    {picker.launch("image/*")},{torch=!torch})
-            } else {
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Surface(shape=RoundedCornerShape(24.dp),color=controls,
@@ -389,7 +381,6 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                         }
                     }
                 }
-            }
             }
         }
     }

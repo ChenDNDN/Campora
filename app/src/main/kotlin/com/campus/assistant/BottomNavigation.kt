@@ -38,8 +38,8 @@ internal val destinations = listOf(
 )
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusBottomNav(route:String,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
+@Composable internal fun CampusBottomNav(route:String,style:CampusDesignTheme,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
+    if(style==CampusDesignTheme.LIQUID_GLASS) {
         CampusGlasmioBottomBar(route,onGlassBounds,onSelect)
         return
     }

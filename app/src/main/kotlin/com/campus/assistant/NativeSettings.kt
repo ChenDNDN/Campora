@@ -65,9 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
-import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
 
 private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
@@ -212,22 +209,19 @@ private val appIconVector: ImageVector by lazy {
             finishSearchClose()
         }
     }
-    val design=LocalCampusDesign.current
-    val glass=design==CampusDesignTheme.LIQUID_GLASS
-    val stableSettingsBackdrop=if(glass) LocalGlassBackdrop.current else null
+    val savedTabStyle by vm.designTheme.collectAsStateWithLifecycle()
+    val design=savedTabStyle ?: CampusDesignTheme.CLASSIC
     val dark=LocalCampusDark.current
-    val bg=if(glass) MaterialTheme.colorScheme.background else if(dark) Color.Black else Color.White
-    val panel=if(glass) MaterialTheme.colorScheme.surface else if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
-    val outline=if(glass) MaterialTheme.colorScheme.outlineVariant else if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
-    val ink=if(glass) MaterialTheme.colorScheme.onSurface else if(dark) CampusPalette.darkInk else Color(0xFF202020)
-    val muted=if(glass) MaterialTheme.colorScheme.onSurfaceVariant else if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
-    var themeConfirmation by remember { mutableStateOf<CampusDesignTheme?>(null) }
+    val bg=if(dark) Color.Black else Color.White
+    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
+    val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
     var applyingTheme by remember { mutableStateOf(false) }
     fun back() {
         pendingInfoMenu=false
         pendingStack=null
         if(infoMenu.targetState) { infoMenu.targetState=false; return }
-        if(glass && searching) { closeSearch();return }
         if(sectionStack.size>1) {
             // Pop exactly one actual page per event. The opaque IME backing
             // already protects the outgoing transition.
@@ -296,7 +290,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 主题 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 主题切换 应用图标 桌面图标 App Icon"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
@@ -327,7 +321,7 @@ private val appIconVector: ImageVector by lazy {
     // and system dismissal sample the same IME timeline, without restarting a tween.
     val openProgress by animateFloatAsState(
         targetValue=if(searching) 1f else 0f,
-        animationSpec=if(glass) androidx.compose.animation.core.spring(dampingRatio=.83f,stiffness=460f) else tween(240,easing=FastOutSlowInEasing),label="search opening"
+        animationSpec=tween(240,easing=FastOutSlowInEasing),label="search opening"
     )
     val imeClosing=hadSoftIme && (imeTarget==0 && imeSource>0 || imeBottom<imePeak && imeTarget<=imeBottom)
     val searchExpansion=when {
@@ -335,7 +329,6 @@ private val appIconVector: ImageVector by lazy {
         !searching && hadSoftIme -> 0f
         else -> openProgress
     }.coerceIn(0f,1f)
-    CampusSettingsNavigation(sectionStack.toList(),::back,active) {
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -350,9 +343,17 @@ private val appIconVector: ImageVector by lazy {
         Box(Modifier.fillMaxSize().background(bg)) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
         val indexScope=rememberCoroutineScope()
-        CampusPageLayers(Modifier.fillMaxSize().then(if(glass) Modifier else Modifier.imePadding()),sampled={
-        LazyColumn(
-            Modifier.fillMaxSize().then(if(glass) Modifier.imePadding() else Modifier.spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()))),
+        CampusPageLayers(Modifier.fillMaxSize().imePadding(),sampled={
+        val legalAsset=when(pageSection) {
+            "隐私政策" -> "privacy.html"
+            "使用条款" -> "terms.html"
+            "开源许可" -> "licenses.html"
+            else -> null
+        }
+        if(legalAsset!=null) {
+            LegalWebPage(legalAsset,dark,open,Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom))
+        } else LazyColumn(
+            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker) 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker || (pageSection=="学校统一身份认证" && hasSchool)) 105.dp else 24.dp),
@@ -367,8 +368,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
-                            if(glass) CampusProminentButton(onClick={openSchoolPicker()},enabled=!schoolBusy) { Text("选择学校") }
-                            else Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+                            Button(onClick={openSchoolPicker()},enabled=!schoolBusy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
                             }
@@ -434,8 +434,7 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                     item(key="change-school") {
-                        if(glass) CampusProminentButton(onClick={openSchoolPicker()},enabled=!schoolBusy) { Text("切换学校") }
-                        else Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
                             Text("切换学校",fontSize=16.sp,color=ink)
@@ -444,8 +443,7 @@ private val appIconVector: ImageVector by lazy {
                 }
                 "常规" -> {
                     item(key="general-haptics") {
-                        if(glass) CampusGlasmioHaptics(hapticsEnabled,vm::haptics)
-                        else Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
                                 indication=LocalIndication.current,onValueChange={vm.haptics(it)})
                             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -460,11 +458,14 @@ private val appIconVector: ImageVector by lazy {
                             panel,outline,ink,muted,onSelect={vm.theme(it)})
                     }
                     item(key="general-navigation") {
-                        GeneralChoiceCapsule("主题",design.id,
+                        GeneralChoiceCapsule("标签栏",design.id,
                             CampusDesignTheme.entries.map { it.id to it.label },
                             panel,outline,ink,muted,onSelect={ id ->
                                 val next=CampusDesignTheme.fromId(id)
-                                if(!applyingTheme && next!=design) themeConfirmation=next
+                                if(!applyingTheme && next!=design) {
+                                    applyingTheme=true
+                                    vm.setDesignTheme(next,onSaved={applyingTheme=false},onFailure={applyingTheme=false})
+                                }
                             })
                     }
                     item(key="general-icon") {
@@ -530,8 +531,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先完成学校统一身份认证",color=muted)
-                            if(glass) CampusProminentButton(onClick=auth) { Text("前往学校统一身份认证") }
-                            else Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
+                            Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
@@ -540,22 +540,6 @@ private val appIconVector: ImageVector by lazy {
                     } else key(verified.studentId) {
                         MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
                     }
-                }
-                "隐私政策" -> item {
-                    Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                        Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
-                        Text("QQ 登录与第三方 SDK",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                        Text(QQ_PRIVACY_SUMMARY,color=ink,fontSize=15.sp)
-                        Text("QQ互联SDK隐私保护声明",color=ink,modifier=Modifier.campusClickable { open(QQ_PRIVACY_URL) },textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
-                        Text("登录信息仅保存在本机；可在账户页面退出登录或撤回 QQ SDK 授权。学校身份凭据不与 QQ 账户合并。当前不提供云同步。",color=muted,fontSize=14.sp)
-                    }
-                }
-                "开源许可" -> item {
-                    SettingsGroup(listOf(
-                        SettingEntry("ZXing Android Embedded",Icons.Default.Info,"Apache 2.0"){open("https://github.com/journeyapps/zxing-android-embedded")},
-                        SettingEntry("ZXing",Icons.Default.Info,"Apache 2.0"){open("https://github.com/zxing/zxing")},
-                        SettingEntry("AndroidX",Icons.Default.Info,"Apache 2.0"){open("https://github.com/androidx/androidx")}
-                    ),panel,outline,ink,muted)
                 }
                 "数据管理" -> item {
                     SettingsGroup(listOf(
@@ -582,9 +566,6 @@ private val appIconVector: ImageVector by lazy {
                             }
                         }
                     }
-                }
-                "使用条款" -> item {
-                    Text("当前为原生迁移预览版。请仅使用本人学校账户及本人数据；学校服务的使用以学校官方规定为准。应用的部分功能尚未完成，请以学校官方系统公布的信息为准。",color=ink,fontSize=15.sp)
                 }
                 "Campus Assistant Android 版" -> item {
                     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -660,14 +641,7 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        if(glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
-            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSettingsHeader(pageSection,{openSection("认证错误码说明")},
-                    infoMenu.targetState && pageSection==section && active,
-                    { expanded -> if(expanded) openInfoMenu() else infoMenu.targetState=false },
-                    open,::openSection,active && pageSection==section)
-            }
-        } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
             Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
@@ -702,12 +676,8 @@ private val appIconVector: ImageVector by lazy {
             val confirmInk=if(dark) Color(0xFF102B1A) else Color.White
             val confirmActive=canConfirm || schoolBusy
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start=if(glass) 16.dp else 20.dp,end=if(glass) 16.dp else 20.dp,bottom=16.dp)) {
-                if(glass) CampusProminentButton(onClick={confirmSchoolSelection()},enabled=canConfirm && pageSection==section,
-                    tint=confirmFill) {
-                    if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=LocalContentColor.current,strokeWidth=2.dp)
-                    else Text("确认")
-                } else Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
+                .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
+                Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
                     .clip(RoundedCornerShape(50)).background(if(confirmActive) confirmFill else panel)
                     .campusClickable(enabled=canConfirm && pageSection==section,role=Role.Button) { confirmSchoolSelection() },
                     contentAlignment=Alignment.Center) {
@@ -716,8 +686,8 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        if(pageSection=="学校统一身份认证" && hasSchool && !imeMovingOrVisible) {
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        if(pageSection=="学校统一身份认证" && hasSchool) {
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().background(bg)
                 .padding(bottom=24.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("点击此处",Modifier.campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                     color=if(schoolBusy) muted else ink,fontSize=13.sp,
@@ -725,19 +695,7 @@ private val appIconVector: ImageVector by lazy {
                 Text("切换学校",fontSize=13.sp,color=muted)
             }
         }
-        if(pageSection.isEmpty() && glass) {
-            // Sample only the actual page layer; do not record the floating controls or keyboard.
-            val pageBackdrop=LocalBlurBackdrop.current
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()) {
-                Box(Modifier.fillMaxWidth().height(112.dp+safeBottom)
-                    .progressiveBlurBackdrop(pageBackdrop,active=true,alpha={1f},maxRadius=15.dp,bottomEdge=true))
-            }
-        }
-        if(pageSection.isEmpty() && glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal=16.dp,vertical=12.dp)) {
-            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSearch(query,{query=it},searching,searchExpansion,{ next -> if(next) { searching=true;searchHadFocus=true;closeRequested=false;hadSoftIme=false;imePeak=0 } else closeSearch() },::closeSearch)
-            }
-        } else if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
             .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
             verticalAlignment=Alignment.CenterVertically) {
@@ -787,20 +745,6 @@ private val appIconVector: ImageVector by lazy {
         }
         }
     }
-    }
-    themeConfirmation?.let { next ->
-        SchoolConfirmationCard(title="切换主题？",message="确认后将切换为「"+next.label+"」主题，应用会自动重新启动。现有账户和数据不受影响。",
-            confirmLabel="确认并重启",panel=panel,ink=ink,muted=muted,confirmInk=ink,
-            onDismiss={if(!applyingTheme) themeConfirmation=null},onConfirm={
-                if(!applyingTheme && activity!=null) {
-                    applyingTheme=true
-                    vm.setDesignTheme(next,onSaved={
-                        themeConfirmation=null
-                        restartCampusActivity(activity)
-                    },onFailure={applyingTheme=false;themeConfirmation=null})
-                }
-            })
-    }
     iconConfirmation?.let { option ->
         SchoolConfirmationCard(
             title="切换应用图标？",
@@ -832,17 +776,6 @@ private val appIconVector: ImageVector by lazy {
 }
 
 @Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
-        io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
-            entries.forEachIndexed { i,e ->
-                val tap=rememberCampusGlassHaptic()
-                io.github.neoruaa.glasmio.ui.GlasmioListRow(title=e.title,subtitle=e.sub.ifBlank { null },detail=e.trailing.ifBlank { null },
-                    leading={Icon(e.icon,null)},onClick={tap();e.action()},showTopSeparator=i>0,
-                    trailing=if(e.checked!=null) { { io.github.neoruaa.glasmio.ui.GlasmioSwitch(e.checked,{tap();e.action()}) } } else null)
-            }
-        }
-        return
-    }
     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
@@ -867,14 +800,10 @@ private val appIconVector: ImageVector by lazy {
 }
 
 
-/** Shared single-choice control for appearance, theme and school campus. */
+/** Shared single-choice control for appearance, tab bar and school campus. */
 @Composable private fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
     panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
     val selectable=enabled && options.isNotEmpty()
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
-        CampusGlasmioChoice(label,selected,options,selectable,emptyLabel,onSelect)
-        return
-    }
     val menu=remember { MutableTransitionState(false) }
     LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
     val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,

@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
     val state by repo.state.collectAsStateWithLifecycle()
     val activity=LocalActivity.current
     val context=LocalContext.current
-    val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
     var consentDialog by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }
     val profile=state.profile
@@ -50,7 +49,7 @@ import androidx.compose.ui.platform.LocalContext
             Text(if(profile!=null) "QQ 已授权 · 本机账户" else "未登录",fontSize=15.sp,color=muted)
         }
         if(profile==null) {
-            QqPageButton("QQ 登录",enabled=!state.busy && activity!=null,glass=glass,onClick=::login)
+            QqPageButton("QQ 登录",enabled=!state.busy && activity!=null,onClick=::login)
             AccountCard(panel,outline) {
                 Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
                     Text("独立账户登录",Modifier.weight(1f),fontSize=16.sp,color=muted)
@@ -69,9 +68,9 @@ import androidx.compose.ui.platform.LocalContext
                     Text(profile.openId.take(4)+"••••"+profile.openId.takeLast(4),fontSize=14.sp,color=muted)
                 }
             }
-            QqPageButton("刷新账户资料",!state.busy,glass,onClick=repo::refresh)
-            QqPageButton("切换 QQ 账户",!state.busy && activity!=null,glass) { confirmation="switch" }
-            QqPageButton("退出登录",!state.busy,glass,destructive=true) { confirmation="logout" }
+            QqPageButton("刷新账户资料",!state.busy,onClick=repo::refresh)
+            QqPageButton("切换 QQ 账户",!state.busy && activity!=null) { confirmation="switch" }
+            QqPageButton("退出登录",!state.busy,destructive=true) { confirmation="logout" }
         }
         if(state.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
         if(state.message.isNotBlank()) Text(state.message,color=muted,fontSize=14.sp)
@@ -102,8 +101,7 @@ import androidx.compose.ui.platform.LocalContext
     }
 }
 
-@Composable private fun QqPageButton(label:String,enabled:Boolean,glass:Boolean,destructive:Boolean=false,onClick:()->Unit) {
-    if(glass) CampusProminentButton(onClick=onClick,enabled=enabled,destructive=destructive) { Text(label) }
-    else Button(onClick=onClick,enabled=enabled,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+@Composable private fun QqPageButton(label:String,enabled:Boolean,destructive:Boolean=false,onClick:()->Unit) {
+    Button(onClick=onClick,enabled=enabled,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
         colors=if(destructive) ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()) { Text(label,fontSize=17.sp) }
 }

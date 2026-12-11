@@ -95,8 +95,8 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")]=value }
     }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
-    internal val designTheme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { CampusDesignTheme.fromId(it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")]) }
-    internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("design_theme")]=value.id; it.remove(stringPreferencesKey("navigation_style")) } }
+    internal val designTheme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { CampusDesignTheme.fromId(it[stringPreferencesKey("tab_bar_style")] ?: it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")]) }
+    internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("tab_bar_style")]=value.id; it.remove(stringPreferencesKey("design_theme")); it.remove(stringPreferencesKey("navigation_style")) } }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
@@ -371,7 +371,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             try { repo.setDesignTheme(value); onSaved() }
             catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(e:Exception) { _message.value="更换主题失败，请重试"; onFailure() }
+            catch(e:Exception) { _message.value="切换标签栏失败，请重试"; onFailure() }
         }
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)

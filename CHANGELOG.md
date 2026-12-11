@@ -1,3 +1,8 @@
+# 1.1.1 (versionCode 47)
+
+- Replace the application-wide Liquid Glass theme with a tab-bar-only choice. Classic pages, settings, menus, scanner and authentication remain Material3; retain the original Glasmio bottom bar and legacy preference migration. No restart for tab style changes.
+- Keep the school switch entry visible above the IME; local offline HTML privacy policy, terms and license inventory use a restricted WebView. Remove obsolete glass scanner source, unused theme helpers and direct preference dependency. Record license audit and scan resolved dependencies in CI. Signing unchanged; CI/device verification pending.
+
 # 1.1.0 QQ account phase one
 
 - Integrate official QQ Connect Android SDK 3.5.20, APP ID 1906666851, consent-gated initialization, minimal user-info scope, callback handling, account profile and encrypted local session, expiry, logout, switching and consent withdrawal. Keep school identity independent; no APP Key or cloud services.

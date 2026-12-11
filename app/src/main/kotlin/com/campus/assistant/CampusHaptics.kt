@@ -7,10 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.flow.collect
@@ -39,27 +35,3 @@ internal val LocalCampusHaptics = staticCompositionLocalOf { true }
     enabled=enabled,role=role,onClick=onClick
 )
 
-/** Glasmio owns its own interactions. Bridge only app-owned successful actions
- * to the same system-respecting haptic preference; never wrap the tab bar. */
-@Composable internal fun rememberCampusGlassHaptic():()->Unit {
-    val enabled by rememberUpdatedState(LocalCampusHaptics.current)
-    val view by rememberUpdatedState(LocalView.current)
-    return remember { { if(enabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);Unit } }
-}
-
-/** Observe a preference-row tap without consuming it or buzzing for scrolling. */
-@Composable internal fun Modifier.campusGlassTapFeedback():Modifier {
-    val tap=rememberCampusGlassHaptic()
-    return this.then(Modifier.pointerInput(Unit) {
-        awaitEachGesture {
-            val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-            var valid=true
-            while(true) {
-                val event=awaitPointerEvent(PointerEventPass.Initial)
-                val change=event.changes.firstOrNull { it.id==down.id } ?: break
-                if(event.changes.count { it.pressed }>1 || (change.position-down.position).getDistance()>viewConfiguration.touchSlop) valid=false
-                if(!change.pressed) { if(valid) tap();break }
-            }
-        }
-    })
-}

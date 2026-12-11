@@ -30,8 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioGroupedList(content=content)
-    else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
+    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {
     Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -112,9 +111,7 @@ import androidx.compose.ui.unit.sp
             Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
         val shape=RoundedCornerShape(SettingsCapsule.corner)
-        if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-            CampusProminentButton(onClick={confirmClear=true},enabled=!busy,destructive=true) { Text("退出认证") }
-        else Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
+        Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),contentAlignment=Alignment.Center) {
             Text("退出认证",fontSize=16.sp,color=if(busy) muted else danger)
@@ -167,7 +164,6 @@ import androidx.compose.ui.unit.sp
     title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
     onDismiss:()->Unit,onConfirm:()->Unit
 ) {
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioConfirm(title,message,confirmLabel,confirmInk!=ink,onDismiss,onConfirm);return }
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     val destructive=confirmInk!=ink
     val confirmFill=if(destructive) Color(0xFFBE2424) else if(dark) Color.White else Color.Black

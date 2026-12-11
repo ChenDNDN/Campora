@@ -35,12 +35,7 @@ import androidx.compose.ui.unit.sp
     password:Boolean,enabled:Boolean,fill:Color,outline:Color,ink:Color,muted:Color,onAction:()->Unit) {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text(label,Modifier.padding(start=20.dp),fontSize=16.sp,color=muted)
-    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioTextField(
-        value=value,onValueChange=onChange,enabled=enabled,placeholder=label,
-        visualTransformation=if(password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions=KeyboardOptions(keyboardType=if(password) KeyboardType.Password else KeyboardType.Text,imeAction=if(password) ImeAction.Done else ImeAction.Next),
-        keyboardActions=if(password) KeyboardActions(onDone={onAction()}) else KeyboardActions(onNext={onAction()}))
-    else OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
+    OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
         modifier=Modifier.fillMaxWidth().settingsRowHeight().semantics { contentDescription=label },
         textStyle=LocalTextStyle.current.copy(fontSize=16.sp),
         shape=RoundedCornerShape(50),
@@ -69,7 +64,7 @@ internal class SchoolLoginDraft {
     val smsStep=school.id=="tust" && tustSms
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
-    val dark=if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) LocalCampusDark.current else bg==CampusPalette.darkBackground
+    val dark=bg==CampusPalette.darkBackground
     val fill=if(dark) CampusPalette.darkControl else Color.White
     val buttonInk=if(dark) Color.Black else Color.White
     val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
@@ -91,9 +86,7 @@ internal class SchoolLoginDraft {
                 keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
             if(tustMethod?.channel!=null) {
-                if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-                    CampusProminentButton(onClick={vm.sendTustSms()},enabled=!busy) { Text("获取验证码") }
-                else OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
+                OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
                     Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
                 }
             }
@@ -119,9 +112,7 @@ internal class SchoolLoginDraft {
                 }
             }
         }
-        if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-            CampusProminentButton(onClick={submit()},enabled=canSubmit) { feedback(LocalContentColor.current) }
-        else Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
+        Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
