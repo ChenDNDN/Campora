@@ -18,6 +18,14 @@ internal object CampusOverflowMetrics {
     val pitch=48.dp
     // Native GlasmioMenu owns 10dp content inset on each side.
     val nativeInset=10.dp
+    // Glasmio 0.1.6 menu row layout: 16dp gutter, 20dp icon slot, 12dp gap.
+    val nativeRowHorizontal=16.dp
+    val nativeIconSlot=20.dp
+    val nativeIconGap=12.dp
+    // Center the larger glyph in the native slot, then shift it toward the
+    // leading edge to maintain the established gap to the label.
+    val nativeIconOffset=nativeIconGap+(nativeIconSlot-iconSize)/2-iconGap
+    val nativeWidthAdjustment=nativeInset*2+nativeRowHorizontal*2+nativeIconSlot+nativeIconGap-(horizontal*2+iconSize+iconGap)
 }
 @Composable internal fun campusOverflowPitch():Dp =
     CampusOverflowMetrics.pitch*LocalDensity.current.fontScale.coerceAtLeast(1f)

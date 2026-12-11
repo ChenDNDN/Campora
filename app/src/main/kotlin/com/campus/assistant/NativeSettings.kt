@@ -366,7 +366,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
-                            if(glass) CampusProminentButton(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),enabled=!schoolBusy) { Text("选择学校") }
+                            if(glass) CampusProminentButton(onClick={openSchoolPicker()},enabled=!schoolBusy) { Text("选择学校") }
                             else Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
@@ -433,7 +433,7 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                     item(key="change-school") {
-                        if(glass) CampusProminentButton(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),enabled=!schoolBusy) { Text("切换学校") }
+                        if(glass) CampusProminentButton(onClick={openSchoolPicker()},enabled=!schoolBusy) { Text("切换学校") }
                         else Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
@@ -529,7 +529,7 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先完成学校统一身份认证",color=muted)
-                            if(glass) CampusProminentButton(onClick=auth,modifier=Modifier.schoolAuthButtonSize()) { Text("前往学校统一身份认证") }
+                            if(glass) CampusProminentButton(onClick=auth) { Text("前往学校统一身份认证") }
                             else Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
@@ -695,7 +695,7 @@ private val appIconVector: ImageVector by lazy {
             val confirmInk=if(dark) Color(0xFF102B1A) else Color.White
             val confirmActive=canConfirm || schoolBusy
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
+                .padding(start=if(glass) 16.dp else 20.dp,end=if(glass) 16.dp else 20.dp,bottom=16.dp)) {
                 if(glass) CampusProminentButton(onClick={confirmSchoolSelection()},enabled=canConfirm && pageSection==section,
                     tint=confirmFill) {
                     if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=LocalContentColor.current,strokeWidth=2.dp)

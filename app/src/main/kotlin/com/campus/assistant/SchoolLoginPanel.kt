@@ -92,7 +92,7 @@ internal class SchoolLoginDraft {
                 keyboardActions=KeyboardActions(onDone={submit()}))
             if(tustMethod?.channel!=null) {
                 if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-                    CampusProminentButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize()) { Text("获取验证码") }
+                    CampusProminentButton(onClick={vm.sendTustSms()},enabled=!busy) { Text("获取验证码") }
                 else OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
                     Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
                 }
@@ -120,7 +120,7 @@ internal class SchoolLoginDraft {
             }
         }
         if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-            CampusProminentButton(onClick={submit()},modifier=Modifier.schoolAuthButtonSize(),enabled=canSubmit) { feedback(LocalContentColor.current) }
+            CampusProminentButton(onClick={submit()},enabled=canSubmit) { feedback(LocalContentColor.current) }
         else Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,

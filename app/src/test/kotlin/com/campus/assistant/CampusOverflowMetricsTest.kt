@@ -4,6 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CampusOverflowMetricsTest {
+    @Test fun nativeMenuKeepsIconGapAndPitch() {
+        val m=CampusOverflowMetrics
+        val right=m.nativeRowHorizontal.value+m.nativeIconSlot.value/2+m.nativeIconOffset.value+m.iconSize.value/2
+        val text=m.nativeRowHorizontal.value+m.nativeIconSlot.value+m.nativeIconGap.value
+        assertEquals(m.iconGap.value,text-right,.001f)
+        assertEquals(48f,m.pitch.value,.001f)
+        assertEquals(54f,SettingsCapsule.smallHeight.value,.001f)
+    }
+
     @Test fun equalIconCenterDistancesAndSymmetricEndWhitespace() {
         val pitch=CampusOverflowMetrics.pitch.value
         val edge=CampusOverflowMetrics.edge.value

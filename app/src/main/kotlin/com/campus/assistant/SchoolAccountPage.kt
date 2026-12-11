@@ -113,7 +113,7 @@ import androidx.compose.ui.unit.sp
         }
         val shape=RoundedCornerShape(SettingsCapsule.corner)
         if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-            CampusProminentButton(onClick={confirmClear=true},modifier=Modifier.schoolAuthButtonSize(),enabled=!busy,destructive=true) { Text("退出认证") }
+            CampusProminentButton(onClick={confirmClear=true},enabled=!busy,destructive=true) { Text("退出认证") }
         else Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),contentAlignment=Alignment.Center) {

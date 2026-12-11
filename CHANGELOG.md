@@ -1,3 +1,9 @@
+# 1.0.44 Native settings menu selection and uniform prominent buttons
+
+- Replace custom settings overflow rows with GlasmioMenuItem for native capsule selection, press and drag feedback and release animation. Keep six entries, brand logo, 48dp pitch, 24dp glyph size and 16dp glyph-to-label gap; adopt native horizontal menu gutters and measure width accordingly.
+- All shared Glass Prominent page buttons now use the 54dp small-capsule height, including the school picker confirmation and academic actions. Confirm uses matching 16dp screen margins in Liquid Glass. Classic and native alert dialogs remain unchanged.
+- Add geometry regression coverage; 1.0.43 CI 48752286294 passed. Version 1.0.44/code45; new CI/device verification pending.
+
 # 1.0.43 Native Glasmio settings motion and prominent actions
 
 - Settings leading back control uses the shared Glasmio navigation header and page-keyed native transitions; the existing body route and classic transitions remain intact.

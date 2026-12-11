@@ -21,6 +21,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,13 +196,13 @@ private val homeOverflowEntries=listOf(
     val tap=rememberCampusGlassHaptic()
     GlasmioListRow(title=title,subtitle=subtitle.ifBlank { null },onClick=action?.let { run -> { tap();run() } },showTopSeparator=false)
 }
-/** Native Large Glass Prominent button. The library owns press, refraction and disabled styling. */
-@Composable internal fun CampusProminentButton(onClick:()->Unit,modifier:Modifier=Modifier.fillMaxWidth(),
+/** Native Large Glass Prominent button, constrained to the same height as a small settings capsule. */
+@Composable internal fun CampusProminentButton(onClick:()->Unit,
     enabled:Boolean=true,destructive:Boolean=false,tint:Color?=null,content:@Composable RowScope.()->Unit) {
     val tap=rememberCampusGlassHaptic()
     val colors=LocalGlassColors.current
     CompositionLocalProvider(LocalGlassColors provides if(tint==null) colors else colors.copy(prominentContainer=tint)) {
-        GlasmioButton(onClick={tap();onClick()},modifier=modifier,enabled=enabled,
+        GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth().height(SettingsCapsule.smallHeight),enabled=enabled,
             emphasis=GlassEmphasis.Prominent,size=GlasmioButtonSize.Large,destructive=destructive,content=content)
     }
 }
@@ -342,7 +344,8 @@ private val homeOverflowEntries=listOf(
     val ink=MaterialTheme.colorScheme.onSurface
     val pitch=campusOverflowPitch()
     val inset=CampusOverflowMetrics.nativeInset
-    val width=campusOverflowWidth(entries.map{it.label},BuildConfig.VERSION_NAME)+inset*2
+    val width=campusOverflowWidth(entries.map{it.label},BuildConfig.VERSION_NAME)+CampusOverflowMetrics.nativeWidthAdjustment
+    val tap=rememberCampusGlassHaptic()
     var pending by remember { mutableStateOf<String?>(null) }
     val latestOpen by rememberUpdatedState(open)
     val latestSection by rememberUpdatedState(openSection)
@@ -363,9 +366,20 @@ private val homeOverflowEntries=listOf(
         },
         anchor={click -> CampusGlassHeaderButton(click) { Icon(Icons.Default.Info,"应用菜单",tint=ink) }}) { _,close ->
         entries.forEach { item ->
-            FloatingMenuRow(item.label,item.icon,ink,item.subtitle,item.brand,interactive=expanded && active) {
-                if(pending==null) { pending=item.route;close() }
-            }
+            // Native menu rows register with MenuDragSelectionLayer and use the
+            // library's Capsule selection outline, spring and drag-to-select state.
+            // Keep our 48dp pitch, 24dp glyph and 16dp icon-to-label gap. Native
+            // rows own their 16dp horizontal gutter and 20dp icon slot.
+            GlasmioMenuItem(title=item.label,subtitle=item.subtitle.ifBlank { null },
+                rowHeight=pitch,fontWeight=FontWeight.Medium,enabled=active,
+                onClick={ if(pending==null) { tap();pending=item.route;close() } },
+                icon={
+                    val iconModifier=Modifier.requiredSize(CampusOverflowMetrics.iconSize)
+                        .offset(x=CampusOverflowMetrics.nativeIconOffset)
+                    if(item.brand) Icon(painterResource(R.mipmap.ic_launcher_monochrome),null,
+                        tint=ink,modifier=iconModifier)
+                    else Icon(item.icon,null,tint=ink,modifier=iconModifier)
+                })
         }
     }
 }

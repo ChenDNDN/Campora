@@ -51,7 +51,7 @@ import org.json.JSONObject
                 execute { api.connect(account,entered);connected=true;status="移动教务已连接" }
             }
             if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-                CampusProminentButton(onClick=connect,enabled=!busy && password.isNotBlank(),modifier=Modifier.schoolAuthButtonSize()) { Text("连接移动教务") }
+                CampusProminentButton(onClick=connect,enabled=!busy && password.isNotBlank()) { Text("连接移动教务") }
             else Button(enabled=!busy && password.isNotBlank(),onClick=connect,modifier=Modifier.schoolAuthButtonSize()) { Text("连接移动教务",fontSize=SchoolAuthButtonTextSize) }
         } else {
             OutlinedTextField(term,{term=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
@@ -71,11 +71,11 @@ import org.json.JSONObject
             }
             val disconnect:()->Unit={api.clear();connected=false;result=null;status=""}
             if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-                CampusProminentButton(onClick=disconnect,enabled=!busy,destructive=true,modifier=Modifier.schoolAuthButtonSize()) { Text("断开移动教务") }
+                CampusProminentButton(onClick=disconnect,enabled=!busy,destructive=true) { Text("断开移动教务") }
             else OutlinedButton(enabled=!busy,onClick=disconnect,modifier=Modifier.schoolAuthButtonSize()) { Text("断开移动教务") }
         }
         if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
-            CampusProminentButton(onClick={open("https://ucloud.bupt.edu.cn/")},modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true)) { Text("课程作业 · 前往官方教学云") }
+            CampusProminentButton(onClick={open("https://ucloud.bupt.edu.cn/")}) { Text("课程作业 · 前往官方教学云") }
         else OutlinedButton(onClick={open("https://ucloud.bupt.edu.cn/")},modifier=Modifier.fillMaxWidth().settingsRowHeight(large=true)) { Text("课程作业 · 前往官方教学云") }
         if(busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
         if(status.isNotBlank()) Text(status,color=muted,fontSize=14.sp)
