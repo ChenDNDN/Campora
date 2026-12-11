@@ -406,9 +406,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     },overlay={
                     if(glassMode) {
-                        if(!scannerShowing) CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
+                        if(!scannerShowing || !scannerVisibility.isIdle) CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
                     } else CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
-                    if(!glassMode || !scannerShowing) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    if(!glassMode || !scannerShowing || !scannerVisibility.isIdle) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         CampusBottomNav(activeTab,{ glassBounds=it }) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
@@ -443,6 +443,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 // No cross-fade of a live Android TextureView with recorded glass.
                 // Opaque camera root is outside the page sampling host, and only
                 // the preview inside it animates from black when ready.
+                if(scannerShowing) Box(Modifier.fillMaxSize().zIndex(9f).pointerInput(Unit) { detectTapGestures { } })
                 AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
                     enter=slideInVertically(tween(330,easing=FastOutSlowInEasing)){it},
                     exit=slideOutVertically(tween(270,easing=FastOutSlowInEasing)){it}) {
