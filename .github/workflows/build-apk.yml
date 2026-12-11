@@ -21,12 +21,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Install Android SDK packages
         run: |
           SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n1)
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
+          "$SDKM" 'platforms;android-37.1' 'build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
       - name: Read version and check PR upgrade
         env:

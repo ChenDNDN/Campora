@@ -29,14 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Rect
-import dev.chrisbanes.haze.HazeState
-
-internal enum class MainNavigationStyle(val id:String,val label:String) {
-    CLASSIC("classic","经典"), GLASS("glass","液态玻璃");
-    companion object {
-        fun fromId(id:String?)=entries.firstOrNull { it.id==id } ?: CLASSIC
-    }
-}
 
 internal data class BottomDestination(val route:String,val label:String)
 internal val destinations = listOf(
@@ -46,9 +38,9 @@ internal val destinations = listOf(
 )
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusBottomNav(route:String,style:MainNavigationStyle=MainNavigationStyle.CLASSIC,glassBackdrop:HazeState?=null,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
-    if(style==MainNavigationStyle.GLASS) {
-        LiquidGlassBottomNav(route,glassBackdrop,onGlassBounds,onSelect)
+@Composable internal fun CampusBottomNav(route:String,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
+        CampusGlasmioBottomBar(route,onGlassBounds,onSelect)
         return
     }
     val selected=route
