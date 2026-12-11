@@ -1,3 +1,11 @@
+# 1.0.34 Liquid Glass fixes
+
+- Only Liquid Glass mode: upstream Glasmio Clear diffusion 0; settings header/search use explicit Clear surfaces and stable full-window opaque background recording, independent of IME resizing. Search retains original keyboard-inset close timing and avoids compositing a fading sampled layer. Actual device verification pending.
+- Main overflow and settings menu use original icons, 204/218dp widths, and defer navigation until menu onClosed; scanner enters/exits as an opaque independent overlay (no whole-screen camera fade) and hides main floating bars during scanning. TextureView remains outside page sampling; camera-safe controls use translucent dark fill, not fake camera backdrop capture.
+- Glasmio tab symbol resolver uses classic home/calendar/four-dot vectors and no app haptic. Other Glasmio actions bridge to app haptic preference; existing classic press-source behavior unchanged.
+- Reuse classic drawer gesture, layout, regional blur, restore settings return behavior; Clear glass footer controls in Liquid Glass mode. Remove the sheet drawer implementation.
+- Existing business/data/signing configuration preserved; 1.0.34 versionCode 35. CI and iQOO device validation pending. Need specifically inspect screenshots/IME transitions, popup close -> scanner, haptic coverage and drawer drag.
+
 # 1.0.33 CI retry
 
 PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 does not accept `switchContentDescription` on GlasmioSwitchPreference. Removed unsupported optional argument, retained title and switch callback. Version unchanged; retry unverified.

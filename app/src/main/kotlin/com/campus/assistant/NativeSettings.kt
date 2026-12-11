@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
 
 private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
@@ -206,6 +207,7 @@ private val appIconVector: ImageVector by lazy {
     }
     val design=LocalCampusDesign.current
     val glass=design==CampusDesignTheme.LIQUID_GLASS
+    val stableSettingsBackdrop=if(glass) LocalGlassBackdrop.current else null
     val dark=LocalCampusDark.current
     val bg=if(glass) MaterialTheme.colorScheme.background else if(dark) Color.Black else Color.White
     val panel=if(glass) MaterialTheme.colorScheme.surface else if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
@@ -338,9 +340,9 @@ private val appIconVector: ImageVector by lazy {
         Box(Modifier.fillMaxSize().background(bg)) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
         val indexScope=rememberCoroutineScope()
-        CampusPageLayers(Modifier.fillMaxSize().imePadding(),sampled={
+        CampusPageLayers(Modifier.fillMaxSize().then(if(glass) Modifier else Modifier.imePadding()),sampled={
         LazyColumn(
-            Modifier.fillMaxSize().then(if(glass) Modifier else Modifier.spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()))),
+            Modifier.fillMaxSize().then(if(glass) Modifier.imePadding() else Modifier.spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()))),
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker) 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker || (pageSection=="学校统一身份认证" && hasSchool)) 105.dp else 24.dp),
@@ -658,8 +660,10 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        if(glass) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
-            CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},open,::openSection)
+        if(glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
+            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
+                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},open,::openSection)
+            }
         } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
@@ -713,8 +717,10 @@ private val appIconVector: ImageVector by lazy {
                 Text("更换学校",fontSize=13.sp,color=muted)
             }
         }
-        if(pageSection.isEmpty() && glass) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
-            CampusGlasmioSearch(query,{query=it},searching,{ next -> if(next) { searching=true;closeRequested=false;hadSoftIme=false;imePeak=0 } else closeSearch() },::closeSearch)
+        if(pageSection.isEmpty() && glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal=16.dp,vertical=12.dp)) {
+            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
+                CampusGlasmioSearch(query,{query=it},searching,searchExpansion,{ next -> if(next) { searching=true;searchHadFocus=true;closeRequested=false;hadSoftIme=false;imePeak=0 } else closeSearch() },::closeSearch)
+            }
         } else if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
             .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
@@ -812,9 +818,10 @@ private val appIconVector: ImageVector by lazy {
     if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
         io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
             entries.forEachIndexed { i,e ->
+                val tap=rememberCampusGlassHaptic()
                 io.github.neoruaa.glasmio.ui.GlasmioListRow(title=e.title,subtitle=e.sub.ifBlank { null },detail=e.trailing.ifBlank { null },
-                    leading={Icon(e.icon,null)},onClick=e.action,showTopSeparator=i>0,
-                    trailing=if(e.checked!=null) { { io.github.neoruaa.glasmio.ui.GlasmioSwitch(e.checked,{e.action()}) } } else null)
+                    leading={Icon(e.icon,null)},onClick={tap();e.action()},showTopSeparator=i>0,
+                    trailing=if(e.checked!=null) { { io.github.neoruaa.glasmio.ui.GlasmioSwitch(e.checked,{tap();e.action()}) } } else null)
             }
         }
         return

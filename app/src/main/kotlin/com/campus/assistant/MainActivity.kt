@@ -64,6 +64,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -218,7 +219,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
     scannerVisibility.targetState=scannerOpen
-    val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
+    val scannerShowing=if(glassMode) scannerOpen else scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
     fun settleDrawer(open:Boolean,velocity:Float=0f) {
         drawerAnimation?.cancel()
@@ -247,8 +248,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         if(key=="settings") {
             // Keep the drawer underneath the settings overlay. No intermediate home frame.
             drawerAnimation?.cancel()
-            if(glassMode) drawerProgress=0f
-            else if(drawerProgress>0.5f) drawerProgress=1f
+            if(drawerProgress>0.5f) drawerProgress=1f
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -342,7 +342,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
             }) {
             Scaffold(
-                modifier=Modifier.fillMaxSize().then(if(glassMode) Modifier else Modifier.drawerBackdropBlur { drawerProgress }),
+                modifier=Modifier.fillMaxSize().drawerBackdropBlur { drawerProgress },
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
@@ -401,9 +401,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
                     }
                     },overlay={
-                    if(glassMode) CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
-                    else CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    if(glassMode) {
+                        if(!scannerShowing) CampusGlasmioHeader(route,onMenu={settleDrawer(true)},onGo=::go)
+                    } else CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
+                    if(!glassMode || !scannerShowing) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         CampusBottomNav(activeTab,{ glassBounds=it }) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
@@ -411,8 +412,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     })
                 })
-            if(glassMode) CampusGlasmioDrawer(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
-            else if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
+            if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
             BackHandler(enabled=!settingsOpen && !scannerShowing && menuProgress==0f) {
@@ -434,13 +434,20 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing)
                 }
             }
-            if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                detectTapGestures { }
-            })
-            AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
-                enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
-                exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
-                CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
+            if(glassMode) {
+                // No cross-fade of a live Android TextureView with recorded glass.
+                // Opaque camera root is outside the page sampling host, and only
+                // the preview inside it animates from black when ready.
+                if(scannerOpen) Box(Modifier.fillMaxSize().zIndex(10f).background(Color.Black)) {
+                    CampusScanner(active=true,onBack={scannerOpen=false},onOpen=::open)
+                }
+            } else {
+                if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+                AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
+                    enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
+                    exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
+                    CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
+                }
             }
         }
         if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",

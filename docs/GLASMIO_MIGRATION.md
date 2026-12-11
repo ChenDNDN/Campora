@@ -1,3 +1,11 @@
+# 1.0.34 Liquid Glass fixes
+
+- Only Liquid Glass mode: upstream Glasmio Clear diffusion 0; settings header/search use explicit Clear surfaces and stable full-window opaque background recording, independent of IME resizing. Search retains original keyboard-inset close timing and avoids compositing a fading sampled layer. Actual device verification pending.
+- Main overflow and settings menu use original icons, 204/218dp widths, and defer navigation until menu onClosed; scanner enters/exits as an opaque independent overlay (no whole-screen camera fade) and hides main floating bars during scanning. TextureView remains outside page sampling; camera-safe controls use translucent dark fill, not fake camera backdrop capture.
+- Glasmio tab symbol resolver uses classic home/calendar/four-dot vectors and no app haptic. Other Glasmio actions bridge to app haptic preference; existing classic press-source behavior unchanged.
+- Reuse classic drawer gesture, layout, regional blur, restore settings return behavior; Clear glass footer controls in Liquid Glass mode. Remove the sheet drawer implementation.
+- Existing business/data/signing configuration preserved; 1.0.34 versionCode 35. CI and iQOO device validation pending. Need specifically inspect screenshots/IME transitions, popup close -> scanner, haptic coverage and drawer drag.
+
 # 1.0.33 Glasmio theme migration candidate
 
 - Actual Glasmio 0.1.6 upstream, source reference 8cd9a9416a3a57dad41dc43f5d4c4137d9006e13. Replaces custom Haze/AGSL bottom bar, deletes GlassMotion/GlassAgslLens/LiquidGlassBottomNav and their tests. Classic UI remains selectable. Theme labels: 经典 / Liquid Glass. Appearance (system/light/dark) remains independent.

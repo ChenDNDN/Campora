@@ -335,7 +335,8 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
 @Composable internal fun CampusGlassMenu(progress:Float,onGo:(String)->Unit,onClose:()->Unit) {
     val ink=MaterialTheme.colorScheme.onSurface
     val bg=MaterialTheme.colorScheme.background
-    val light=bg==Color.White
+    val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
+    val light=if(glass) !LocalCampusDark.current else bg==Color.White
     val capsule=if(light) Color.White.copy(alpha=0.96f) else Color(0xFF303030).copy(alpha=0.96f)
     val capsuleBorder=if(light) Color(0xFFE9E9E9) else Color(0xFF494949)
     val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
@@ -398,6 +399,20 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
             .graphicsLayer { alpha=buttonAlpha }
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(start=18.dp,end=18.dp,top=14.dp,bottom=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            if(glass) {
+                val tap=rememberCampusGlassHaptic()
+                io.github.neoruaa.glasmio.glass.GlassSurface(modifier=Modifier.height(52.dp),shape=CircleShape,
+                    material=io.github.neoruaa.glasmio.glass.NavigationGlassMaterial.Clear,enabled=footerEnabled,
+                    onClick={tap();onClose()}) {
+                    Row(Modifier.padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Icon(Icons.Default.ArrowBack,"返回当前页面",tint=ink)
+                        Spacer(Modifier.width(10.dp));Text("返回",color=ink,fontSize=16.sp,fontWeight=FontWeight.Medium)
+                    }
+                }
+                CampusClearIconButton(onClick={onGo("settings")},size=52.dp,enabled=footerEnabled) {
+                    Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
+                }
+            } else {
             val returnSource=rememberCampusPressSource()
             val returnPressed by returnSource.collectIsPressedAsState()
             val primaryColor=MaterialTheme.colorScheme.primary
@@ -417,6 +432,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 DrawerFooterButton(footerEnabled,light,{onGo("settings")}) {
                     Icon(Icons.Outlined.Settings,"设置",tint=ink,modifier=Modifier.size(27.dp))
                 }
+            }
             }
         }
     }

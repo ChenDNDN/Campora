@@ -230,6 +230,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         }
     }
     val cameraVisible=hasCamera && granted && result==null && !processing
+    val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
     Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
         color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
@@ -344,7 +345,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     }
                 }
             }
-            val controls=if(cameraVisible) Color(0xFF303030) else MaterialTheme.colorScheme.surfaceVariant
+            val controls=if(cameraVisible) (if(glass) Color(0xFF242424).copy(alpha=.82f) else Color(0xFF303030)) else MaterialTheme.colorScheme.surfaceVariant
             val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
