@@ -3,9 +3,9 @@ package com.campus.assistant
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -46,6 +47,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sign
 
 /** The source is the placed page layout, never the capsule itself. */
 @Composable
@@ -75,6 +77,9 @@ internal fun LiquidGlassBottomNav(
     val scope=rememberCoroutineScope()
     var animation by remember { mutableStateOf<Job?>(null) }
     var dragging by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(if(pressed || dragging) 1f else 0f,
+        spring(dampingRatio=.55f,stiffness=520f),label="glass press volume")
     var target by remember { mutableIntStateOf(selected) }
     var direction by remember { mutableFloatStateOf(1f) }
 
@@ -91,7 +96,7 @@ internal fun LiquidGlassBottomNav(
         }
         animation=scope.launch(start=CoroutineStart.UNDISPATCHED) {
             if(from!=null) position.snapTo(from)
-            position.animateTo(index.toFloat(),spring(dampingRatio=.76f,stiffness=480f),
+            position.animateTo(index.toFloat(),spring(dampingRatio=.55f,stiffness=480f),
                 initialVelocity=velocity.coerceIn(-7f,7f))
         }
     }
@@ -106,36 +111,37 @@ internal fun LiquidGlassBottomNav(
             runCatching { GlassAgslLens() }.getOrNull()
         else null
     }
-    val rim=Brush.verticalGradient(listOf(
-        Color.White.copy(alpha=if(dark) .50f else .96f),
-        Color.White.copy(alpha=if(dark) .12f else .25f),
-        scheme.onSurface.copy(alpha=if(dark) .12f else .19f),
-        Color.White.copy(alpha=if(dark) .22f else .75f)
-    ))
-    // Older platforms never attach hazeSource or hazeEffect. The three stops
-    // create a purely geometric material, including the brighter upper lip.
-    val tint=Brush.verticalGradient(listOf(
-        lerp(surface,Color.White,if(dark) .13f else .40f).copy(alpha=if(hardwareBlur) .32f else .92f),
-        surface.copy(alpha=if(hardwareBlur) .17f else .70f),
-        lerp(surface,Color.Black,if(dark) .12f else .045f).copy(alpha=if(hardwareBlur) .31f else .88f)
-    ))
+    val optics=GlassOptics.forTheme(dark)
+    val optical=Build.VERSION.SDK_INT>=33 && shader!=null && hardwareBlur
+    // Haze stays in its own rectangular child: the parent clips the *result*,
+    // so refraction can sample real pixels even near the curved edge.
     val blurModifier=if(hardwareBlur && backdrop!=null) Modifier.hazeEffect(state=backdrop) {
-        blurEnabled=true // API 31 is intentionally enabled; verify vendor devices.
-        blurRadius=22.dp
+        blurEnabled=true
+        blurRadius=(if(optical) optics.blurDp else 15f).dp
         backgroundColor=scheme.background
-        tints=listOf(HazeTint(surface.copy(alpha=if(dark) .30f else .22f)))
+        tints=listOf(HazeTint(surface.copy(alpha=if(optical) 0f else .12f)))
         noiseFactor=0f
     } else Modifier
+    val opticalModifier=if(Build.VERSION.SDK_INT>=33 && shader!=null && optical)
+        shader.modifier({position.value},{pressScale},{direction},last,surface,dark,optics)
+        else Modifier
+    val geometric= !hardwareBlur
+    val baseTint=if(geometric) Brush.verticalGradient(listOf(
+        lerp(surface,Color.White,if(dark) .23f else .55f).copy(alpha=.89f),
+        surface.copy(alpha=.64f),
+        lerp(surface,Color.Black,if(dark) .24f else .10f).copy(alpha=.90f)
+    )) else Brush.verticalGradient(listOf(surface.copy(alpha=.10f),surface.copy(alpha=.035f),
+        surface.copy(alpha=.11f)))
 
     Box(Modifier.fillMaxWidth().navigationBarsPadding()
         .padding(start=20.dp,end=20.dp,top=4.dp,bottom=10.dp),contentAlignment=Alignment.Center) {
         Box(Modifier.fillMaxWidth().height(62.dp)
             .onGloballyPositioned { latestBounds(it.boundsInRoot()) }
-            .shadow(9.dp,CircleShape,clip=false).clip(CircleShape)
-            .then(blurModifier).background(tint).border(1.dp,rim,CircleShape)
+            .shadow(if(geometric) 14.dp else 8.dp,CircleShape,clip=false).clip(CircleShape)
             .pointerInput(last) {
                 awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    pressed=true
                     val inset=5.dp.toPx()
                     val slot=((size.width-2f*inset)/(last+1)).coerceAtLeast(1f)
                     fun raw(x:Float)=(x-inset)/slot-.5f
@@ -189,6 +195,7 @@ internal fun LiquidGlassBottomNav(
                             }
                         }
                     } finally {
+                        pressed=false
                         if(horizontal && !finished) {
                             dragging=false
                             settle(latestSelected,from=visual)
@@ -196,36 +203,27 @@ internal fun LiquidGlassBottomNav(
                     }
                 }
             }.selectableGroup()) {
-            Canvas(Modifier.fillMaxSize().padding(5.dp)) {
-                val slot=size.width/(last+1)
-                if(slot<=0f || size.height<=0f) return@Canvas
-                val p=position.value
-                val t=GlassMotion.tension(p,last)
-                val baseWidth=(slot-6.dp.toPx()).coerceAtLeast(1f)
-                val baseHeight=min(size.height,baseWidth)
-                val width=baseWidth*(1f+.28f*t)
-                val height=GlassMotion.conservedHeight(baseWidth,baseHeight,width)
-                val center=Offset((p+.5f)*slot,size.height/2f)
-                if(Build.VERSION.SDK_INT>=33 && shader!=null) {
-                    shader.draw(this,center,width,height,slot,t,direction,lens,dark)
-                } else {
-                    val topLeft=Offset(center.x-width/2f,center.y-height/2f)
-                    val geometry=Size(width,height)
-                    val radius=CornerRadius(height/2f)
-                    drawRoundRect(
-                        brush=Brush.verticalGradient(listOf(
-                            lerp(lens,Color.White,if(dark) .21f else .40f).copy(alpha=.87f),
-                            lens.copy(alpha=.69f),
-                            lerp(lens,Color.Black,.10f).copy(alpha=.76f)
-                        ),startY=topLeft.y,endY=topLeft.y+height),
-                        topLeft=topLeft,size=geometry,cornerRadius=radius)
-                    drawRoundRect(
-                        brush=Brush.verticalGradient(listOf(
-                            Color.White.copy(alpha=if(dark) .65f else .95f),
-                            Color.White.copy(alpha=.07f),Color.White.copy(alpha=.32f)
-                        ),startY=topLeft.y,endY=topLeft.y+height),
-                        topLeft=topLeft,size=geometry,cornerRadius=radius,style=Stroke(1.dp.toPx()))
-                }
+            // Only the backdrop receives RenderEffect. Glyphs and touch targets
+            // are siblings, so neither enters the shader's input sampler.
+            Box(Modifier.matchParentSize().then(opticalModifier).then(blurModifier)
+                .then(if(optical) Modifier else Modifier.background(baseTint)))
+            if(!optical) Canvas(Modifier.matchParentSize()) {
+                val dp=1.dp.toPx()
+                if(size.width<=1f || size.height<=1f) return@Canvas
+                val g=glassGeometry(size.width,size.height,dp,position.value,last,pressScale)
+                val bounds=Size(g.width,g.height)
+                val start=Offset(g.x-g.width/2f,g.y-g.height/2f)
+                // A faint center tint on hardware; old Android uses a stronger
+                // material to keep contrast without sampling the page.
+                drawRoundRect(
+                    brush=Brush.verticalGradient(listOf(
+                        lerp(lens,Color.White,.25f).copy(alpha=if(geometric) .42f else .12f),
+                        lens.copy(alpha=if(geometric) .27f else .055f),
+                        lens.copy(alpha=if(geometric) .42f else .10f)
+                    ),startY=start.y,endY=start.y+g.height),
+                    topLeft=start,size=bounds,cornerRadius=CornerRadius(g.height/2f))
+                glassLighting(start,bounds,dp,if(dark) .78f else .92f)
+                glassLighting(Offset.Zero,size,dp,if(dark) .70f else .90f)
             }
             Row(Modifier.fillMaxSize().padding(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 destinations.forEachIndexed { index,item ->
@@ -233,6 +231,13 @@ internal fun LiquidGlassBottomNav(
                     // state and scale follow the continuous lens instead.
                     val influence=(1f-abs(position.value-index)).coerceIn(0f,1f)
                     val active=route==item.route
+                    val distance=position.value-index
+                    val magneticTarget=if(pressed || dragging) distance.sign *
+                        (1f-abs(abs(distance)-.48f)/.72f).coerceIn(0f,1f)*5f else 0f
+                    val magnetic by animateFloatAsState(magneticTarget,
+                        spring(dampingRatio=.55f,stiffness=650f),label="magnetic tab pull")
+                    val glyphScale by animateFloatAsState(1f+.08f*influence+(if(pressed || dragging) .04f*influence else 0f),
+                        spring(dampingRatio=.55f,stiffness=620f),label="magnetic tab scale")
                     Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                         .selectable(selected=active,role=Role.Tab,interactionSource=null,
                             indication=null,onClick={
@@ -242,9 +247,9 @@ internal fun LiquidGlassBottomNav(
                             }).semantics { contentDescription=item.label },
                         contentAlignment=Alignment.Center) {
                         Box(Modifier.graphicsLayer {
-                            val emphasis=(1f-abs(position.value-index)).coerceIn(0f,1f)
-                            scaleX=1f+.09f*emphasis
-                            scaleY=scaleX
+                            translationX=magnetic.dp.toPx()
+                            scaleX=glyphScale
+                            scaleY=glyphScale
                         }) {
                             BottomGlyph(item.route,influence>=.5f,lerp(inactive,ink,influence),cutout=lens)
                         }
@@ -253,4 +258,42 @@ internal fun LiquidGlassBottomNav(
             }
         }
     }
+}
+
+/** Geometric three-pass lighting for API <=32. No shader or CPU blur. */
+private fun DrawScope.glassLighting(origin:Offset,bounds:Size,dp:Float,intensity:Float) {
+    if(bounds.width<=2f*dp || bounds.height<=2f*dp) return
+    val diagonal=Brush.linearGradient(
+        0f to Color.White.copy(alpha=intensity),
+        .24f to Color.White.copy(alpha=.26f),
+        .48f to Color.White.copy(alpha=.08f),
+        .72f to Color.White.copy(alpha=.12f),
+        1f to Color.White.copy(alpha=intensity*.70f),
+        start=origin,end=origin+Offset(bounds.width,bounds.height))
+    val inset=dp*.5f
+    drawRoundRect(diagonal,origin+Offset(inset,inset),
+        Size(bounds.width-dp,bounds.height-dp),CornerRadius((bounds.height-dp)/2f),
+        style=Stroke(dp))
+    // Nested narrow translucent rims approximate Fresnel falloff inward.
+    for(i in 1..3) {
+        val offset=(i+.5f)*dp
+        val w=bounds.width-2f*offset
+        val h=bounds.height-2f*offset
+        if(w>0f && h>0f) drawRoundRect(
+            brush=Brush.linearGradient(listOf(
+                Color.White.copy(alpha=intensity*.15f/i),
+                Color.White.copy(alpha=.025f/i),
+                Color.White.copy(alpha=intensity*.10f/i)
+            ),start=origin,end=origin+Offset(bounds.width,bounds.height)),
+            topLeft=origin+Offset(offset,offset),size=Size(w,h),
+            cornerRadius=CornerRadius(min(w,h)/2f),style=Stroke(dp))
+    }
+    val offset=2.5f*dp
+    val w=bounds.width-2f*offset
+    val h=bounds.height-2f*offset
+    if(w>0f && h>0f) drawRoundRect(
+        brush=Brush.verticalGradient(0f to Color.Transparent,.65f to Color.Transparent,
+            1f to Color.Black.copy(alpha=.15f),startY=origin.y,endY=origin.y+bounds.height),
+        topLeft=origin+Offset(offset,offset),size=Size(w,h),
+        cornerRadius=CornerRadius(min(w,h)/2f),style=Stroke(dp*1.5f))
 }

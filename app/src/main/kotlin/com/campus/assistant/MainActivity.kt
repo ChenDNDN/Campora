@@ -354,6 +354,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .then(if(glassBackdrop!=null) Modifier.hazeSource(glassBackdrop) else Modifier)
+                        .background(MaterialTheme.colorScheme.background)
                         .spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp,bottomEnabled=!glassMode),
                     content={
                         tabs.forEach { (tab,controller) ->

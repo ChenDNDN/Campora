@@ -34,4 +34,16 @@ class GlassMotionTest {
         assertEquals(GlassMotion.capsuleArea(width,height),
             GlassMotion.capsuleArea(stretched,squeezed),.002f)
     }
+    @Test fun glassGeometryPressAndOptics() {
+        val resting=glassGeometry(320f,62f,1f,1f,2,0f)
+        val pressed=glassGeometry(320f,62f,1f,1f,2,1f)
+        assertEquals(resting.width*1.1f,pressed.width,.001f)
+        assertEquals(resting.height*1.1f,pressed.height,.001f)
+        assertEquals(resting.x,pressed.x,.001f)
+        assertTrue(pressed.height<62f)
+        val middle=glassGeometry(320f,62f,1f,1.5f,2,0f)
+        assertEquals(GlassMotion.capsuleArea(resting.width,resting.height),
+            GlassMotion.capsuleArea(middle.width,middle.height),.002f)
+        assertTrue(GlassOptics.forTheme(true).refractionStrength<GlassOptics.forTheme(false).refractionStrength)
+    }
 }

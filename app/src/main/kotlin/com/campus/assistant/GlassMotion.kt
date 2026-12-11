@@ -6,6 +6,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.min
 
 internal enum class GlassRenderingTier { GEOMETRIC, HARDWARE_BLUR, SHADER }
 internal fun glassRenderingTier(api:Int)=when {
@@ -43,5 +44,37 @@ internal object GlassMotion {
         val c=1f-PI.toFloat()/4f
         val area=capsuleArea(baseWidth,baseHeight)
         return 2f*area/(width+sqrt((width*width-4f*c*area).coerceAtLeast(0f)))
+    }
+}
+
+/** Shared pixel-space geometry: Haze, shader, and Canvas have identical bounds. */
+internal data class GlassGeometry(
+    val x:Float,val y:Float,val width:Float,val height:Float,
+    val slot:Float,val tension:Float
+)
+internal fun glassGeometry(width:Float,height:Float,density:Float,position:Float,
+                           last:Int,press:Float):GlassGeometry {
+    val inset=5f*density
+    val slot=((width-2f*inset)/(last+1)).coerceAtLeast(1f)
+    val baseWidth=(slot-6f*density).coerceAtLeast(1f)
+    val baseHeight=min((height-16f*density).coerceAtLeast(1f),baseWidth)
+    val tension=GlassMotion.tension(position,last)
+    val stretched=baseWidth*(1f+.28f*tension)
+    val scale=1f+.10f*press.coerceIn(-.25f,1.2f)
+    val h=GlassMotion.conservedHeight(baseWidth,baseHeight,stretched)
+    return GlassGeometry(inset+(position+.5f)*slot,height/2f,
+        stretched*scale,h*scale,slot,tension)
+}
+
+internal data class GlassOptics(
+    val refractionStrength:Float,
+    val dispersion:Float,
+    val blurDp:Float,
+    val tintAlpha:Float
+) {
+    companion object {
+        fun forTheme(dark:Boolean)=if(dark)
+            GlassOptics(.84f,.65f,7f,.065f)
+        else GlassOptics(1f,.85f,5f,.035f)
     }
 }
