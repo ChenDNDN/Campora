@@ -166,28 +166,39 @@ private val homeOverflowEntries=listOf(
 @Composable internal fun CampusGlassHeaderButton(onClick:()->Unit,camera:Boolean=false,content:@Composable BoxScope.()->Unit) {
     val tap=rememberCampusGlassHaptic()
     GlasmioIconButton(onClick={tap();onClick()},size=LocalGlassDimensions.current.iconButtonSize,
-        modifier=Modifier.campusGlassOutline(),sampleBackdrop=!camera,content=content)
+        sampleBackdrop=!camera,content=content)
 }
 
-@Composable internal fun CampusGlasmioHeader(route:String,onMenu:()->Unit,onOverflow:()->Unit,menuOpen:Boolean) {
+@Composable internal fun CampusGlasmioHeader(route:String,onMenu:()->Unit,onGo:(String)->Unit) {
+    val tap=rememberCampusGlassHaptic()
+    val latestGo by rememberUpdatedState(onGo)
+    val width=campusOverflowWidth(homeOverflowEntries.map{it.label})
+    val pitch=campusOverflowPitch()
     GlasmioTopBar(title=BusinessNavigation.titles[route].orEmpty(),
         modifier=Modifier.fillMaxWidth().statusBarsPadding(),
         navigation={CampusGlassHeaderButton(onMenu){SfIcon("line.3.horizontal","打开导航")}},
         actions={
-            if(!menuOpen) CampusGlassHeaderButton(onOverflow){SfIcon("ellipsis","更多操作")}
-            else Spacer(Modifier.size(LocalGlassDimensions.current.iconButtonSize))
+            var show by remember { mutableStateOf(false) }
+            var pending by remember { mutableStateOf<String?>(null) }
+            // Native morph, native press/drag target, exact row count and inset-aware
+            // height. Do not replace the library's liquid motion with a generic tween.
+            GlasmioMenu(expanded=show,onExpandedChange={show=it},itemCount=homeOverflowEntries.size,
+                menuWidth=width,heightOverride=pitch*homeOverflowEntries.size+CampusOverflowMetrics.nativeInset*2,
+                onClosed={pending?.let { id -> pending=null;latestGo(id) }},
+                anchor={click -> CampusGlassHeaderButton(click){SfIcon("ellipsis","更多操作")}}) { _,close ->
+                homeOverflowEntries.forEach { item ->
+                    GlasmioMenuItem(title=item.label,onClick={tap();pending=item.route;close()},
+                        icon={Icon(item.icon,null,modifier=Modifier.size(20.dp))},rowHeight=pitch)
+                }
+            }
         })
-}
-
-@Composable internal fun CampusGlasmioHomeMenu(top:Dp,onDismiss:()->Unit,onGo:(String)->Unit) {
-    CampusGlassOverflowPanel(top,homeOverflowEntries,onDismiss,onGo)
 }
 
 @Composable internal fun CampusGlasmioPage(state:LazyListState,padding:PaddingValues,content:LazyListScope.()->Unit) {
     GlasmioListPage(state=state,contentPadding=padding,content=content)
 }
 @Composable internal fun CampusGlasmioCard(content:@Composable ColumnScope.()->Unit) {
-    GlasmioCard(Modifier.fillMaxWidth().campusGlassCardOutline()) {
+    GlasmioCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
     }
 }
@@ -197,18 +208,18 @@ private val homeOverflowEntries=listOf(
 }
 @Composable internal fun CampusGlasmioAction(label:String,onClick:()->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth().campusGlassOutline(com.kyant.shapes.Capsule())){Text(label)}
+    GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth()){Text(label)}
 }
 @Composable internal fun CampusGlasmioHaptics(checked:Boolean,onChange:(Boolean)->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlasmioGroupedList(modifier=Modifier.campusGlassGroupOutline()) {
+    GlasmioGroupedList {
         GlasmioSwitchPreference(title={Text("触觉反馈")},checked=checked,onCheckedChange={tap();onChange(it)},
             showTopSeparator=false)
     }
 }
 @Composable internal fun CampusGlasmioChoice(label:String,selected:String,options:List<Pair<String,String>>,onSelect:(String)->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlasmioGroupedList(modifier=Modifier.campusGlassGroupOutline()) {
+    GlasmioGroupedList {
         GlasmioListPreference(modifier=Modifier.campusGlassTapFeedback(),title={Text(label)},selectedValue=selected,values=options.map{it.first},
             valueText={id -> options.firstOrNull{it.first==id}?.second.orEmpty()},
             onValueSelected={tap();onSelect(it)},showTopSeparator=false)
@@ -232,7 +243,7 @@ private val homeOverflowEntries=listOf(
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
     val e=expansion.coerceIn(0f,1f)
     Box(Modifier.fillMaxWidth().height(48.dp),contentAlignment=Alignment.CenterEnd) {
-        GlassSurface(modifier=Modifier.fillMaxWidth().padding(end=56.dp*e).height(48.dp).campusGlassOutline(),shape=CircleShape,
+        GlassSurface(modifier=Modifier.fillMaxWidth().padding(end=56.dp*e).height(48.dp),shape=CircleShape,
             material=NavigationGlassMaterial.Clear) {
             Row(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",modifier=Modifier.size(22.dp).clickable(interactionSource=null,indication=null) { focusRequester.requestFocus() },tint=ink)
@@ -255,7 +266,7 @@ private val homeOverflowEntries=listOf(
             scaleX=scale;scaleY=scale;alpha=(e*1.4f).coerceIn(0f,1f)
             translationX=-18.dp.toPx()*(1f-e)
         },contentAlignment=Alignment.Center) {
-            GlassSurface(modifier=Modifier.size(48.dp).campusGlassOutline(),shape=CircleShape,
+            GlassSurface(modifier=Modifier.size(48.dp),shape=CircleShape,
                 material=NavigationGlassMaterial.Clear,
                 onClick=if(active && e>.8f) ({tap();onClose()}) else null) {
                 Icon(Icons.Default.Close,"收起键盘",modifier=Modifier.size(24.dp),tint=ink)
@@ -266,7 +277,7 @@ private val homeOverflowEntries=listOf(
 @Composable internal fun CampusClearIconButton(onClick:()->Unit,modifier:Modifier=Modifier,
                                               size:Dp=44.dp,enabled:Boolean=true,content:@Composable BoxScope.()->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlassSurface(modifier=modifier.size(size).campusGlassOutline(),shape=CircleShape,material=NavigationGlassMaterial.Clear,
+    GlassSurface(modifier=modifier.size(size),shape=CircleShape,material=NavigationGlassMaterial.Clear,
         enabled=enabled,onClick={tap();onClick()},content=content)
 }
 @Composable internal fun CampusGlasmioSettingsHeader(section:String,onBack:()->Unit,onAuthHelp:()->Unit,
@@ -305,7 +316,7 @@ private val homeOverflowEntries=listOf(
                 transformOrigin=TransformOrigin(1f,0f)
                 scaleX=.94f+.06f*p;scaleY=scaleX;alpha=p
             }) {
-            GlassSurface(modifier=Modifier.fillMaxWidth().campusGlassOutline(shape),shape=shape,
+            GlassSurface(modifier=Modifier.fillMaxWidth(),shape=shape,
                 material=NavigationGlassMaterial.Clear) {
                 Column(Modifier.fillMaxWidth().clip(shape).verticalScroll(rememberScrollState())) {
                     entries.forEachIndexed { index,item ->

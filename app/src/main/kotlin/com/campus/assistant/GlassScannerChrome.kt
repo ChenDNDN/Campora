@@ -81,7 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
             error?.let { Text(it,color=ink,fontSize=13.sp,modifier=Modifier.background(
                 if(cameraVisible) Color.Black.copy(alpha=.55f) else MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(16.dp)).campusGlassOutline(RoundedCornerShape(16.dp)).padding(10.dp)) }
+                RoundedCornerShape(16.dp)).padding(10.dp)) }
             if(cameraVisible) Text("将二维码或条形码对准取景框",fontSize=14.sp,color=Color.White.copy(alpha=.86f))
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                 GlassScannerAction(ScannerGlyphs.image,"选择图片",ink,enabled,cameraVisible,false,onGallery)
@@ -96,7 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
     camera:Boolean,selected:Boolean,onClick:()->Unit) {
     val tap=rememberCampusGlassHaptic()
     io.github.neoruaa.glasmio.glass.GlassSurface(
-        modifier=Modifier.size(52.dp).campusGlassOutline(),shape=CircleShape,
+        modifier=Modifier.size(52.dp),shape=CircleShape,
         material=io.github.neoruaa.glasmio.glass.NavigationGlassMaterial.Clear,
         // Native TextureView is not an ordinary Compose backdrop. Use Clear
         // material's non-sampling fallback while the camera is showing.

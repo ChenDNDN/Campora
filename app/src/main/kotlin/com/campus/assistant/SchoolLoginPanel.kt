@@ -100,7 +100,7 @@ internal class SchoolLoginDraft {
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         }
         Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
-            modifier=Modifier.schoolAuthButtonSize().campusGlassOutlineIfActive(RoundedCornerShape(50)),
+            modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),

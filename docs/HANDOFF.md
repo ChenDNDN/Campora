@@ -1,3 +1,10 @@
+# 1.0.38 Restore native home menu and refine overflow spacing
+
+- Compared the same-size 698x1536 screenshots: Campus Assistant regular icon centers about 116px apart; ChatGPT regular icon centers about 93px apart. Adjust shared menu center pitch from 60dp to 48dp (~20% tighter), end padding 10dp to 8dp, horizontal inset 16dp to 24dp, icon gap 14dp to 16dp. Content-measured width, original labels/brand version, equal center spacing and edge-inclusive pressed backgrounds for classic and in-window settings menus retained.
+- Liquid Glass home: restore published GlasmioMenu and GlasmioMenuItem native morph, native press/drag, and close callback before navigation. Use explicit heightOverride = measured pitch × count + two native 10dp insets. Native stock menu retains its own 20dp icon gutter, horizontal padding and highlight geometry (not app-owned full edge highlight); no custom fork. Settings retains in-window menu to avoid rapid-back popup artifacts.
+- Remove all app-added campusGlassOutline modifiers/helpers from 1.0.37; preexisting borders and upstream material rims remain. Keep scanner fade, positions, shared toolbar, native navigation, dark mode correction, signing and other functionality unchanged.
+- Version 1.0.38/code39. CI and device acceptance pending.
+
 # 1.0.37 Overflow layout, scanner positioning, and glass outlines
 
 - Both themes' home/settings overflow use common 24dp icon slots, 60dp center pitch (scales with font scale), 10dp extra first/last edge inset, measured label width, and edge-inclusive pressed backgrounds. The final version row uses the same pitch as all other rows; the title and subtitle are centered in the slot. Glass home popup now uses the same in-window panel as settings so native popup content insets cannot leave dead edge strips; its former Glasmio menu morph is replaced by the existing in-window reveal. The stock Glasmio navigation bar and its optical/gesture pipeline are unchanged.

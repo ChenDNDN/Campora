@@ -333,7 +333,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     if(uri.scheme?.lowercase() in setOf("http","https") && !uri.host.isNullOrBlank()) {
                         OutlinedButton(onClick={onOpen(value)},interactionSource=rememberCampusPressSource()) { Text("在浏览器中打开链接") }
                     }
-                    Button(onClick={result=null;torch=false;error=null},modifier=Modifier.campusGlassOutlineIfActive(ButtonDefaults.shape),interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
+                    Button(onClick={result=null;torch=false;error=null},interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
                     OutlinedButton(onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片") }
                 }
             } else {
@@ -342,7 +342,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     if(processing) { CircularProgressIndicator();Text("正在本地识别图片") }
                     else {
                         Text(if(hasCamera) "允许相机权限，或直接选择图片识别" else "当前设备没有可用相机，可选择图片识别")
-                        if(hasCamera) Button(onClick={launcher.launch(Manifest.permission.CAMERA)},modifier=Modifier.campusGlassOutlineIfActive(ButtonDefaults.shape),interactionSource=rememberCampusPressSource()) { Text("允许相机") }
+                        if(hasCamera) Button(onClick={launcher.launch(Manifest.permission.CAMERA)},interactionSource=rememberCampusPressSource()) { Text("允许相机") }
                         if(hasCamera) OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("系统权限设置") }
                     }
                 }

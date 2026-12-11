@@ -407,7 +407,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             if(glass) {
                 val tap=rememberCampusGlassHaptic()
-                io.github.neoruaa.glasmio.glass.GlassSurface(modifier=Modifier.height(52.dp).campusGlassOutline(),shape=CircleShape,
+                io.github.neoruaa.glasmio.glass.GlassSurface(modifier=Modifier.height(52.dp),shape=CircleShape,
                     material=io.github.neoruaa.glasmio.glass.NavigationGlassMaterial.Clear,enabled=footerEnabled,
                     onClick={tap();onClose()}) {
                     Row(Modifier.padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
