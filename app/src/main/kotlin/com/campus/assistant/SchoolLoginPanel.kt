@@ -35,7 +35,12 @@ import androidx.compose.ui.unit.sp
     password:Boolean,enabled:Boolean,fill:Color,outline:Color,ink:Color,muted:Color,onAction:()->Unit) {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text(label,Modifier.padding(start=20.dp),fontSize=16.sp,color=muted)
-    OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioTextField(
+        value=value,onValueChange=onChange,enabled=enabled,placeholder=label,
+        visualTransformation=if(password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions=KeyboardOptions(keyboardType=if(password) KeyboardType.Password else KeyboardType.Text,imeAction=if(password) ImeAction.Done else ImeAction.Next),
+        keyboardActions=if(password) KeyboardActions(onDone={onAction()}) else KeyboardActions(onNext={onAction()}))
+    else OutlinedTextField(value=value,onValueChange=onChange,singleLine=true,enabled=enabled,
         modifier=Modifier.fillMaxWidth().settingsRowHeight().semantics { contentDescription=label },
         textStyle=LocalTextStyle.current.copy(fontSize=16.sp),
         shape=RoundedCornerShape(50),

@@ -95,8 +95,8 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("school")]=value }
     }
     val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
-    internal val navigationStyle = context.settings.data.map { MainNavigationStyle.fromId(it[stringPreferencesKey("navigation_style")]) }
-    internal suspend fun setNavigationStyle(value:MainNavigationStyle) { context.settings.edit { it[stringPreferencesKey("navigation_style")]=value.id } }
+    internal val designTheme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { CampusDesignTheme.fromId(it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")]) }
+    internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("design_theme")]=value.id; it.remove(stringPreferencesKey("navigation_style")) } }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
@@ -365,8 +365,14 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
         CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
     }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"")
-    internal val navigationStyle = repo.navigationStyle.stateIn(viewModelScope,SharingStarted.Eagerly,MainNavigationStyle.CLASSIC)
-    internal fun navigationStyle(value:MainNavigationStyle) = run { repo.setNavigationStyle(value) }
+    internal val designTheme:StateFlow<CampusDesignTheme?> = repo.designTheme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    internal fun setDesignTheme(value:CampusDesignTheme,onSaved:()->Unit,onFailure:()->Unit) {
+        viewModelScope.launch {
+            try { repo.setDesignTheme(value); onSaved() }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:Exception) { _message.value="更换主题失败，请重试"; onFailure() }
+        }
+    }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)

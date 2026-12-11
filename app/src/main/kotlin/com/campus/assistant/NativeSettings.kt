@@ -204,13 +204,16 @@ private val appIconVector: ImageVector by lazy {
             finishSearchClose()
         }
     }
-    val dark=MaterialTheme.colorScheme.background!=Color.White
-    val bg=if(dark) Color.Black else Color.White
-    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
-    val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
-    val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
-    val navigationStyle by vm.navigationStyle.collectAsStateWithLifecycle()
+    val design=LocalCampusDesign.current
+    val glass=design==CampusDesignTheme.LIQUID_GLASS
+    val dark=LocalCampusDark.current
+    val bg=if(glass) MaterialTheme.colorScheme.background else if(dark) Color.Black else Color.White
+    val panel=if(glass) MaterialTheme.colorScheme.surface else if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val outline=if(glass) MaterialTheme.colorScheme.outlineVariant else if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val ink=if(glass) MaterialTheme.colorScheme.onSurface else if(dark) CampusPalette.darkInk else Color(0xFF202020)
+    val muted=if(glass) MaterialTheme.colorScheme.onSurfaceVariant else if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
+    var themeConfirmation by remember { mutableStateOf<CampusDesignTheme?>(null) }
+    var applyingTheme by remember { mutableStateOf(false) }
     fun back() {
         pendingInfoMenu=false
         pendingStack=null
@@ -282,7 +285,7 @@ private val appIconVector: ImageVector by lazy {
             SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
         ),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 主题 系统 深色 浅色 主页面导航 导航样式 液态玻璃 应用图标 桌面图标 App Icon"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 主题 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 主题切换 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
@@ -337,7 +340,7 @@ private val appIconVector: ImageVector by lazy {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
         val indexScope=rememberCoroutineScope()
         LazyColumn(
-            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
+            Modifier.fillMaxSize().then(if(glass) Modifier else Modifier.spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()))),
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker) 40.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker || (pageSection=="学校统一身份认证" && hasSchool)) 105.dp else 24.dp),
@@ -433,7 +436,8 @@ private val appIconVector: ImageVector by lazy {
                 }
                 "常规" -> {
                     item(key="general-haptics") {
-                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        if(glass) CampusGlasmioHaptics(hapticsEnabled,vm::haptics)
+                        else Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
                                 indication=LocalIndication.current,onValueChange={vm.haptics(it)})
                             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -448,9 +452,12 @@ private val appIconVector: ImageVector by lazy {
                             panel,outline,ink,muted,onSelect={vm.theme(it)})
                     }
                     item(key="general-navigation") {
-                        GeneralChoiceCapsule("主页面导航",navigationStyle.id,
-                            MainNavigationStyle.entries.map { it.id to it.label },
-                            panel,outline,ink,muted,onSelect={vm.navigationStyle(MainNavigationStyle.fromId(it))})
+                        GeneralChoiceCapsule("主题",design.id,
+                            CampusDesignTheme.entries.map { it.id to it.label },
+                            panel,outline,ink,muted,onSelect={ id ->
+                                val next=CampusDesignTheme.fromId(id)
+                                if(!applyingTheme && next!=design) themeConfirmation=next
+                            })
                     }
                     item(key="general-icon") {
                         AccountCard(panel,outline) {
@@ -650,7 +657,9 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        if(glass) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
+            CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},open,::openSection)
+        } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
             Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
@@ -703,7 +712,9 @@ private val appIconVector: ImageVector by lazy {
                 Text("更换学校",fontSize=13.sp,color=muted)
             }
         }
-        if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        if(pageSection.isEmpty() && glass) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+            CampusGlasmioSearch(query,{query=it},searching,{ next -> if(next) { searching=true;closeRequested=false;hadSoftIme=false;imePeak=0 } else closeSearch() },::closeSearch)
+        } else if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
             .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
             verticalAlignment=Alignment.CenterVertically) {
@@ -753,6 +764,19 @@ private val appIconVector: ImageVector by lazy {
         }
         }
     }
+    themeConfirmation?.let { next ->
+        SchoolConfirmationCard(title="切换主题？",message="确认后将切换为「"+next.label+"」主题，应用会自动重新启动。现有账户和数据不受影响。",
+            confirmLabel="确认并重启",panel=panel,ink=ink,muted=muted,confirmInk=ink,
+            onDismiss={if(!applyingTheme) themeConfirmation=null},onConfirm={
+                if(!applyingTheme && activity!=null) {
+                    applyingTheme=true
+                    vm.setDesignTheme(next,onSaved={
+                        themeConfirmation=null
+                        restartCampusActivity(activity)
+                    },onFailure={applyingTheme=false;themeConfirmation=null})
+                }
+            })
+    }
     iconConfirmation?.let { option ->
         SchoolConfirmationCard(
             title="更换应用图标？",
@@ -784,6 +808,16 @@ private val appIconVector: ImageVector by lazy {
 }
 
 @Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
+        io.github.neoruaa.glasmio.ui.GlasmioGroupedList {
+            entries.forEachIndexed { i,e ->
+                io.github.neoruaa.glasmio.ui.GlasmioListRow(title=e.title,subtitle=e.sub.ifBlank { null },detail=e.trailing.ifBlank { null },
+                    leading={Icon(e.icon,null)},onClick=e.action,showTopSeparator=i>0,
+                    trailing=if(e.checked!=null) { { io.github.neoruaa.glasmio.ui.GlasmioSwitch(e.checked,{e.action()}) } } else null)
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
@@ -811,6 +845,7 @@ private val appIconVector: ImageVector by lazy {
 /** Compact, right-aligned single-choice popup, shared by theme and navigation. */
 @Composable private fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
     panel:Color,outline:Color,ink:Color,muted:Color,onSelect:(String)->Unit) {
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioChoice(label,selected,options,onSelect);return }
     val menu=remember { MutableTransitionState(false) }
     val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,
         animationSpec=tween(180,easing=FastOutSlowInEasing),label="choice chevron")

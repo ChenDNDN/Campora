@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.sp
 internal val SchoolRowHeight=SettingsCapsule.smallHeight
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) io.github.neoruaa.glasmio.ui.GlasmioGroupedList(content=content)
+    else Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {
     Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -181,6 +182,7 @@ internal val SchoolRowHeight=SettingsCapsule.smallHeight
     title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
     onDismiss:()->Unit,onConfirm:()->Unit
 ) {
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) { CampusGlasmioConfirm(title,message,confirmLabel,confirmInk!=ink,onDismiss,onConfirm);return }
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     val destructive=confirmInk!=ink
     val confirmFill=if(destructive) Color(0xFFBE2424) else if(dark) Color.White else Color.Black

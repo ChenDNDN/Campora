@@ -22,6 +22,10 @@ internal object SettingsCapsule {
 }
 
 @Composable internal fun Modifier.settingsCapsule(panel:Color,outline:Color):Modifier {
+    if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS) {
+        val shape=androidx.compose.material3.MaterialTheme.shapes.large
+        return clip(shape).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+    }
     val shape=RoundedCornerShape(SettingsCapsule.corner)
     return campusShadow(CampusElevation.Content,SettingsCapsule.corner)
         .clip(shape).background(panel).border(1.dp,outline,shape)
