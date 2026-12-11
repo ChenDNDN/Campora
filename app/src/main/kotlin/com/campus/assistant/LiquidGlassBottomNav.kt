@@ -206,7 +206,7 @@ internal fun LiquidGlassBottomNav(
                 val width=baseWidth*(1f+.28f*t)
                 val height=GlassMotion.conservedHeight(baseWidth,baseHeight,width)
                 val center=Offset((p+.5f)*slot,size.height/2f)
-                if(shader!=null) {
+                if(Build.VERSION.SDK_INT>=33 && shader!=null) {
                     shader.draw(this,center,width,height,slot,t,direction,lens,dark)
                 } else {
                     val topLeft=Offset(center.x-width/2f,center.y-height/2f)
