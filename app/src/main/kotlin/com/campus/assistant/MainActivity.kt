@@ -25,6 +25,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.drawscope.scale
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.ui.geometry.Rect
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
@@ -191,6 +194,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val navigationStyle by vm.navigationStyle.collectAsStateWithLifecycle()
+    val glassMode=navigationStyle==MainNavigationStyle.GLASS
+    val glassBackdrop=if(glassMode && glassRenderingTier(android.os.Build.VERSION.SDK_INT)!=GlassRenderingTier.GEOMETRIC) remember { HazeState() } else null
+    var glassBounds by remember { mutableStateOf<Rect?>(null) }
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberNavController()
@@ -274,9 +280,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val menuProgress=drawerProgress
         val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-             .pointerInput(settingsOpen,scannerShowing,drawerWidthPx) {
+             .pointerInput(settingsOpen,scannerShowing,drawerWidthPx,glassMode) {
                 if(!settingsOpen && !scannerShowing) awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                    // This ancestor observes Initial before descendants. Reserve the entire
+                    // glass capsule for its own gesture, but only while the drawer is closed.
+                    if(glassMode && drawerProgress==0f && glassBounds?.contains(down.position)==true) return@awaitEachGesture
                     val tracker=VelocityTracker()
                     tracker.addPosition(down.uptimeMillis,down.position)
                     val startProgress=drawerProgress
@@ -336,14 +345,16 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 content={ innerPadding ->
                     val topSpace=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                    val bottomSpace=navBottom+98.dp
+                    val bottomSpace=navBottom+98.dp // 76dp floating capsule envelope + 22dp breathing room
                     Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 // Keep every tab's NavHost and measured content alive. Switching
                 // only changes placement; no empty host or new blur layer is exposed.
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav)
                 Layout(
-                    modifier=Modifier.fillMaxSize().imePadding().spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),
+                    modifier=Modifier.fillMaxSize().imePadding()
+                        .then(if(glassBackdrop!=null) Modifier.hazeSource(glassBackdrop) else Modifier)
+                        .spatialBlur(1f,top=true,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp,bottomEnabled=!glassMode),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
@@ -390,7 +401,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         onGo=::go
                     )
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        CampusBottomNav(activeTab,navigationStyle) { key ->
+                        CampusBottomNav(activeTab,navigationStyle,glassBackdrop,{ glassBounds=it }) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }

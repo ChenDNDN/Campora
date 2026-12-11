@@ -1,14 +1,12 @@
 package com.campus.assistant
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -30,9 +28,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.geometry.Rect
+import dev.chrisbanes.haze.HazeState
 
 internal enum class MainNavigationStyle(val id:String,val label:String) {
     CLASSIC("classic","经典"), GLASS("glass","液态玻璃");
@@ -41,17 +38,17 @@ internal enum class MainNavigationStyle(val id:String,val label:String) {
     }
 }
 
-private data class BottomDestination(val route:String,val label:String)
-private val destinations = listOf(
+internal data class BottomDestination(val route:String,val label:String)
+internal val destinations = listOf(
     BottomDestination("home","首页"),
     BottomDestination("schedule","课程表"),
     BottomDestination("services","更多")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusBottomNav(route:String,style:MainNavigationStyle=MainNavigationStyle.CLASSIC,onSelect:(String)->Unit) {
+@Composable internal fun CampusBottomNav(route:String,style:MainNavigationStyle=MainNavigationStyle.CLASSIC,glassBackdrop:HazeState?=null,onGlassBounds:(Rect)->Unit={},onSelect:(String)->Unit) {
     if(style==MainNavigationStyle.GLASS) {
-        LiquidGlassBottomNav(route,onSelect)
+        LiquidGlassBottomNav(route,glassBackdrop,onGlassBounds,onSelect)
         return
     }
     val selected=route
@@ -97,52 +94,6 @@ private val destinations = listOf(
                 }
             }
         }
-        }
-    }
-}
-
-/** Floating glass surface over the page's existing regional backdrop blur.
- * The selected lens follows the current tab without recreating page hosts. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable private fun LiquidGlassBottomNav(route:String,onSelect:(String)->Unit) {
-    val bg=MaterialTheme.colorScheme.background
-    val dark=bg==CampusPalette.darkBackground
-    val ink=MaterialTheme.colorScheme.onSurface
-    val shape=RoundedCornerShape(32.dp)
-    val surface=if(dark) Color(0xFF292929) else Color(0xFFF9F9F9)
-    val lens=if(dark) Color(0xFF555555) else Color(0xFFDCDDE0)
-    val rim=Brush.verticalGradient(listOf(Color.White.copy(alpha=if(dark) .32f else .96f),
-        if(dark) Color(0xFF707070).copy(alpha=.26f) else Color(0xFFA7A7AA).copy(alpha=.24f),
-        Color.White.copy(alpha=if(dark) .12f else .8f)))
-    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-        .padding(start=20.dp,end=20.dp,bottom=10.dp,top=4.dp),contentAlignment=Alignment.Center) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(62.dp)
-            .campusShadow(CampusElevation.Floating,32.dp).clip(shape)
-            .background(Brush.verticalGradient(listOf(surface.copy(alpha=if(dark) .78f else .72f),
-                surface.copy(alpha=if(dark) .60f else .52f))))
-            .border(1.dp,rim,shape).padding(5.dp).selectableGroup()) {
-            val slot=maxWidth/destinations.size
-            val index=destinations.indexOfFirst { it.route==route }.coerceAtLeast(0)
-            val position by animateDpAsState(slot*index,
-                animationSpec=tween(280,easing=FastOutSlowInEasing),label="glass navigation lens")
-            Box(Modifier.offset(x=position).width(slot).fillMaxHeight().padding(horizontal=3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Brush.verticalGradient(listOf(lens.copy(alpha=.94f),lens.copy(alpha=.68f))))
-                .border(.8.dp,Brush.verticalGradient(listOf(Color.White.copy(alpha=if(dark) .32f else .88f),
-                    Color.White.copy(alpha=.08f))),RoundedCornerShape(50)))
-            Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
-                destinations.forEach { item ->
-                    val active=route==item.route
-                    val interaction=rememberCampusPressSource()
-                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
-                        .selectable(selected=active,role=Role.Tab,interactionSource=interaction,
-                            indication=null,onClick={onSelect(item.route)})
-                        .semantics { contentDescription=item.label },contentAlignment=Alignment.Center) {
-                        BottomGlyph(item.route,active,if(dark && !active) CampusPalette.darkInactiveGlyph else ink,
-                            cutout=lens)
-                    }
-                }
-            }
         }
     }
 }
