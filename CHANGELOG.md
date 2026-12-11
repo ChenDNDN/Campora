@@ -1,3 +1,11 @@
+# 1.1.4 (versionCode 50)
+
+- Optimize CI: enable Gradle task-output build cache and reuse the daemon, combine unit tests, lint, debug assembly and license scan in one invocation, retain an isolated signed release invocation. Keep configuration cache disabled and do not cache release package/signing outputs.
+- Use the pinned upstream SFCompose source scanner to produce an equivalent stable host-candidate manifest for CI. The upstream cacheable packing task retains its component sources, catalog, script and keep-list inputs; both APK asset checks remain mandatory.
+- Install only missing pinned Android SDK packages. Cache the official QQ SDK JAR; verify both downloaded ZIP and cached/extracted JAR against the matching SHA-256 values observed in two successful previous builds.
+- Upload Gradle task timing profiles for comparing cold/warm builds. Preserve all tests, lint, runtime license inventory, package/version checks, certificate SHA-256 and QQ-approved MD5, artifact integrity checks and four ABI support.
+- This release changes build infrastructure only; no UI or login changes. Performance improvement requires measured warm-cache CI runs.
+
 # 1.1.3 (versionCode 49)
 
 - Add A–Z error-code index using the school picker interaction; A = APP (shared/local), B = BUPT, T = TUST. Sort by prefix, preserve login/CAS/second-factor/network subgroups and current-error card.

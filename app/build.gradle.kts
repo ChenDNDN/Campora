@@ -9,8 +9,8 @@ android {
         applicationId = "com.campus.assistant"
         minSdk = 31
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.1.3"
+        versionCode = 50
+        versionName = "1.1.4"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -107,4 +107,9 @@ tasks.register("scanRuntimeLicenses") {
         report.get().asFile.apply { parentFile.mkdirs();writeText(lines.joinToString("\n",postfix="\n")) }
         logger.lifecycle("Runtime license inventory: "+report.get().asFile)
     }
+}
+
+// Signing always executes against the current fixed key; never store signed APK outputs in the task cache.
+tasks.matching { it.name == "packageRelease" || it.name == "validateSigningRelease" }.configureEach {
+    outputs.doNotCacheIf("Fixed release signing must be performed for this run") { true }
 }

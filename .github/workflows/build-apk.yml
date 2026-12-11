@@ -29,10 +29,22 @@ jobs:
           java-version: '21'
       - name: Install Android SDK packages
         run: |
-          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n1)
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" 'platforms;android-37.1' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          set -euo pipefail
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort | head -n1)
+          missing=()
+          for pkg in 'platforms;android-37.1' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'; do
+            dir="${pkg//;/\/}"
+            if [[ ! -f "$ANDROID_HOME/$dir/source.properties" ]]; then missing+=("$pkg"); fi
+          done
+          if (( ${#missing[@]} )); then
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "${missing[@]}"
+          else
+            echo "All pinned Android SDK packages already installed."
+          fi
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Read version and check PR upgrade
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -54,18 +66,21 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f:
               f.write(f'VERSION_NAME={name}\nVERSION_CODE={code}\n')
           PY
-      - name: Prepare official QQ SDK 3.5.20
+      - name: Restore pinned QQ SDK cache
+        uses: actions/cache@v4
+        with:
+          path: app/libs/qq-open-sdk-3.5.20.jar
+          key: qq-sdk-3.5.20-61695ec6f96e03bd1af1be91c85f5f6beed3b581d295e70803e7c0dc1aff7f66
+      - name: Prepare and verify official QQ SDK 3.5.20
         run: python3 scripts/prepare_qq_sdk.py
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
-      - name: Lint
-        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
-      - name: Build debug APK for CI only
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Normalize SFCompose source inputs
+        run: python3 scripts/prepare_sfcompose_sources.py
+      - name: Unit tests, Lint, debug APK and license inventory
+        run: |
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:scanRuntimeLicenses \
+            -Pglasmio.sfcompose.sourceRoots=.gradle/ci-sfcompose-sources --build-cache --daemon --no-configuration-cache --stacktrace --profile
       - name: Verify compact debug SFCompose catalog
         run: python3 scripts/verify_sfcompose_assets.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Scan resolved runtime component licenses
-        run: ./gradlew :app:scanRuntimeLicenses --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: Runtime-license-inventory-${{ env.VERSION_NAME }}
@@ -90,7 +105,8 @@ jobs:
           trap 'rm -f "$CAMPUS_KEYSTORE_PATH"' EXIT
           umask 077
           printf "%s" "$CAMPUS_KEYSTORE_BASE64" | base64 --decode > "$CAMPUS_KEYSTORE_PATH"
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease -Pglasmio.sfcompose.sourceRoots=.gradle/ci-sfcompose-sources \
+            --build-cache --daemon --no-configuration-cache --stacktrace --profile
           BT="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p output
           OUT="output/Campus-Assistant-${VERSION_NAME}.apk"
@@ -116,3 +132,10 @@ jobs:
           name: Campus-Assistant-${{ env.VERSION_NAME }}
           path: output/
           if-no-files-found: error
+      - name: Upload Gradle timing reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gradle-timing-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/reports/profile/
+          if-no-files-found: warn
