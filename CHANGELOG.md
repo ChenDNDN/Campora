@@ -1,3 +1,10 @@
+# 1.0.43 Native Glasmio settings motion and prominent actions
+
+- Settings leading back control uses the shared Glasmio navigation header and page-keyed native transitions; the existing body route and classic transitions remain intact.
+- Settings overflow uses GlasmioMenu opening and closing, keeps the source button visible, preserves row pitch and text/icon spacing, and dispatches navigation only after closing. Native menu inset is retained.
+- Use native Large Glass Prominent buttons for school selection, confirmation, authentication, account and academic actions, and existing large official-system actions. Preserve the green school confirmation tint and destructive/disabled semantics; native alert dialogs remain unchanged.
+- Version 1.0.43/code44; build and device acceptance pending. 1.0.42 CI 48747236733 succeeded.
+
 # 1.0.42 Settings overflow terms entry
 
 - Add 使用条款 to the settings top-right overflow in both themes, routing to the existing native terms page. Preserve shared row pitch, horizontal padding, icon gap, card width measurement and symmetric end padding; only one row is added. Home overflow remains unchanged.

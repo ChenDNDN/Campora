@@ -90,8 +90,12 @@ internal class SchoolLoginDraft {
                 label={Text(methodLabel)},shape=RoundedCornerShape(50),
                 keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
-            if(tustMethod?.channel!=null) OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
-                Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
+            if(tustMethod?.channel!=null) {
+                if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
+                    CampusProminentButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize()) { Text("获取验证码") }
+                else OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
+                    Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
+                }
             }
             if(status.startsWith("验证码已发送")) Text(status,color=muted,fontSize=13.sp)
             TextButton(onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
@@ -99,26 +103,31 @@ internal class SchoolLoginDraft {
             SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
         }
-        Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
+        val feedback:@Composable (Color)->Unit = { feedbackInk ->
+            AnimatedContent(targetState=if(succeeded) 2 else if(busy) 1 else 0,
+                transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(100))},
+                contentAlignment=Alignment.Center,label="school auth feedback") { state ->
+                when(state) {
+                    1 -> CircularProgressIndicator(Modifier.size(23.dp),color=feedbackInk,strokeWidth=2.dp)
+                    2 -> Canvas(Modifier.size(25.dp).semantics { contentDescription="认证成功" }) {
+                        val w=2.dp.toPx()
+                        drawCircle(feedbackInk,radius=size.minDimension/2-w/2,style=Stroke(w))
+                        drawLine(feedbackInk,Offset(size.width*.27f,size.height*.51f),Offset(size.width*.44f,size.height*.67f),w,StrokeCap.Round)
+                        drawLine(feedbackInk,Offset(size.width*.44f,size.height*.67f),Offset(size.width*.74f,size.height*.34f),w,StrokeCap.Round)
+                    }
+                    else -> Text("认证",fontSize=SchoolAuthButtonTextSize)
+                }
+            }
+        }
+        if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
+            CampusProminentButton(onClick={submit()},modifier=Modifier.schoolAuthButtonSize(),enabled=canSubmit) { feedback(LocalContentColor.current) }
+        else Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),
             interactionSource=rememberCampusPressSource()) {
-            AnimatedContent(targetState=if(succeeded) 2 else if(busy) 1 else 0,
-                transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(100))},
-                contentAlignment=Alignment.Center,label="school auth feedback") { state ->
-                when(state) {
-                    1 -> CircularProgressIndicator(Modifier.size(23.dp),color=buttonInk,strokeWidth=2.dp)
-                    2 -> Canvas(Modifier.size(25.dp).semantics { contentDescription="认证成功" }) {
-                        val w=2.dp.toPx()
-                        drawCircle(buttonInk,radius=size.minDimension/2-w/2,style=Stroke(w))
-                        drawLine(buttonInk,Offset(size.width*.27f,size.height*.51f),Offset(size.width*.44f,size.height*.67f),w,StrokeCap.Round)
-                        drawLine(buttonInk,Offset(size.width*.44f,size.height*.67f),Offset(size.width*.74f,size.height*.34f),w,StrokeCap.Round)
-                    }
-                    else -> Text("认证",fontSize=SchoolAuthButtonTextSize)
-                }
-            }
+            feedback(buttonInk)
         }
         val code=schoolErrorCode(status)
         if(code!=null && !busy) {

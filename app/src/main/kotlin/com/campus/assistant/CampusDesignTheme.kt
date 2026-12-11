@@ -3,8 +3,6 @@ package com.campus.assistant
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import io.github.neoruaa.glasmio.core.LocalGlassDimensions
 import androidx.compose.foundation.clickable
@@ -17,11 +15,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -54,7 +47,8 @@ import io.github.neoruaa.glasmio.glass.*
 import io.github.neoruaa.glasmio.icons.SfIcon
 import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.preference.GlasmioSwitchPreference
-import io.github.neoruaa.glasmio.scaffold.GlasmioListPage
+import io.github.neoruaa.glasmio.scaffold.*
+import io.github.neoruaa.glasmio.scaffold.navigation.GlasmioNavHeaderMotion
 import io.github.neoruaa.glasmio.ui.*
 
 internal enum class CampusDesignTheme(val id:String,val label:String) {
@@ -200,9 +194,18 @@ private val homeOverflowEntries=listOf(
     val tap=rememberCampusGlassHaptic()
     GlasmioListRow(title=title,subtitle=subtitle.ifBlank { null },onClick=action?.let { run -> { tap();run() } },showTopSeparator=false)
 }
-@Composable internal fun CampusGlasmioAction(label:String,onClick:()->Unit) {
+/** Native Large Glass Prominent button. The library owns press, refraction and disabled styling. */
+@Composable internal fun CampusProminentButton(onClick:()->Unit,modifier:Modifier=Modifier.fillMaxWidth(),
+    enabled:Boolean=true,destructive:Boolean=false,tint:Color?=null,content:@Composable RowScope.()->Unit) {
     val tap=rememberCampusGlassHaptic()
-    GlasmioButton(onClick={tap();onClick()},modifier=Modifier.fillMaxWidth()){Text(label)}
+    val colors=LocalGlassColors.current
+    CompositionLocalProvider(LocalGlassColors provides if(tint==null) colors else colors.copy(prominentContainer=tint)) {
+        GlasmioButton(onClick={tap();onClick()},modifier=modifier,enabled=enabled,
+            emphasis=GlassEmphasis.Prominent,size=GlasmioButtonSize.Large,destructive=destructive,content=content)
+    }
+}
+@Composable internal fun CampusGlasmioAction(label:String,onClick:()->Unit) {
+    CampusProminentButton(onClick=onClick) { Text(label) }
 }
 @Composable internal fun CampusGlasmioHaptics(checked:Boolean,onChange:(Boolean)->Unit) {
     val tap=rememberCampusGlassHaptic()
@@ -283,61 +286,51 @@ private val homeOverflowEntries=listOf(
     GlassSurface(modifier=modifier.size(size),shape=CircleShape,material=NavigationGlassMaterial.Clear,
         enabled=enabled,onClick={tap();onClick()},content=content)
 }
-@Composable internal fun CampusGlasmioSettingsHeader(section:String,onBack:()->Unit,onAuthHelp:()->Unit,
-                                                    onOpenMenu:()->Unit) {
+/** Put the leading action on the actual Glasmio shared navigation surface.
+ * Different page visual keys select the native crossfade; the body retains its existing transition. */
+@Composable internal fun CampusSettingsNavigation(stack:List<String>,onBack:()->Unit,active:Boolean,content:@Composable ()->Unit) {
+    if(LocalCampusDesign.current!=CampusDesignTheme.LIQUID_GLASS) { content();return }
+    val motion=remember { GlasmioNavHeaderMotion(stack) }
+    val latestBack by rememberUpdatedState(onBack)
+    val tap=rememberCampusGlassHaptic()
+    LaunchedEffect(stack) {
+        val previous=motion.frame.value.toEntryKey
+        if(previous!=stack) {
+            val old=previous as? List<*>
+            motion.beginNavigation(previous,stack,old!=null && stack.size<old.size)
+            kotlinx.coroutines.delay(300)
+            motion.finish(stack)
+        }
+    }
+    GlasmioNavigationScaffold(motion=motion,header={ entry ->
+        GlasmioHeaderSpec(title="",leading=listOf(GlasmioHeaderGroup(
+            key="settings-leading",style=GlasmioToolbarActionStyle.Separated,
+            actions=listOf(GlasmioHeaderAction(key="back",visualKey=entry,contentDescription="返回",
+                onClick={tap();latestBack()},enabled=active) {
+                SfIcon(SfSymbol.ChevronBack,null,modifier=Modifier.offset(x=(-2).dp),mirrored=true)
+            }))))
+    },modifier=Modifier.fillMaxSize()) { content() }
+}
+
+@Composable internal fun CampusGlasmioSettingsHeader(section:String,onAuthHelp:()->Unit,
+    menuExpanded:Boolean,onMenuExpandedChange:(Boolean)->Unit,open:(String)->Unit,openSection:(String)->Unit,
+    active:Boolean) {
     val ink=MaterialTheme.colorScheme.onSurface
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
         Text(section.ifBlank{"设置"},modifier=Modifier.padding(horizontal=58.dp),
             style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-        CampusClearIconButton(onBack,Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.ArrowBack,"返回",tint=ink) }
-        if(section=="学校统一身份认证") CampusClearIconButton(onAuthHelp,Modifier.align(Alignment.CenterEnd)) {
+        if(section=="学校统一身份认证") CampusClearIconButton(onAuthHelp,Modifier.align(Alignment.CenterEnd),enabled=active) {
             Icon(Icons.Default.Info,"认证错误码说明",tint=ink)
         }
-        if(section.isEmpty()) CampusClearIconButton(onOpenMenu,Modifier.align(Alignment.CenterEnd)) {
-            Icon(Icons.Default.Info,"应用菜单",tint=ink)
+        if(section.isEmpty()) Box(Modifier.align(Alignment.CenterEnd)) {
+            CampusGlasmioSettingsMenu(menuExpanded,onMenuExpandedChange,open,openSection,active)
         }
     }
 }
 
-/** In-window menu: same row layout as the classic cards, no separately
- * composited Popup window, and no noninteractive top/bottom inset. */
-@Composable private fun CampusGlassOverflowPanel(top:Dp,entries:List<GlassMenuEntry>,onDismiss:()->Unit,onSelect:(String)->Unit) {
-    val ink=MaterialTheme.colorScheme.onSurface
-    val width=campusOverflowWidth(entries.map{it.label},entries.firstOrNull{it.brand}?.subtitle.orEmpty())
-    val shape=RoundedCornerShape(30.dp)
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared=true }
-    val reveal by animateFloatAsState(if(appeared) 1f else 0f,spring(dampingRatio=.84f,stiffness=500f),label="clear menu")
-    val dismissLatest by rememberUpdatedState(onDismiss)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val safeWidth=minOf(width,(maxWidth-32.dp).coerceAtLeast(1.dp))
-        val availableHeight=(maxHeight-top-16.dp).coerceAtLeast(1.dp)
-        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismissLatest() } })
-        Box(Modifier.align(Alignment.TopEnd).padding(top=top,end=16.dp)
-            .width(safeWidth).heightIn(max=availableHeight).graphicsLayer {
-                val p=reveal.coerceIn(0f,1f)
-                transformOrigin=TransformOrigin(1f,0f)
-                scaleX=.94f+.06f*p;scaleY=scaleX;alpha=p
-            }) {
-            GlassSurface(modifier=Modifier.fillMaxWidth(),shape=shape,
-                material=NavigationGlassMaterial.Clear) {
-                Column(Modifier.fillMaxWidth().clip(shape).verticalScroll(rememberScrollState())) {
-                    entries.forEachIndexed { index,item ->
-                        FloatingMenuRow(item.label,item.icon,ink,item.subtitle,item.brand,
-                            first=index==0,last=index==entries.lastIndex,
-                            interactive=reveal>.92f) {
-                            onDismiss()
-                            onSelect(item.route)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable internal fun CampusGlasmioSettingsMenu(top:Dp,onDismiss:()->Unit,
-                                                   open:(String)->Unit,openSection:(String)->Unit) {
+/** Use the native morph in both directions; keep the established row typography and geometry. */
+@Composable private fun CampusGlasmioSettingsMenu(expanded:Boolean,onExpandedChange:(Boolean)->Unit,
+    open:(String)->Unit,openSection:(String)->Unit,active:Boolean) {
     val entries=remember { listOf(
         GlassMenuEntry("report","报告应用问题",SettingsGlyphs.report),
         GlassMenuEntry("help","帮助中心",SettingsGlyphs.help),
@@ -346,15 +339,33 @@ private val homeOverflowEntries=listOf(
         GlassMenuEntry("license","开源许可",SettingsGlyphs.code),
         GlassMenuEntry("about","Campus Assistant",Icons.Default.Info,BuildConfig.VERSION_NAME,true)
     ) }
-    CampusGlassOverflowPanel(top+64.dp,entries,onDismiss) { key ->
-        when(key) {
-            "report" -> open("https://github.com/ChenDNDN/campus-assistant/issues")
-            "help" -> open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
-            "terms" -> openSection("使用条款")
-            "privacy" -> openSection("隐私政策")
-            "license" -> openSection("开源许可")
-            "about" -> openSection("关于")
-            else -> Unit
+    val ink=MaterialTheme.colorScheme.onSurface
+    val pitch=campusOverflowPitch()
+    val inset=CampusOverflowMetrics.nativeInset
+    val width=campusOverflowWidth(entries.map{it.label},BuildConfig.VERSION_NAME)+inset*2
+    var pending by remember { mutableStateOf<String?>(null) }
+    val latestOpen by rememberUpdatedState(open)
+    val latestSection by rememberUpdatedState(openSection)
+    val latestActive by rememberUpdatedState(active)
+    GlasmioMenu(expanded=expanded,onExpandedChange=onExpandedChange,itemCount=entries.size,
+        keepAnchorVisible=true,forceBelowAnchor=true,menuWidth=width,
+        heightOverride=pitch*entries.size+inset*2,anchorEnabled=active,
+        onClosed={
+            val route=pending;pending=null
+            if(latestActive) when(route) {
+                "report" -> latestOpen("https://github.com/ChenDNDN/campus-assistant/issues")
+                "help" -> latestOpen("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
+                "terms" -> latestSection("使用条款")
+                "privacy" -> latestSection("隐私政策")
+                "license" -> latestSection("开源许可")
+                "about" -> latestSection("关于")
+            }
+        },
+        anchor={click -> CampusGlassHeaderButton(click) { Icon(Icons.Default.Info,"应用菜单",tint=ink) }}) { _,close ->
+        entries.forEach { item ->
+            FloatingMenuRow(item.label,item.icon,ink,item.subtitle,item.brand,interactive=expanded && active) {
+                if(pending==null) { pending=item.route;close() }
+            }
         }
     }
 }

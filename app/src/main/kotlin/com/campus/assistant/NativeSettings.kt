@@ -334,6 +334,7 @@ private val appIconVector: ImageVector by lazy {
         !searching && hadSoftIme -> 0f
         else -> openProgress
     }.coerceIn(0f,1f)
+    CampusSettingsNavigation(sectionStack.toList(),::back,active) {
     Box(Modifier.fillMaxSize().background(bg)) {
         AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
             transitionSpec={
@@ -365,7 +366,8 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
-                            Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+                            if(glass) CampusProminentButton(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),enabled=!schoolBusy) { Text("选择学校") }
+                            else Button(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
                             }
@@ -431,7 +433,8 @@ private val appIconVector: ImageVector by lazy {
                         }
                     }
                     item(key="change-school") {
-                        Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        if(glass) CampusProminentButton(onClick={openSchoolPicker()},modifier=Modifier.schoolAuthButtonSize(),enabled=!schoolBusy) { Text("切换学校") }
+                        else Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
                             Text("切换学校",fontSize=16.sp,color=ink)
@@ -526,7 +529,8 @@ private val appIconVector: ImageVector by lazy {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先完成学校统一身份认证",color=muted)
-                            Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
+                            if(glass) CampusProminentButton(onClick=auth,modifier=Modifier.schoolAuthButtonSize()) { Text("前往学校统一身份认证") }
+                            else Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
@@ -651,7 +655,10 @@ private val appIconVector: ImageVector by lazy {
         }
         if(glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()) {
             CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSettingsHeader(pageSection,::back,{openSection("认证错误码说明")},::openInfoMenu)
+                CampusGlasmioSettingsHeader(pageSection,{openSection("认证错误码说明")},
+                    infoMenu.targetState && pageSection==section && active,
+                    { expanded -> if(expanded) openInfoMenu() else infoMenu.targetState=false },
+                    open,::openSection,active && pageSection==section)
             }
         } else Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
@@ -689,7 +696,11 @@ private val appIconVector: ImageVector by lazy {
             val confirmActive=canConfirm || schoolBusy
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                 .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
-                Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
+                if(glass) CampusProminentButton(onClick={confirmSchoolSelection()},enabled=canConfirm && pageSection==section,
+                    tint=confirmFill) {
+                    if(schoolBusy) CircularProgressIndicator(Modifier.size(20.dp),color=LocalContentColor.current,strokeWidth=2.dp)
+                    else Text("确认")
+                } else Box(Modifier.fillMaxWidth().height(48.dp).campusShadow(CampusElevation.Floating,24.dp)
                     .clip(RoundedCornerShape(50)).background(if(confirmActive) confirmFill else panel)
                     .campusClickable(enabled=canConfirm && pageSection==section,role=Role.Button) { confirmSchoolSelection() },
                     contentAlignment=Alignment.Center) {
@@ -765,14 +776,10 @@ private val appIconVector: ImageVector by lazy {
                 }
             }
         }
-        if(glass && pageSection.isEmpty() && pageSection==section && infoMenu.targetState && active && stableSettingsBackdrop!=null) {
-            CompositionLocalProvider(LocalGlassBackdrop provides stableSettingsBackdrop) {
-                CampusGlasmioSettingsMenu(safeTop,{infoMenu.targetState=false},open,::openSection)
-            }
-        }
         })
         }
         }
+    }
     }
     themeConfirmation?.let { next ->
         SchoolConfirmationCard(title="切换主题？",message="确认后将切换为「"+next.label+"」主题，应用会自动重新启动。现有账户和数据不受影响。",

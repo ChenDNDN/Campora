@@ -112,7 +112,9 @@ import androidx.compose.ui.unit.sp
             Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
         val shape=RoundedCornerShape(SettingsCapsule.corner)
-        Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
+        if(LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS)
+            CampusProminentButton(onClick={confirmClear=true},modifier=Modifier.schoolAuthButtonSize(),enabled=!busy,destructive=true) { Text("退出认证") }
+        else Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
             .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),contentAlignment=Alignment.Center) {
             Text("退出认证",fontSize=16.sp,color=if(busy) muted else danger)
