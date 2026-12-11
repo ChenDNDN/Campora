@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
 
 private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
@@ -118,6 +120,7 @@ private val appIconVector: ImageVector by lazy {
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
+        if(sectionStack.any { it=="隐私说明" }) sectionStack=ArrayList(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
         if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("","学校") })
     }
     val section=sectionStack.last()
@@ -509,7 +512,7 @@ private val appIconVector: ImageVector by lazy {
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "更换图标需要退出应用。确认后将关闭 Campus Assistant，请从桌面重新打开。",
+                            "切换图标需要退出应用。确认后将关闭 Campus Assistant，请从桌面重新打开。",
                             color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=6.dp)
                         )
                     }
@@ -533,7 +536,7 @@ private val appIconVector: ImageVector by lazy {
                         MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
                     }
                 }
-                "隐私说明" -> item {
+                "隐私政策" -> item {
                     Text("扫码仅在设备本地识别，不自动打开链接或上传识别结果。相机仅在扫码页面使用；旧版备份由你主动选择导入和导出。官方网页由系统浏览器独立处理。",color=ink,fontSize=15.sp)
                 }
                 "开源许可" -> item {
@@ -556,7 +559,7 @@ private val appIconVector: ImageVector by lazy {
                             HorizontalDivider(color=outline)
                             AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
                             HorizontalDivider(color=outline)
-                            AboutMenuRow("隐私政策",ink,muted) { openSection("隐私说明") }
+                            AboutMenuRow("隐私政策",ink,muted) { openSection("隐私政策") }
                             HorizontalDivider(color=outline)
                             AboutMenuRow("开源许可",ink,muted) { openSection("开源许可") }
                         }
@@ -669,10 +672,10 @@ private val appIconVector: ImageVector by lazy {
                 Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
-                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","隐私说明","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
+                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","隐私政策","开源许可","Campus Assistant"),BuildConfig.VERSION_NAME)) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
-                    FloatingMenuRow("隐私说明",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私说明") }
+                    FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私政策") }
                     FloatingMenuRow("开源许可",SettingsGlyphs.code,ink) { infoMenu.targetState=false;openSection("开源许可") }
                     FloatingMenuRow("Campus Assistant",appIconVector,ink,BuildConfig.VERSION_NAME,brandLogo=true,last=true) { infoMenu.targetState=false;openSection("关于") }
                 }
@@ -701,6 +704,14 @@ private val appIconVector: ImageVector by lazy {
                     color=if(schoolBusy) muted else ink,fontSize=13.sp,
                     textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
                 Text("切换学校",fontSize=13.sp,color=muted)
+            }
+        }
+        if(pageSection.isEmpty() && glass) {
+            // Sample only the actual page layer; do not record the floating controls or keyboard.
+            val pageBackdrop=LocalBlurBackdrop.current
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()) {
+                Box(Modifier.fillMaxWidth().height(112.dp+safeBottom)
+                    .progressiveBlurBackdrop(pageBackdrop,active=true,alpha={1f},maxRadius=15.dp,bottomEdge=true))
             }
         }
         if(pageSection.isEmpty() && glass && stableSettingsBackdrop!=null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal=16.dp,vertical=12.dp)) {
@@ -777,7 +788,7 @@ private val appIconVector: ImageVector by lazy {
     }
     iconConfirmation?.let { option ->
         SchoolConfirmationCard(
-            title="更换应用图标？",
+            title="切换应用图标？",
             message="将切换为「"+option.label+"」图标，并关闭 Campus Assistant。请从桌面重新打开应用。",
             confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
             onDismiss={iconConfirmation=null},

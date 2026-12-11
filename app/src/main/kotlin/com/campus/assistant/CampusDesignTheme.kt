@@ -341,7 +341,7 @@ private val homeOverflowEntries=listOf(
     val entries=remember { listOf(
         GlassMenuEntry("report","报告应用问题",SettingsGlyphs.report),
         GlassMenuEntry("help","帮助中心",SettingsGlyphs.help),
-        GlassMenuEntry("privacy","隐私说明",SettingsGlyphs.shield),
+        GlassMenuEntry("privacy","隐私政策",SettingsGlyphs.shield),
         GlassMenuEntry("license","开源许可",SettingsGlyphs.code),
         GlassMenuEntry("about","Campus Assistant",Icons.Default.Info,BuildConfig.VERSION_NAME,true)
     ) }
@@ -349,7 +349,7 @@ private val homeOverflowEntries=listOf(
         when(key) {
             "report" -> open("https://github.com/ChenDNDN/campus-assistant/issues")
             "help" -> open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
-            "privacy" -> openSection("隐私说明")
+            "privacy" -> openSection("隐私政策")
             "license" -> openSection("开源许可")
             "about" -> openSection("关于")
             else -> Unit

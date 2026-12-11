@@ -1,3 +1,9 @@
+# 1.0.41 Compact SFCompose catalog and settings polish
+
+- Pin official Glasmio v0.1.6 source in a Git submodule, substitute source modules in Gradle, enable official source scanning and retain runtime names. CI checks compact catalog, index, shards and required names in both APK variants and reports sizes.
+- Restore Glasmio progressive bottom-edge blur around the settings root search bar, following the IME without adding blur to subpages. Rename icon switching and privacy policy labels in both themes, including restored navigation state.
+- Version 1.0.41/code42. Previous 1.0.40 CI 48744564833 succeeded; this version build, size and device validation pending.
+
 # 1.0.40 Settings popup controls and school wording
 
 - Liquid Glass settings overflow keeps the top-right trigger visible throughout the existing in-window menu. Appearance, theme and campus use the native Glasmio 0.1.6 Pop-up Button with checked selection.

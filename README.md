@@ -11,7 +11,9 @@
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
 ## 构建
-需要 JDK 17 与 Android SDK 36。
+需要 JDK 21、Android SDK 37.1、Build Tools 36.0.0、NDK 27.1.12297006、CMake 3.22.1、Python 3（命令 `python3`）及 Git。
+
+Glasmio 固定为 v0.1.6 Git 子模块，通过 Gradle composite build 构建。首次克隆或更新后执行 `git submodule update --init --recursive`。Windows 请确保 `python3` 在 PATH 中可用。官方打包任务扫描本项目与 Glasmio 源码，动态名称保留列表在 `gradle.properties`；勿手动删除分片。CI 校验 Debug/Release APK 并输出资源统计 `sfcompose-assets.txt`。
 
 ```
 ./gradlew :app:testDebugUnitTest
