@@ -103,6 +103,7 @@ private val destinations = listOf(
 
 /** Floating glass surface over the page's existing regional backdrop blur.
  * The selected lens follows the current tab without recreating page hosts. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun LiquidGlassBottomNav(route:String,onSelect:(String)->Unit) {
     val bg=MaterialTheme.colorScheme.background
     val dark=bg==CampusPalette.darkBackground
