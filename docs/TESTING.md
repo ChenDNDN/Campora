@@ -1,3 +1,10 @@
+# 1.2.1 about and legal acceptance
+
+- Push drawer: centered static copy is legible in light/dark and large font, panel remains 80% width with no new clickable controls; existing swipe-close, tap-scrim and Back behavior retained.
+- About menu and detail both show Version + actual BuildConfig version. Detail has no panel, center brand glyph/name/version and revised description; check font scaling and dark/light.
+- Terms/privacy/licenses load locally in both themes, show the actual installed version, retain full original license and attribution blocks; external HTTPS links are opened by the existing browser handler. No new permissions, dependencies or remote content.
+- 1.2.0 CI #113 successful; 1.2.1 build and device checks pending.
+
 # 1.2.0 architecture foundation acceptance
 
 - Verify cold launch while preferences and identity restore; no old-school data before readiness. Select each school, with and without QQ; QQ does not unlock school services. BUPT public services remain usable before authentication, academic routes show the correct authentication/connection action, TUST and guest never open BUPT business pages or URLs.

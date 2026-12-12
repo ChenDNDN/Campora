@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -360,10 +361,22 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
         val tapFeedback=rememberCampusTapFeedback()
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
-            // The empty panel enters from the left at exactly the same speed as the page.
+            // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
                 .graphicsLayer { translationX=-size.width*(1f-menuProgress) }
-                .background(MaterialTheme.colorScheme.surface))
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal=24.dp),contentAlignment=Alignment.Center) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text("恭喜，找到一间空闲侧栏。",fontSize=21.sp,lineHeight=30.sp,
+                        fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
+                    Text("本侧栏正在认真摸鱼。",fontSize=14.sp,lineHeight=21.sp,
+                        color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
+                    Text("别等了，左滑回去上课吧。",fontSize=13.sp,lineHeight=19.sp,
+                        color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
+                }
+            }
             Box(Modifier.fillMaxSize().graphicsLayer { translationX=size.width*PushDrawerMotion.fraction*menuProgress }
                 .then(if(drawerVisible) Modifier.clearAndSetSemantics { } else Modifier)) {
             Scaffold(

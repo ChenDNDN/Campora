@@ -1,13 +1,13 @@
 # Campus Assistant（校园助手）
 
-面向高校学生的原生 Android 校园服务应用，当前首个支持的学校为北京邮电大学。
+面向高校学生的原生 Android 校园服务应用，已建立多学校业务适配框架。北京邮电大学支持实验性移动教务查询；天津科技大学支持实验性身份认证及校区管理，其他校园服务待接入。
 
 - Application ID：`com.campus.assistant`
-- 版本：1.0.15（VersionCode 16，待 CI 验证）
-- 技术栈：Kotlin、Jetpack Compose、Material 3，无 WebView
+- 版本以 `app/build.gradle.kts` 为准
+- 技术栈：Kotlin、Jetpack Compose、Material 3；仅本地法律文档采用受限 WebView，业务页面为原生 UI
 
-## 当前状态（1.0.15）
-本版本由历史项目“北邮小助手（原生预览 0.3.7）”迁移而来，是工程标准化版本，**不是**功能完整版本。
+## 当前状态
+支持 QQ 独立账户、学校认证、课程表、教务查询、校园服务、扫码与独立旧版备份查看。查询结果当前仅在内存中保留，Room 持久化及独立刷新调度仍待实现。详见 [1.2 业务架构](docs/ARCHITECTURE_1_2.md) 与 [更新日志](CHANGELOG.md)。
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
 ## 构建

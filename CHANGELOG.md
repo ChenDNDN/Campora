@@ -1,3 +1,10 @@
+# 1.2.1 (versionCode 58)
+
+- Add a humorous, non-interactive centered message to the existing push drawer, without changing its geometry, gestures or navigation.
+- About: use Version X.X.X in the menu and detail page, remove detail background capsule, center the existing brand mark, name, version and revised description.
+- Refresh local Terms, Privacy Policy and Open Source Licenses for the current school-scoped architecture. Keep original license texts and attribution, render all legal footers from BuildConfig, and document unresolved release compliance checks.
+- 1.2.0 Build #113 succeeded. No new dependencies, fixed signing unchanged. 1.2.1 CI/device verification pending.
+
 # 1.2.0 (versionCode 57)
 
 - Establish the SchoolProvider capability layer, unified CampusBusinessContext and business access policy for guest, BUPT and TUST; keep QQ independent of school identity.

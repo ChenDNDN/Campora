@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -593,20 +594,29 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     }
                     item {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                            AboutMenuRow("Campus Assistant Android 版",ink,muted,subtitle=BuildConfig.VERSION_NAME) {
+                            AboutMenuRow("Campus Assistant Android 版",ink,muted,subtitle="Version "+BuildConfig.VERSION_NAME) {
                                 openSection("Campus Assistant Android 版")
                             }
                         }
                     }
                 }
                 "Campus Assistant Android 版" -> item {
-                    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=52.dp,bottom=28.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(painterResource(R.mipmap.ic_launcher_monochrome),
-                            contentDescription="Campus Assistant 品牌标识",tint=if(dark) Color.White else Color.Black,
-                            modifier=Modifier.size(64.dp))
-                        Text("Campus Assistant",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
-                        Text(BuildConfig.VERSION_NAME,color=muted)
-                        Text("原生迁移预览版。学校身份认证实验接入；QQ 登录已接入客户端；实时同步、提醒、下载管理和自动升级数据迁移尚未完成。",color=muted,fontSize=14.sp)
+                            contentDescription="Campus Assistant 品牌标识",tint=ink,
+                            modifier=Modifier.size(96.dp))
+                        Spacer(Modifier.height(22.dp))
+                        Text("Campus Assistant",fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.SemiBold,
+                            color=ink,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(7.dp))
+                        Text("Version "+BuildConfig.VERSION_NAME,fontSize=14.sp,color=muted,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(25.dp))
+                        Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Medium,
+                            color=ink,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
+                        Text("Campus Assistant 是一款独立开发的校园助手，集学校身份认证、课程表、教务查询与校园服务于一体。支持多学校业务框架，按学校提供已接入的功能，让日常学习与校园生活更加便捷。",
+                            color=muted,fontSize=14.sp,lineHeight=23.sp,textAlign=TextAlign.Center)
                     }
                 }
             }

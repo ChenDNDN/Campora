@@ -16,6 +16,7 @@ import androidx.compose.ui.viewinterop.AndroidView
     val html=remember(asset,dark) {
         context.assets.open("legal/"+asset).bufferedReader(Charsets.UTF_8).use { it.readText() }
             .replace("{{THEME}}",if(dark) "dark" else "light")
+            .replace("{{VERSION}}",BuildConfig.VERSION_NAME)
     }
     key(asset,dark) {
         AndroidView(factory={ ctx ->
