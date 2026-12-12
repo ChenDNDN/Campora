@@ -81,10 +81,14 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     fun bind(identity:SchoolIdentity?) {
         val account=identity?.takeIf { it.schoolId=="bupt" }?.studentId
         if(account==_state.value.account) return
-        ++generation;job?.cancel();api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt="";lastRefresh=0
+        ++generation
+        val previous=job
+        previous?.cancel()
+        api.clear();api=MobileAcademic();savedSecret=null;lastCampusAttempt="";lastRefresh=0
         _state.value=MobileAcademicState(account=account)
         if(account==null) return
         execute {
+            previous?.join()
             val saved=withContext(Dispatchers.IO) { lock.withLock { store.read(account) } }
             if(saved!=null) {
                 savedSecret=saved.password
@@ -245,10 +249,10 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
         _state.value=_state.value.copy(activeQueries=setOf(kind),completedQueries=_state.value.completedQueries-kind,failedQueries=_state.value.failedQueries-kind)
         try {
             authorized { load(kind,term,campus) }
-            _state.value=_state.value.copy(completedQueries=_state.value.completedQueries+kind)
+            if(g==generation) _state.value=_state.value.copy(completedQueries=_state.value.completedQueries+kind)
         } catch(e:CancellationException) { throw e }
         catch(e:Exception) {
-            _state.value=_state.value.copy(failedQueries=_state.value.failedQueries+kind)
+            if(g==generation) _state.value=_state.value.copy(failedQueries=_state.value.failedQueries+kind)
             throw e
         } finally { if(g==generation) _state.value=_state.value.copy(activeQueries=emptySet()) }
     }
@@ -302,15 +306,13 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     }
 }
 
-/** Leave imported backups intact. Live query snapshots exist only in this verified account's memory. */
-internal fun mergeMobileData(backup:JSONObject,mobile:MobileAcademicState,schoolId:String,identity:SchoolIdentity?,campus:String):JSONObject {
-    if(schoolId!="bupt" || identity?.schoolId!="bupt" || mobile.account!=identity.studentId || !mobile.connected) return backup
-    return JSONObject(backup.toString()).apply {
-        mobile.schedule?.let { put("academicSchedule",it);remove("academicDeletions") }
+/** Live projection only. Legacy archives are a separate, explicit view in CampusBusinessPolicy. */
+internal fun scopedAcademicData(mobile:MobileAcademicState,schoolId:String,identity:SchoolIdentity?,campus:String):JSONObject {
+    if(schoolId!="bupt" || identity?.schoolId!="bupt" || mobile.account!=identity.studentId || !mobile.connected) return JSONObject()
+    return JSONObject().apply {
+        mobile.schedule?.let { put("academicSchedule",it) }
         mobile.grades?.let { put("gradeSnapshot",it) }
         mobile.exams?.let { put("examSnapshot",it) }
-        mobile.rooms[campus]?.let { room ->
-            put("classroomSnapshots",JSONArray(listOf(room)+backup.optJSONArray("classroomSnapshots").objects().filter { it.text("campus")!=campus }))
-        }
+        mobile.rooms[campus]?.let { room -> put("classroomSnapshots",JSONArray(listOf(room))) }
     }
 }

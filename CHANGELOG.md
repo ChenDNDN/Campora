@@ -1,3 +1,12 @@
+# 1.2.0 (versionCode 57)
+
+- Establish the SchoolProvider capability layer, unified CampusBusinessContext and business access policy for guest, BUPT and TUST; keep QQ independent of school identity.
+- Adapt Home G, More, My and all business routes to school capabilities and authentication state, including startup restoration.
+- Separate live academic data from legacy backup archives; restrict live data to the matching school/account and classroom campus. Legacy records remain available through explicit offline viewing. Update privacy documentation.
+- Centralize navigation decisions and invalidate old school/account detail stacks. Merge the school deselection fix: return directly to Home instead of reopening school selection.
+- Add business context, route guard, account isolation, archive and navigation regression tests. Preserve fixed signing, existing foreground refresh and both tab-bar styles.
+- Room persistence, per-resource sync scheduling and additional TUST services remain future phases. CI and real-device acceptance pending.
+
 # 1.1.10 (versionCode 56)
 
 - Implement the approved Campus Assistant dashboard G: date/week and greeting, live-derived featured lesson/countdown, assignment/exam metric cards, chronological lesson list, campus service shortcuts and labeled historical notices. No fabricated records; unknown counts use a dash. Respect school scope on the home page and use existing business routes.

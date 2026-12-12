@@ -31,13 +31,13 @@ class MobileAcademicModelsTest {
         val rooms=MobileAcademicModels.rooms(JSONArray("""[{"NODENAME":"4","CLASSROOMS":"示例-101(90),示例-102(80)"}]"""),"shahe")
         assertEquals(2,rooms.getJSONArray("periods").getJSONObject(0).getJSONArray("rooms").length())
     }
-    @Test fun overlayIsAccountScopedAndDoesNotChangeBackup() {
+    @Test fun liveProjectionIsAccountScopedAndDoesNotChangeBackup() {
         val backup=JSONObject().put("nickname","同学")
         val identity=SchoolIdentity("123456","测试",1,"bupt")
         val state=MobileAcademicState(account="123456",connected=true,schedule=JSONObject().put("mobileLive",true))
-        assertTrue(mergeMobileData(backup,state,"bupt",identity,"shahe").has("academicSchedule"))
+        assertTrue(scopedAcademicData(state,"bupt",identity,"shahe").has("academicSchedule"))
         assertFalse(backup.has("academicSchedule"))
-        assertFalse(mergeMobileData(backup,state,"tust",identity,"shahe").has("academicSchedule"))
-        assertFalse(mergeMobileData(backup,state,"bupt",identity.copy(studentId="654321"),"shahe").has("academicSchedule"))
+        assertFalse(scopedAcademicData(state,"tust",identity,"shahe").has("academicSchedule"))
+        assertFalse(scopedAcademicData(state,"bupt",identity.copy(studentId="654321"),"shahe").has("academicSchedule"))
     }
 }

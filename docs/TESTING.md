@@ -1,3 +1,17 @@
+# 1.2.0 architecture foundation acceptance
+
+- Verify cold launch while preferences and identity restore; no old-school data before readiness. Select each school, with and without QQ; QQ does not unlock school services. BUPT public services remain usable before authentication, academic routes show the correct authentication/connection action, TUST and guest never open BUPT business pages or URLs.
+- Verify Home G adapts to guest, selected, recorded identity and connected states; all More entries are filtered by actual school capabilities; restored inaccessible routes show a gate. Real school API behavior still requires account/device testing.
+- Import legacy backup; normal pages must not auto-display it. Explicitly confirm ownership via More, ensure archive badge and independent offline results, no online refresh action on archive pages. Exit view, switch school/identity, reimport or restart: grant expires; original backup remains intact.
+- First authentication must preserve its real caller. Switching accounts/schools resets old business detail stacks; deselect after confirmation returns Home, including from authentication. Declining confirmation does not change school. Verify both themes and actual back gestures.
+- Existing automatic sync, signing, permissions and legal pages retained. Run unit tests, lint, signed release, and device acceptance before release.
+
+# 1.2.0 school deselection acceptance
+
+- Select a supported school, open switch school from overview or auth, select "未选择", confirm any required logout prompt. After successful preference write, close management and show Home root, without reopening the picker. All four tab stacks reset to their roots. QQ account and imported backups are unchanged.
+- Cancelling the confirmation or a failed persistence operation must not navigate Home. Ordinary supported-school changes preserve the original management page.
+- Verify on device after the 1.2.0 build.
+
 # 1.1.10 acceptance
 
 - Home G: verify real date/week, missing data, before/during/after class, tomorrow, term boundary, assignment counts and unknown exam dates. Confirm services and all cards return to their actual opener. Check 360dp width, large fonts, dark/light and both tab styles; no invented data.

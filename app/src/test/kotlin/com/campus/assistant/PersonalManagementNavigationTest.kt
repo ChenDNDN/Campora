@@ -19,10 +19,11 @@ class PersonalManagementNavigationTest {
         assertNull(PersonalManagementNavigation.section("settings/academic","bupt"))
     }
     @Test fun selectionRetainsAuthOriginWithoutSettingsRoot() {
-        assertEquals(listOf("学校"),PersonalManagementNavigation.afterSchoolSelection(listOf("选择学校"),"bupt"))
-        assertEquals(listOf("学校","统一身份认证"),PersonalManagementNavigation.afterSchoolSelection(listOf("学校","统一身份认证","切换学校"),"tust"))
-        assertEquals(listOf("选择学校"),PersonalManagementNavigation.afterSchoolSelection(listOf("学校","切换学校"),"none"))
-        assertEquals(listOf("统一身份认证"),PersonalManagementNavigation.afterSchoolSelection(listOf("统一身份认证","切换学校"),"tust"))
-        assertEquals(listOf("学校"),PersonalManagementNavigation.afterSchoolSelection(listOf("学校","切换学校"),"bupt"))
+        assertEquals(SchoolSelectionDestination.Management(listOf("学校")),PersonalManagementNavigation.afterSchoolSelection(listOf("选择学校"),"bupt"))
+        assertEquals(SchoolSelectionDestination.Management(listOf("学校","统一身份认证")),PersonalManagementNavigation.afterSchoolSelection(listOf("学校","统一身份认证","切换学校"),"tust"))
+        assertEquals(SchoolSelectionDestination.Home,PersonalManagementNavigation.afterSchoolSelection(listOf("学校","切换学校"),"none"))
+        assertEquals(SchoolSelectionDestination.Home,PersonalManagementNavigation.afterSchoolSelection(listOf("统一身份认证","切换学校"),"none"))
+        assertEquals(SchoolSelectionDestination.Management(listOf("统一身份认证")),PersonalManagementNavigation.afterSchoolSelection(listOf("统一身份认证","切换学校"),"tust"))
+        assertEquals(SchoolSelectionDestination.Management(listOf("学校")),PersonalManagementNavigation.afterSchoolSelection(listOf("学校","切换学校"),"bupt"))
     }
 }

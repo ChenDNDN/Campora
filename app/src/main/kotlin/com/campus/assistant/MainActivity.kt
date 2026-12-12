@@ -174,7 +174,6 @@ class MainActivity : ComponentActivity() {
 }
 private val brand = Color(0xFF003399)
 private val routes = BusinessNavigation.titles
-private val portals = mapOf("schedule" to "https://jwgl.bupt.edu.cn/", "grades" to "https://jwgl.bupt.edu.cn/", "exams" to "https://jwgl.bupt.edu.cn/", "assignments" to "https://ucloud.bupt.edu.cn/", "rooms" to "https://jwglweixin.bupt.edu.cn/sjd/#/restClassroom")
 private val weekdays = listOf("一","二","三","四","五","六","日")
 private fun campusName(value:String) = if(value == "xitucheng") "西土城路校区" else "沙河校区"
 private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
@@ -201,23 +200,28 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable internal fun CampusApp(vm:CampusViewModel,mode:String,design:CampusDesignTheme) {
-    val schoolIdentity by vm.schoolIdentity.collectAsStateWithLifecycle()
-    val backupData by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
-    val campus by vm.campus.collectAsStateWithLifecycle()
-    val school by vm.selectedSchool.collectAsStateWithLifecycle()
-    val mobile by vm.mobileAcademic.state.collectAsStateWithLifecycle()
-    val data=remember(backupData,mobile,school.id,schoolIdentity?.studentId,campus) {
-        mergeMobileData(backupData,mobile,school.id,schoolIdentity,campus)
-    }
-    LaunchedEffect(school.id,schoolIdentity?.studentId,mobile.connected,mobile.busy,campus) {
-        if(school.id=="bupt" && mobile.account==schoolIdentity?.studentId)
+    val business by vm.businessContext.collectAsStateWithLifecycle()
+    val school=business.school
+    val schoolCampus=business.campus
+    val backupData by vm.data.collectAsStateWithLifecycle()
+    val rawReference by vm.reference.collectAsStateWithLifecycle()
+    val hasArchive=remember(backupData) { CampusBusinessPolicy.hasArchive(backupData) }
+    // Never restore an archive grant across a process, school/account change or a replaced backup.
+    var archiveGranted by remember(business.scopeKey,backupData) { mutableStateOf(false) }
+    var archivePrompt by remember(business.scopeKey,backupData) { mutableStateOf(false) }
+    val archive=business.ready && archiveGranted && business.provider.supportsMobileAcademic && hasArchive
+    val mobile=CampusBusinessPolicy.visibleMobile(business,archive)
+    val campus=schoolCampus
+    val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
+    val reference=remember(business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
+    LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {
+        if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null)
             vm.mobileAcademic.ensureCampus(campus)
     }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
-    val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberNavController()
@@ -261,6 +265,22 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
     fun go(key:String) {
+        if(!business.ready && (key.startsWith("my/") || key=="archive")) {
+            scope.launch { snackbar.showSnackbar("正在恢复学校状态，请稍后") }
+            return
+        }
+        if(key=="archive") {
+            if(!business.provider.supportsMobileAcademic) {
+                scope.launch { snackbar.showSnackbar("旧版备份仅适用于北京邮电大学，请先选择对应学校") }
+            } else if(!hasArchive) {
+                go("settings/data")
+            } else archivePrompt=true
+            return
+        }
+        if(key=="archive/exit") {
+            archiveGranted=false
+            return
+        }
         if(key=="scanner") {
             settleDrawer(false)
             focusManager.clearFocus(force=true)
@@ -278,10 +298,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             return
         }
         val external=BusinessNavigation.external(key)
-        if(external!=null) open(external)
-        else if(BusinessNavigation.isInternal(key)) {
+        if(external!=null) {
+            if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) open(external)
+            else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
+        } else {
             val currentKey=if(route=="course/{courseId}") "course/"+Uri.encode(entry?.arguments?.getString("courseId").orEmpty()) else route
-            if(key!=currentKey) nav.navigate(key)
+            if(CampusNavigationPolicy.shouldPush(currentKey,key)) nav.navigate(key)
         }
         settleDrawer(false)
     }
@@ -296,6 +318,40 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         focusManager.clearFocus()
         keyboard?.hide()
         settingsOpen=false
+    }
+    var scopeGeneration by remember { mutableIntStateOf(0) }
+    fun resetBusinessStacks() {
+        homeNav.popBackStack("home",inclusive=false)
+        scheduleNav.popBackStack("schedule",inclusive=false)
+        moreNav.popBackStack("services",inclusive=false)
+        myNav.popBackStack("my",inclusive=false)
+        vm.pageScrollMemory.clear()
+        scopeGeneration++
+    }
+    fun returnHomeAfterSchoolRemoval() {
+        resetBusinessStacks()
+        activeTab="home"
+        settleDrawer(false)
+        exitSettings()
+    }
+    var previousScope by remember { mutableStateOf<Pair<Pair<String,String?>,Boolean>?>(null) }
+    LaunchedEffect(business.ready,business.scopeKey,archive) {
+        if(!business.ready) return@LaunchedEffect
+        val next=business.scopeKey to archive
+        val previous=previousScope
+        previousScope=next
+        if(previous==null) {
+            // A new process must never restore a detail stack from a different prior account.
+            resetBusinessStacks()
+            if(business.school.id=="none") activeTab="home"
+        } else if(previous!=next) {
+            if(CampusNavigationPolicy.requiresReset(previous.first,next.first,previous.second,next.second)) resetBusinessStacks()
+            else { vm.pageScrollMemory.clear();scopeGeneration++ }
+            if(previous.first.first!="none" && business.school.id=="none") {
+                activeTab="home"
+                exitSettings()
+            }
+        }
     }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
     CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
@@ -331,29 +387,36 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
-                                CompositionLocalProvider(LocalScrollScope provides tab) {
+                                CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration") {
                                     NavHost(navController=controller,startDestination=tab,
                                         modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                                         enterTransition={EnterTransition.None},exitTransition={ExitTransition.None},
                                         popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
-                    campusPage("home") { CampusHome(data,reference,school,schoolCampus,schoolIdentity?.takeIf { it.schoolId==school.id }?.name,{ goLatest(it) }) }
-                    campusPage("schedule") { Schedule(data,::open,{ goLatest(it) }) }
-                    campusPage("grades") { Grades(data,mobile,vm.mobileAcademic,campus,::open) }
-                    campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) }
-                    campusPage("assignments") { Snapshot(data,"assignmentSnapshot","assignments",::open) }
-                    campusPage("rooms") { Rooms(data,campus,::open) }
-                    campusPage("map") { CampusMap(reference,campus) }
-                    campusPage("bus") { Bus(reference,campus,::open) }
-                    campusPage("services") { MorePage({ goLatest(it) }) }
-                    campusPage("my") { MyPage(qqState.profile,school,schoolIdentity,schoolCampus,mobile.connected && mobile.account==schoolIdentity?.studentId,{ goLatest(it) }) }
-                    campusPage("weather") { Weather(data,campus) }
-                    campusPage("notices") { Notices(reference,::open) }
+                    campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
+                    campusPage("schedule") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{ goLatest(it) }) } }
+                    campusPage("grades") { GatedBusiness(business,"grades",archive,{goLatest(it)}) { Grades(data,mobile,vm.mobileAcademic,campus,::open) } }
+                    campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) } }
+                    campusPage("assignments") { GatedBusiness(business,"assignments",archive,{goLatest(it)}) { Snapshot(data,"assignmentSnapshot","assignments",::open) } }
+                    campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open) } }
+                    campusPage("map") { GatedBusiness(business,"map",archive,{goLatest(it)}) { CampusMap(reference,campus) } }
+                    campusPage("bus") { GatedBusiness(business,"bus",archive,{goLatest(it)}) { Bus(reference,campus,::open) } }
+                    campusPage("services") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
+                    campusPage("my") { MyPage(qqState.profile,business,archive,{ goLatest(it) }) }
+                    campusPage("weather") { GatedBusiness(business,"weather",archive,{goLatest(it)}) { Weather(data,campus) } }
+                    campusPage("notices") { GatedBusiness(business,"notices",archive,{goLatest(it)}) { Notices(reference,::open) } }
                     BusinessNavigation.groups.forEach { group ->
-                        campusPage(group.route) { BusinessCategory(group,{ goLatest(it) }) }
+                        campusPage(group.route) {
+                            GatedBusiness(business,group.route,archive,{goLatest(it)}) {
+                                val available=CampusBusinessPolicy.visibleGroups(business,archive).firstOrNull { it.route==group.route }
+                                if(available!=null) BusinessCategory(available,{goLatest(it)})
+                            }
+                        }
                     }
-                    campusPage("posts") { PersonalRecords(data,"posts") }
+                    campusPage("posts") { GatedBusiness(business,"posts",archive,{goLatest(it)}) { PersonalRecords(data,"posts") } }
                     campusPage("course/{courseId}") { backStack ->
-                        CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
+                        GatedBusiness(business,"schedule",archive,{goLatest(it)}) {
+                            CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
+                        }
                     }
                                     }
                                 }
@@ -409,8 +472,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             // Inactive hosts stay composed but must never handle system back.
             BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
-                else if(activeTab!="home") switchTab("home")
-                else activity?.moveTaskToBack(true)
+                else CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
             }
             BackHandler(enabled=drawerVisible && !settingsShowing && !scannerShowing) { settleDrawer(false) }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
@@ -421,9 +483,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
-                    NativeSettings(data,mode,campus,appIcon,hapticsEnabled,vm,
+                    NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing,initialSection=settingsTarget)
+                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing,initialSection=settingsTarget,
+                        onSchoolRemoved=::returnHomeAfterSchoolRemoval)
                 }
             }
                 if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
@@ -433,16 +496,30 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
                 }
         }
+        if(archivePrompt) SchoolConfirmationCard(
+            title="查看旧版离线备份？",
+            message="旧版备份无法确认完整所属学号。仅在你确认这是自己的备份后单独查看，不与当前学校在线数据合并。退出查看、切换学校或身份、重新导入后自动关闭。",
+            confirmLabel="查看备份",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
+            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
+            onDismiss={archivePrompt=false},onConfirm={archivePrompt=false;archiveGranted=true})
         if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=Color(0xFFCC3434),
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
     } }
 }
+private val LocalSchoolProvider=staticCompositionLocalOf<SchoolProvider> { SchoolProviders.resolve("none") }
+private val LocalArchiveViewing=staticCompositionLocalOf { false }
+private val LocalArchiveExit=staticCompositionLocalOf<()->Unit> { {} }
 @Composable internal fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val archive=LocalArchiveViewing.current
+    val exit=LocalArchiveExit.current
     val state=rememberCampusListState()
     val padding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current)
-    LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        if(archive) item(key="archive-scope-notice") { Panel { Line("旧版离线备份","未验证所属账号 · 退出查看",{exit()}) } }
+        content()
+    }
 }
 @Composable private fun Heading(title:String,subtitle:String="") { Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) } }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
@@ -459,7 +536,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val live=s?.optBoolean("mobileLive")==true
     Text(if(live) "学校移动教务 · 已查询" else if(s==null) "尚未获取数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold)
     Text(if(s==null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
-    if(!live) portals[route]?.let { External(it,open=open) }
+    if(!live) LocalSchoolProvider.current.academicPortals[route]?.let { External(it,open=open) }
 } }
 internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
     val s=data.optJSONObject("academicSchedule")
@@ -623,7 +700,11 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 @Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
 /** Personal center: one unframed identity header, aligned grouped rows, no decorative badges. */
-@Composable private fun MyPage(profile:QqProfile?,school:CampusSchool,identity:SchoolIdentity?,campus:String,academicConnected:Boolean,go:(String)->Unit) {
+@Composable private fun MyPage(profile:QqProfile?,business:CampusBusinessContext,archive:Boolean,go:(String)->Unit) {
+    val school=business.school
+    val identity=business.identity
+    val campus=business.campus
+    val academicConnected=business.mobile.connected
     val scheme=MaterialTheme.colorScheme
     val dark=LocalCampusDark.current
     val context=LocalContext.current
@@ -662,15 +743,21 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         }
         item(key="my-school-group") {
             MyGroup {
-                MyRow(SettingsGlyphs.campus,if(selected) school.name else "选择学校",
+                MyRow(SettingsGlyphs.campus,if(!business.ready) "正在恢复学校信息" else if(selected) school.name else "选择学校",
                     subtitle=if(selected) campusName.ifBlank { "未选择常用校区" } else "管理校园身份与教务服务",
                     large=true,onClick={go("my/school")})
-                if(selected) {
+                if(business.ready && selected) {
                     MyRowDivider()
                     MyRow(SettingsGlyphs.shield,"统一身份认证",
-                        status=if(verified) "已认证" else "未认证",statusColor=if(verified) success else muted,
+                        status=when {
+                            !verified -> "未认证"
+                            business.schoolSessionLabel=="会话已过期" -> "会话已过期"
+                            business.schoolSessionLabel=="在线状态待确认" -> "状态待确认"
+                            business.schoolSessionLabel=="身份已记录" -> "身份已记录"
+                            else -> "已认证"
+                        },statusColor=if(verified && business.schoolSessionLabel !in setOf("会话已过期","在线状态待确认","身份已记录")) success else muted,
                         chevron=false,onClick={go("my/auth")})
-                    if(school.id=="bupt") {
+                    if(business.provider.supportsMobileAcademic) {
                         MyRowDivider()
                         MyRow(SettingsGlyphs.academic,"教务查询",
                             status=if(academicConnected) "已连接" else "未连接",statusColor=muted,
@@ -679,12 +766,12 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 }
             }
         }
-        item(key="my-tools-group") {
+        if(archive) item(key="my-tools-group") {
             Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 Text("个人功能",Modifier.padding(start=16.dp,top=10.dp),fontSize=13.sp,
                     fontWeight=FontWeight.Medium,color=muted)
                 MyGroup {
-                    MyRow(SettingsGlyphs.exchange,"失物招领与二手交易",onClick={go("posts")})
+                    MyRow(SettingsGlyphs.exchange,"失物招领与二手旧记录",onClick={go("posts")})
                 }
             }
         }
@@ -743,10 +830,64 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     }
 }
 
-@Composable private fun MorePage(go:(String)->Unit)=Page {
-    item { Heading("更多","全部校园业务") }
-    items(BusinessNavigation.groups,key={it.route}) { group ->
-        Panel { Line(group.title,group.entries.joinToString(" · ") { it.title },{go(group.route)}) }
+@Composable private fun MorePage(context:CampusBusinessContext,archive:Boolean,hasArchive:Boolean,go:(String)->Unit)=Page {
+    item { Heading("更多",if(context.stage==CampusStage.NO_SCHOOL) "选择学校后查看可用服务" else context.school.name) }
+    val groups=CampusBusinessPolicy.visibleGroups(context,archive)
+    if(!context.ready) item { Panel { Text("正在恢复学校状态") } }
+    else if(context.stage==CampusStage.NO_SCHOOL) item { Panel { Line("选择学校","根据学校显示可用功能",{go("my/school")}) } }
+    else if(groups.isEmpty()) item { Panel {
+        Text("本校校园服务尚未接入")
+        Line("学校统一身份认证",action={go("my/auth")})
+    } }
+    if(archive) item { Panel { Line("正在查看旧版离线备份","与在线数据独立",{go("archive/exit")}) } }
+    items(groups,key={it.route}) { group ->
+        Panel {
+            Text(group.title,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+            group.entries.forEachIndexed { index,entry ->
+                if(index>0) HorizontalDivider()
+                Line(entry.title,when {
+                    entry.url!=null -> "学校官方网页"
+                    context.provider.capabilities[entry.route]==ServiceKind.LEGACY -> "旧版离线记录"
+                    else -> ""
+                },{go(entry.route)})
+            }
+        }
+    }
+    if(context.ready && context.provider.supportsMobileAcademic && !archive) item {
+        Panel { Line(if(hasArchive) "查看旧版离线备份" else "导入旧版离线备份","不与在线教务混合",{go("archive")}) }
+    }
+}
+@Composable private fun GatedBusiness(context:CampusBusinessContext,route:String,archive:Boolean,go:(String)->Unit,
+    content:@Composable ()->Unit) {
+    val gate=CampusBusinessPolicy.gate(context,route,archive)
+    if(gate==AccessGate.OPEN) {
+        CompositionLocalProvider(LocalSchoolProvider provides context.provider,LocalArchiveViewing provides archive,
+            LocalArchiveExit provides {go("archive/exit")}) { content() }
+    } else Page {
+        item { Heading(routes[route]?:"校园服务") }
+        item { Panel {
+            val label=when(gate) {
+                AccessGate.LOADING -> "正在恢复学校状态"
+                AccessGate.SELECT_SCHOOL -> "请先选择学校"
+                AccessGate.VERIFY_IDENTITY -> "请先完成学校统一身份认证"
+                AccessGate.CONNECT_ACADEMIC -> "请连接学校教务"
+                AccessGate.SELECT_CAMPUS -> "请先选择常用校区"
+                AccessGate.LEGACY_ONLY -> "该功能目前仅支持旧版离线备份"
+                else -> "当前学校尚未接入此服务"
+            }
+            Text(label,fontWeight=FontWeight.SemiBold)
+            CampusBusinessPolicy.recoveryRoute(gate)?.let { target ->
+                Line(when(gate) {
+                    AccessGate.SELECT_SCHOOL->"选择学校"
+                    AccessGate.VERIFY_IDENTITY->"统一身份认证"
+                    AccessGate.CONNECT_ACADEMIC->"教务查询"
+                    AccessGate.SELECT_CAMPUS->"选择常用校区"
+                    else->"查看或导入旧版备份"
+                },action={go(target)})
+            }
+            if(gate==AccessGate.LEGACY_ONLY && route=="assignments")
+                Line("前往官方教学云",action={go("official_cloud")})
+        } }
     }
 }
 @Composable private fun BusinessCategory(group:BusinessGroup,go:(String)->Unit)=Page {

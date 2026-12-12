@@ -1,5 +1,10 @@
 package com.campus.assistant
 
+internal sealed interface SchoolSelectionDestination {
+    data object Home:SchoolSelectionDestination
+    data class Management(val stack:List<String>):SchoolSelectionDestination
+}
+
 /** Management pages share the existing renderer, but not the Settings root. */
 internal object PersonalManagementNavigation {
     fun isSchoolPage(page:String)=page in setOf("学校","选择学校","切换学校","统一身份认证","教务查询","认证错误码说明")
@@ -8,6 +13,7 @@ internal object PersonalManagementNavigation {
         return when(route) {
             "settings" -> ""
             "settings/account" -> "账户"
+            "settings/data" -> "数据管理"
             "my/school" -> if(selected) "学校" else "选择学校"
             "my/auth" -> if(selected) "统一身份认证" else "选择学校"
             "my/academic" -> when {
@@ -19,15 +25,12 @@ internal object PersonalManagementNavigation {
         }
     }
     fun initialStack(section:String):List<String> = when(section) {
-        "学校","选择学校","账户","统一身份认证","教务查询" -> listOf(section)
+        "学校","选择学校","账户","统一身份认证","教务查询","数据管理" -> listOf(section)
         else -> listOf("")
     }
-    fun afterSchoolSelection(origin:List<String>,target:String):List<String> {
+    fun afterSchoolSelection(origin:List<String>,target:String):SchoolSelectionDestination {
         val previous=origin.dropLast(1)
-        return when {
-            !CampusSchools.isSelected(target) -> listOf("选择学校")
-            previous.isNotEmpty() -> previous
-            else -> listOf("学校")
-        }
+        if(target==CampusSchools.none.id) return SchoolSelectionDestination.Home
+        return SchoolSelectionDestination.Management(previous.ifEmpty { listOf("学校") })
     }
 }

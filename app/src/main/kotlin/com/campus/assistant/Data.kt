@@ -71,7 +71,7 @@ object BackupCodec {
         return data
     }
     fun encode(data: JSONObject): ByteArray = JSONObject().put("app","com.campus.assistant").put("schemaVersion",1)
-        .put("version","0.3.7-native-preview").put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
+        .put("version",BuildConfig.VERSION_NAME).put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
 }
 
 class CampusRepository(private val context: Context) {
@@ -145,6 +145,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private var schoolGeneration=0
     private var teachingSession:TeachingSession?=null
     private var schoolForegroundJob:kotlinx.coroutines.Job?=null
+    private val schoolContextReady=MutableStateFlow(false)
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
@@ -173,6 +174,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolSessionState.value=if(restored?.first==null) "未认证" else "身份已记录"
                 if(teachingSession!=null) refreshSchoolSession()
             }
+            schoolContextReady.value=true
         }
     }
     internal fun submitSchoolLogin(username:String,password:String) {
@@ -371,11 +373,21 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
-    val campus = combine(repo.campus,data) { pref,d -> pref.ifBlank { d.text("campus").ifBlank { "shahe" } } }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"shahe")
+    val campus = repo.campus.map { pref -> pref.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe" }
+        .stateIn(viewModelScope,SharingStarted.Eagerly,"shahe")
     // Keep legacy BUPT business data and preferences isolated from TUST.
     internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
         CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
-    }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),"")
+    }.stateIn(viewModelScope,SharingStarted.Eagerly,"")
+    internal val businessContext=combine(repo.school,schoolCampus,schoolIdentity,qqAccount.state,mobileAcademic.state) {
+        school,campus,identity,qq,mobile ->
+        CampusBusinessContext.resolve(school,campus,identity,qq.profile!=null,"身份已记录",mobile)
+    }.combine(schoolSessionState) { context,label ->
+        context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
+    }.combine(schoolContextReady) { context,ready ->
+        context.copy(ready=ready)
+    }.stateIn(viewModelScope,SharingStarted.Eagerly,
+        CampusBusinessContext.resolve(CampusSchools.none,"",null,false,"未认证",MobileAcademicState()).copy(ready=false))
     internal val designTheme:StateFlow<CampusDesignTheme?> = repo.designTheme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
     internal fun setDesignTheme(value:CampusDesignTheme,onSaved:()->Unit,onFailure:()->Unit) {
         viewModelScope.launch {
@@ -415,7 +427,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
-    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份（未认证）" } }
+    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入旧版备份，请在更多中单独查看" } }
     fun export(uri:Uri) = run { repo.export(uri); _message.value = "备份已导出" }
     fun clearMessage() { _message.value = "" }
 }

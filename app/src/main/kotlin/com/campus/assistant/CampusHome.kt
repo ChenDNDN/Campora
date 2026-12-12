@@ -46,7 +46,14 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         }.sortedBy { it.start }
 }
 
-@Composable internal fun CampusHome(data:JSONObject,reference:JSONObject,school:CampusSchool,campus:String,schoolName:String?,go:(String)->Unit) {
+@Composable internal fun CampusHome(data:JSONObject,reference:JSONObject,context:CampusBusinessContext,archive:Boolean,go:(String)->Unit) {
+    val school=context.school
+    val campus=context.campus
+    val schoolName=if(archive) null else context.identity?.name
+    if(!context.ready) {
+        Page { item { Text("正在恢复学校信息",fontSize=20.sp,fontWeight=FontWeight.Medium) } }
+        return
+    }
     val now by produceState(ZonedDateTime.now(campusZone)) {
         while(true) { value=ZonedDateTime.now(campusZone); delay(15_000L) }
     }
@@ -57,16 +64,16 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val green=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
     val selected=CampusSchools.isSelected(school.id)
     val bupt=school.id=="bupt"
-    // BUPT-only snapshots and local reference services must not appear as another school's data.
-    val allowed=bupt || !selected
-    val schedule=if(allowed) data.optJSONObject("academicSchedule") else null
+    // All data has already been scoped to this school/identity or the explicitly opened archive.
+    val showDashboard=context.provider.supportsMobileAcademic && (archive || context.stage==CampusStage.ACADEMIC_CONNECTED)
+    val schedule=if(showDashboard) data.optJSONObject("academicSchedule") else null
     val week=dashboardWeek(schedule,date)
     val courses=remember(data,schedule,date) { dashboardLessons(data,schedule,date) }
     val tomorrow=remember(data,schedule,date) { dashboardLessons(data,schedule,date.plusDays(1)) }
     val feature=HomeDashboardLogic.featured(courses,tomorrow,now)
-    val assignments=if(allowed) data.optJSONObject("assignmentSnapshot") else null
+    val assignments=if(showDashboard) data.optJSONObject("assignmentSnapshot") else null
     val pending=assignments?.optJSONArray("items").objects().count { AcademicLogic.assignmentMatches(it.text("status"),"pending") }
-    val exams=if(allowed) data.optJSONObject("examSnapshot") else null
+    val exams=if(showDashboard) data.optJSONObject("examSnapshot") else null
     val examRows=exams?.optJSONArray("items").objects()
     val nextExams=examRows.mapNotNull { row ->
         HomeDashboardLogic.examDate(row.text("time"))?.let { it to row }
@@ -87,7 +94,49 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 }
             }
         }
-        item(key="home-feature") {
+        if(archive) item(key="home-archive") {
+            HomeSurface(onClick={go("archive/exit")}) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    HomeCardTitle("正在查看旧版备份",SettingsGlyphs.database)
+                    Text("未验证所属账号 · 点击退出查看",fontSize=13.sp,color=muted)
+                }
+            }
+        }
+        if(!showDashboard) item(key="home-onboarding") {
+            val target=when(context.stage) {
+                CampusStage.NO_SCHOOL -> "my/school"
+                CampusStage.SCHOOL_SELECTED -> "my/auth"
+                else -> if(context.provider.supportsMobileAcademic) "my/academic" else "my/school"
+            }
+            val label=when {
+                context.stage==CampusStage.NO_SCHOOL -> "选择你的学校"
+                context.stage==CampusStage.SCHOOL_SELECTED -> "认证校园身份"
+                !context.provider.supportsMobileAcademic -> "校园身份已记录"
+                else -> "连接学校教务"
+            }
+            HomeSurface(onClick={go(target)}) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                    Icon(if(selected) SettingsGlyphs.shield else SettingsGlyphs.campus,null,modifier=Modifier.size(32.dp))
+                    Text(label,fontSize=24.sp,lineHeight=30.sp,fontWeight=FontWeight.SemiBold)
+                    Text(when {
+                        context.stage==CampusStage.NO_SCHOOL -> "选择学校后，只展示适用于你的校园服务。QQ 登录不是必需条件。"
+                        context.stage==CampusStage.SCHOOL_SELECTED -> "完成学校统一身份认证，使用已接入的学校业务。"
+                        !context.provider.supportsMobileAcademic -> "本校教务及校园生活服务尚未接入。"
+                        else -> "连接移动教务，获取本人课程、考试与成绩。"
+                    },fontSize=14.sp,lineHeight=20.sp,color=muted)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(when {
+                            context.stage==CampusStage.NO_SCHOOL -> "选择学校"
+                            context.stage==CampusStage.SCHOOL_SELECTED -> "统一身份认证"
+                            !context.provider.supportsMobileAcademic -> "学校管理"
+                            else -> "教务查询"
+                        },Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.Medium)
+                        Icon(Icons.Default.KeyboardArrowRight,null,modifier=Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+        if(showDashboard) item(key="home-feature") {
             val state=feature?.let { HomeDashboardLogic.state(it,now) }
             val title=when {
                 feature!=null && feature.date!=date -> "明日第一节课"
@@ -140,17 +189,17 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 }
             }
         }
-        item(key="home-counts") {
+        if(showDashboard) item(key="home-counts") {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.homework,
                     if(assignments==null) "—" else pending.toString(),"待完成作业",
-                    if(assignments==null) "尚未获取" else "离线作业记录",{go("assignments")})
+                    if(assignments==null) "仅支持旧版备份" else "离线作业记录",{go("assignments")})
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.academic,
                     if(exams==null || examRows.isNotEmpty() && undated==examRows.size) "—" else nextExams.size.toString(),"近期考试",
                     when { exams==null->"尚未获取";undated>0->"14天内 · ${undated}项日期未知";else->"未来14天（含今天）" },{go("exams")})
             }
         }
-        item(key="home-today") {
+        if(showDashboard) item(key="home-today") {
             Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 HomeSection("今日课程","查看课表",{go("schedule")})
                 if(courses.isEmpty()) HomeSurface {
@@ -175,14 +224,15 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 }
             }
         }
-        item(key="home-services") {
+        if(context.provider.capabilities.isNotEmpty()) item(key="home-services") {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 HomeSection("校园服务","全部服务",{go("services")})
                 HomeSurface {
-                    if(bupt || !selected) {
+                    if(bupt) {
                         Row(Modifier.fillMaxWidth().padding(horizontal=5.dp,vertical=5.dp)) {
                             listOf(Triple(SettingsGlyphs.identity,"成绩查询","grades"),Triple(SettingsGlyphs.classroom,"空闲教室","rooms"),
-                                Triple(SettingsGlyphs.map,"校园地图","map"),Triple(SettingsGlyphs.bus,"校际班车","bus")).forEach { (icon,label,route) ->
+                                Triple(SettingsGlyphs.map,"校园地图","map"),Triple(SettingsGlyphs.bus,"校际班车","bus"))
+                                .filter { context.provider.capabilities.containsKey(it.third) }.forEach { (icon,label,route) ->
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).campusClickable(role=Role.Button){go(route)}
                                     .padding(horizontal=3.dp,vertical=13.dp),horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -195,7 +245,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 }
             }
         }
-        if(bupt && reference.optJSONArray("notices").objects().isNotEmpty()) item(key="home-notices") {
+        if(context.provider.capabilities["notices"]==ServiceKind.PUBLIC && reference.optJSONArray("notices").objects().isNotEmpty()) item(key="home-notices") {
             Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 HomeSection("校园通知","查看全部",{go("notices")})
                 HomeSurface(onClick={go("notices")}) {

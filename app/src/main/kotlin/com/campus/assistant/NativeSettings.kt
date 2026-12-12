@@ -69,10 +69,12 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
-    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String=""
+    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",onSchoolRemoved:()->Unit
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
+    val currentlyActive by rememberUpdatedState(active)
+    val latestSchoolRemoved by rememberUpdatedState(onSchoolRemoved)
     var sectionStack by rememberSaveable(initialSection) { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(initialSection))) }
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
@@ -240,8 +242,17 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         val originStack=sectionStack.toList()
         vm.selectSchool(target,confirmed,onDone={
             // Back cancels the picker UI; a late write must not reopen it.
-            if(sectionStack.toList()==originStack) {
-                requestStack(PersonalManagementNavigation.afterSchoolSelection(originStack,target))
+            if(currentlyActive && sectionStack.toList()==originStack) {
+                when(val destination=PersonalManagementNavigation.afterSchoolSelection(originStack,target)) {
+                    is SchoolSelectionDestination.Home -> {
+                        pendingStack=null
+                        pendingInfoMenu=false
+                        focusManager.clearFocus(force=true)
+                        keyboard?.hide()
+                        latestSchoolRemoved()
+                    }
+                    is SchoolSelectionDestination.Management -> requestStack(destination.stack)
+                }
             }
         })
     }
