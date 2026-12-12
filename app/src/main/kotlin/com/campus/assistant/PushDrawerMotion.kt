@@ -2,6 +2,7 @@ package com.campus.assistant
 
 internal object PushDrawerMotion {
     const val fraction=.8f
+    const val scrimAlpha=.20f
     fun drag(progress:Float,delta:Float,screenWidth:Float):Float =
         (progress+delta/(screenWidth*fraction).coerceAtLeast(1f)).coerceIn(0f,1f)
     fun shouldClose(progress:Float)=progress<.82f

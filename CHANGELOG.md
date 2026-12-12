@@ -1,3 +1,11 @@
+# 1.2.2 (versionCode 59)
+
+- Reduce the push drawer scrim from 52% gray to 20% black, retaining the 80% panel geometry and all gestures.
+- Classic bottom navigation: every tab owns its full 62dp equal-width touch slot; the existing 48dp pill remains unchanged. Explicit input guards cover the complete top and classic bottom regional blur areas; bottom guard follows IME padding. Increase scroll clearance so content is not trapped underneath.
+- Rename the second main tab to 日常 in both styles. Use a five-page, horizontally swipeable pager: 课程表 / 空教室 / 班车 / 作业 / 考试. Entering or reselecting the main tab defaults to 课程表; returning from a detail page restores the actual pager state. Selected underline follows measured text width (85%) with a half-font-height gap. Horizontal scrolling, selected-tab reveal, edge optical blur on API 33+ and fading fallback; share classic/Glass tab colors.
+- All internal business links open independent full-screen destinations with rightward enter/reverse transition and back-only header, no main tab bar. Distinguish timetable/service-detail links from tab roots; preserve route permission checks, archive isolation and caller history. External links and existing management/scanner flows keep their own behavior.
+- Add navigation, capability and geometry regression assertions. 1.2.1 CI #114 succeeded; new CI and physical touch/swipe validation pending. Fixed signing/dependencies unchanged.
+
 # 1.2.1 (versionCode 58)
 
 - Add a humorous, non-interactive centered message to the existing push drawer, without changing its geometry, gestures or navigation.

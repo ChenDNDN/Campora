@@ -232,6 +232,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; "my"->myNav; else->homeNav }
     val entry=key(activeTab) { nav.currentBackStackEntryAsState().value }
     val route=entry?.destination?.route ?: activeTab
+    val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
+    var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -304,7 +306,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
         } else {
             val currentKey=if(route=="course/{courseId}") "course/"+Uri.encode(entry?.arguments?.getString("courseId").orEmpty()) else route
-            if(CampusNavigationPolicy.shouldPush(currentKey,key)) nav.navigate(key)
+            val target=CampusNavigationPolicy.detailRoute(key)
+            if(CampusNavigationPolicy.shouldPush(currentKey,target)) {
+                focusManager.clearFocus(force=true)
+                keyboard?.hide()
+                nav.navigate(target)
+            }
         }
         settleDrawer(false)
     }
@@ -313,6 +320,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         if(key==activeTab) return
         focusManager.clearFocus(force=true)
         keyboard?.hide()
+        if(key=="schedule") {
+            scheduleNav.popBackStack("schedule",inclusive=false)
+            dailyVisit++
+        }
         activeTab=key
     }
     fun exitSettings() {
@@ -328,6 +339,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         myNav.popBackStack("my",inclusive=false)
         vm.pageScrollMemory.clear()
         scopeGeneration++
+        dailyVisit++
     }
     fun returnHomeAfterSchoolRemoval() {
         resetBusinessStacks()
@@ -385,9 +397,16 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
-                    val topSpace=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp
+                    val topSpace=maxOf(WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp,
+                        MainChromeMetrics.topBlurDp.dp)
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                    val bottomSpace=navBottom+98.dp // 76dp floating capsule envelope + 22dp breathing room
+                    val classicRoot=mainChrome && !glassMode
+                    val bottomGuard=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
+                    val bottomSpace=when {
+                        classicRoot -> bottomGuard+8.dp
+                        mainChrome -> navBottom+98.dp
+                        else -> navBottom+16.dp
+                    }
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 // Keep every tab's NavHost and measured content alive. Switching
@@ -396,17 +415,35 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .background(MaterialTheme.colorScheme.background)
-                        .spatialBlur(1f,top=true,bottomEnabled=!glassMode,bottomHeight=navBottom+124.dp,bottomSolid=navBottom+62.dp),
+                        .spatialBlur(1f,top=true,bottomEnabled=classicRoot,bottomHeight=bottomGuard,bottomSolid=navBottom+MainChromeMetrics.classicBottomSolidDp.dp),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration") {
                                     NavHost(navController=controller,startDestination=tab,
                                         modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                                        enterTransition={EnterTransition.None},exitTransition={ExitTransition.None},
-                                        popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
+                                        enterTransition={slideInHorizontally(tween(260,easing=FastOutSlowInEasing)){it/3}+fadeIn(tween(210))},
+                                        exitTransition={fadeOut(tween(180))},
+                                        popEnterTransition={fadeIn(tween(210))},
+                                        popExitTransition={slideOutHorizontally(tween(240,easing=FastOutSlowInEasing)){it/3}+fadeOut(tween(180))}) {
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
-                    campusPage("schedule") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{ goLatest(it) }) } }
+                    campusPage("schedule") {
+                        key(dailyVisit) {
+                            DailyPager { dailyRoute ->
+                                GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
+                                    when(dailyRoute) {
+                                        "schedule" -> Schedule(data,::open,{goLatest(it)})
+                                        "rooms" -> Rooms(data,campus,::open)
+                                        "bus" -> Bus(reference,campus,::open)
+                                        "assignments" -> Snapshot(data,"assignmentSnapshot","assignments",::open)
+                                        "exams" -> Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus)
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    campusPage("schedule/detail") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{goLatest(it)}) } }
                     campusPage("grades") { GatedBusiness(business,"grades",archive,{goLatest(it)}) { Grades(data,mobile,vm.mobileAcademic,campus,::open) } }
                     campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) } }
                     campusPage("assignments") { GatedBusiness(business,"assignments",archive,{goLatest(it)}) { Snapshot(data,"assignmentSnapshot","assignments",::open) } }
@@ -414,6 +451,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("map") { GatedBusiness(business,"map",archive,{goLatest(it)}) { CampusMap(reference,campus) } }
                     campusPage("bus") { GatedBusiness(business,"bus",archive,{goLatest(it)}) { Bus(reference,campus,::open) } }
                     campusPage("services") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
+                    campusPage("services/detail") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
                     campusPage("my") { MyPage(qqState.profile,business,archive,{ goLatest(it) }) }
                     campusPage("weather") { GatedBusiness(business,"weather",archive,{goLatest(it)}) { Weather(data,campus) } }
                     campusPage("notices") { GatedBusiness(business,"notices",archive,{goLatest(it)}) { Notices(reference,::open) } }
@@ -445,16 +483,23 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
                     }
                     },overlay={
-                    CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        CampusBottomNav(activeTab,design) { key ->
-                            if(key!=activeTab) switchTab(key)
-                            else if(route!=key) nav.popBackStack(key,inclusive=false)
+                    // Guards are siblings below the controls and above the actual page.
+                    // Empty space in a blurred region must not dispatch into the page.
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topSpace).blockChromeTouches())
+                    if(classicRoot) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .imePadding().height(bottomGuard).blockChromeTouches())
+                    if(mainChrome) {
+                        CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                            CampusBottomNav(activeTab,design) { key ->
+                                if(key!=activeTab) switchTab(key)
+                                else if(key=="schedule") dailyVisit++
+                            }
                         }
-                    }
+                    } else CampusDetailHeader(onBack={nav.popBackStack()})
                     })
                 })
-                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Gray.copy(alpha=.52f*menuProgress)))
+                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha*menuProgress)))
             }
             // No pointer observer exists when closed: course-table swipes and system gestures
             // never open this drawer. While visible, this overlay owns input instead of the page.
@@ -534,7 +579,13 @@ private val LocalArchiveExit=staticCompositionLocalOf<()->Unit> { {} }
         content()
     }
 }
-@Composable private fun Heading(title:String,subtitle:String="") { Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) } }
+@Composable private fun Heading(title:String,subtitle:String="") {
+    val daily=LocalDailyPage.current
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        if(!daily) Text(title,fontSize=26.sp,fontWeight=FontWeight.SemiBold)
+        if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
+    }
+}
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
     Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,18.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
 @Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
@@ -877,7 +928,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         CompositionLocalProvider(LocalSchoolProvider provides context.provider,LocalArchiveViewing provides archive,
             LocalArchiveExit provides {go("archive/exit")}) { content() }
     } else Page {
-        item { Heading(routes[route]?:"校园服务") }
+        item { Heading(if(route=="schedule") "课程表" else routes[route]?:"校园服务") }
         item { Panel {
             val label=when(gate) {
                 AccessGate.LOADING -> "正在恢复学校状态"

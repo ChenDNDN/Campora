@@ -33,7 +33,7 @@ import androidx.compose.ui.geometry.Rect
 internal data class BottomDestination(val route:String,val label:String)
 internal val destinations = listOf(
     BottomDestination("home","首页"),
-    BottomDestination("schedule","课程表"),
+    BottomDestination("schedule","日常"),
     BottomDestination("services","更多"),
     BottomDestination("my","我的")
 )
@@ -57,7 +57,7 @@ internal val destinations = listOf(
         Modifier.fillMaxWidth()
             .background(bg)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-            .height(62.dp)
+            .height(MainChromeMetrics.classicTabSlotDp.dp)
             .padding(horizontal=18.dp)
             .selectableGroup(),
         verticalAlignment=Alignment.CenterVertically
@@ -72,17 +72,17 @@ internal val destinations = listOf(
                 animationSpec=tween(if(active) 150 else 0,easing=FastOutSlowInEasing),label="navigation pill opacity"
             )
             val pill=selectedColor.copy(alpha=if(active) opacity.coerceIn(0f,1f) else 0f)
-            Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+            // The 62dp full-width slot owns the touch target; the 48dp pill is visual only.
+            Box(Modifier.weight(1f).fillMaxHeight()
+                .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})
+                .semantics { contentDescription=item.label },contentAlignment=Alignment.Center) {
                 Box(
                     Modifier.widthIn(max=74.dp).fillMaxWidth(.95f).height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(pill)
-                        .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})
-                        .semantics { contentDescription=item.label },
+                        .clip(RoundedCornerShape(50)).background(pill),
                     contentAlignment=Alignment.Center
                 ) {
                     BottomGlyph(item.route,active,
-                        if(dark && !active) CampusPalette.darkInactiveGlyph else MaterialTheme.colorScheme.onSurface,
+                        CampusPalette.tabInk(dark,active,false,MaterialTheme.colorScheme.onSurface),
                         cutout=selectedColor)
                 }
             }

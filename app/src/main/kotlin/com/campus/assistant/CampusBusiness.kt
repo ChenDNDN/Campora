@@ -88,7 +88,11 @@ internal object CampusBusinessPolicy {
             else -> false
         }
     }
-    private fun baseRoute(route:String)=if(route.startsWith("course/")) "schedule" else route
+    private fun baseRoute(route:String)=when {
+        route.startsWith("course/") || route=="schedule/detail" -> "schedule"
+        route=="services/detail" -> "services"
+        else -> route
+    }
     fun visibleGroups(context:CampusBusinessContext,archive:Boolean):List<BusinessGroup> =
         if(!context.ready) emptyList() else BusinessNavigation.groups.mapNotNull { group ->
             val entries=group.entries.filter { entry ->
@@ -151,6 +155,13 @@ internal object CampusBusinessPolicy {
  * Reselecting a tab is a deliberate root reset; ordinary go() always pushes a new destination. */
 internal object CampusNavigationPolicy {
     val tabRoots=listOf("home","schedule","services","my")
+    // Links from content are independent full-screen pages, not bottom-tab selections.
+    fun detailRoute(target:String)=when(target) {
+        "schedule" -> "schedule/detail"
+        "services" -> "services/detail"
+        else -> target
+    }
+    fun showsMainChrome(activeTab:String,route:String)=activeTab==route && route in tabRoots
     fun shouldPush(current:String,target:String)=current!=target && BusinessNavigation.isInternal(target)
     fun backTab(current:String)=if(current=="home") null else "home"
     fun requiresReset(previous:Pair<String,String?>,next:Pair<String,String?>,previousArchive:Boolean,nextArchive:Boolean):Boolean =

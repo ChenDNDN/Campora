@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
@@ -97,12 +98,34 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
         if(size.width>1f && size.height>1f) {
             val r=(if(top) 15.dp else 34.dp).toPx()*progress
             val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,112.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
+                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,MainChromeMetrics.topBlurDp.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
             }.getOrElse {
                 // Do not blur the entire page if the regional shader is unavailable.
                 if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
             renderEffect=effect?.asComposeRenderEffect()
+        }
+    }
+}
+
+/** A sibling placed ABOVE sampled content and BELOW actual navigation controls.
+ * It owns hit testing even where the visual gradient is transparent. */
+internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
+    awaitPointerEventScope {
+        while(true) awaitPointerEvent().changes.forEach { it.consume() }
+    }
+}
+
+@Composable internal fun CampusDetailHeader(onBack:()->Unit) {
+    val bg=MaterialTheme.colorScheme.background
+    val pill=MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+        0f to bg.copy(alpha=.92f),.42f to bg.copy(alpha=.64f),1f to Color.Transparent))
+        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
+        Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize)
+            .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
+            .campusClickable(role=Role.Button,onClick=onBack),contentAlignment=Alignment.Center) {
+            Icon(Icons.Default.ArrowBack,"返回",modifier=Modifier.size(26.dp))
         }
     }
 }
@@ -255,3 +278,33 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
     }
 }
 
+
+private const val dailyEdgeMask="""
+uniform shader image;
+uniform float2 extent;
+uniform float edge;
+uniform float leftEnabled;
+uniform float rightEnabled;
+half4 main(float2 p) {
+    float l=leftEnabled*(1.0-smoothstep(0.0,edge,p.x));
+    float r=rightEnabled*smoothstep(extent.x-edge,extent.x,p.x);
+    return image.eval(p)*half(clamp(max(l,r),0.0,1.0));
+}
+"""
+internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean):Modifier {
+    if(Build.VERSION.SDK_INT<33 || (!left && !right)) return this
+    return graphicsLayer {
+        clip=true
+        if(size.width>1f && size.height>1f) renderEffect=runCatching {
+            val mask=RuntimeShader(dailyEdgeMask)
+            mask.setFloatUniform("extent",size.width,size.height)
+            mask.setFloatUniform("edge",16.dp.toPx())
+            mask.setFloatUniform("leftEnabled",if(left) 1f else 0f)
+            mask.setFloatUniform("rightEnabled",if(right) 1f else 0f)
+            val radius=5.dp.toPx()
+            val blurred=NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP)
+            val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),blurred)
+            NativeEffect.createBlendModeEffect(NativeEffect.createOffsetEffect(0f,0f),masked,BlendMode.SRC_OVER).asComposeRenderEffect()
+        }.getOrNull()
+    }
+}

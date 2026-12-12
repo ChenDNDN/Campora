@@ -12,5 +12,10 @@ internal object CampusPalette {
     val darkInactiveGlyph=Color(0xFFBFBFBF)
     val darkOutline=Color(0xFF414141)
     val lightSelected=Color(0xFFF4F4F4)
+    fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
+        if(glass) {
+            if(selected) (if(dark) Color.White else Color.Black)
+            else if(dark) Color(0xFFAAAAAF) else Color(0xFF66666B)
+        } else if(dark && !selected) darkInactiveGlyph else onSurface
     fun selected(background:Color)=if(background==darkBackground) darkSelected else lightSelected
 }

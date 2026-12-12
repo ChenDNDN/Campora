@@ -61,7 +61,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
 @Composable internal fun CampusGlasmioBottomBar(route:String,onBounds:(Rect)->Unit,onSelect:(String)->Unit) {
     val items=remember { listOf(
         GlasmioTabItem("home","首页",SfSymbol.House),
-        GlasmioTabItem("schedule","课程表",SfSymbol.SquareStack),
+        GlasmioTabItem("schedule","日常",SfSymbol.SquareStack),
         GlasmioTabItem("services","更多",SfSymbol.Ellipsis),
         GlasmioTabItem("my","我的",SfSymbol.PersonFilled)
     ) }
@@ -81,8 +81,8 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     // the covered ink, while the ordinary plane uses normal ink. Do not
     // collapse accent to content or recolor a glyph based on route.
     val navigationColors=colors.copy(
-        content=if(colors.isDark) Color(0xFFAAAAAF) else Color(0xFF66666B),
-        accent=if(colors.isDark) Color.White else Color.Black
+        content=CampusPalette.tabInk(colors.isDark,false,true,MaterialTheme.colorScheme.onSurface),
+        accent=CampusPalette.tabInk(colors.isDark,true,true,MaterialTheme.colorScheme.onSurface)
     )
     // The scanner hides system bars. Keep the home glass controls anchored during its fade.
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(horizontal=20.dp,vertical=8.dp),

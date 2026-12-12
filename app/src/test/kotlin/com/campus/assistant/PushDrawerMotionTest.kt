@@ -6,6 +6,7 @@ import org.junit.Test
 class PushDrawerMotionTest {
     @Test fun widthAndDragGeometry() {
         assertEquals(.8f,PushDrawerMotion.fraction,.0001f)
+        assertEquals(.20f,PushDrawerMotion.scrimAlpha,.0001f)
         assertEquals(.5f,PushDrawerMotion.drag(1f,-160f,400f),.0001f)
         assertEquals(0f,PushDrawerMotion.drag(1f,-400f,400f),.0001f)
         assertEquals(1f,PushDrawerMotion.drag(1f,80f,400f),.0001f)

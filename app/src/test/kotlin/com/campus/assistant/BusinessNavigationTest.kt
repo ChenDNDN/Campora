@@ -11,6 +11,32 @@ class BusinessNavigationTest {
         assertEquals(setOf("home","schedule","services","my"),BusinessNavigation.tabs.map { it.route }.toSet())
         assertTrue(BusinessNavigation.groups.flatMap { it.entries }.all { it.url!=null || BusinessNavigation.isInternal(it.route) })
     }
+    @Test fun dailyTabsAreOrderedAndSeparateFromFullScreenRoutes() {
+        assertEquals(listOf("课程表","空教室","班车","作业","考试"),dailyDestinations.map { it.label })
+        assertEquals(listOf("schedule","rooms","bus","assignments","exams"),dailyDestinations.map { it.route })
+        assertEquals("日常",BusinessNavigation.tabs.first { it.route=="schedule" }.title)
+        assertEquals("日常",destinations.first { it.route=="schedule" }.label)
+        assertTrue(dailyDestinations.all { BusinessNavigation.isInternal(it.route) })
+        assertEquals("schedule/detail",CampusNavigationPolicy.detailRoute("schedule"))
+        assertEquals("services/detail",CampusNavigationPolicy.detailRoute("services"))
+        assertEquals("rooms",CampusNavigationPolicy.detailRoute("rooms"))
+        assertTrue(BusinessNavigation.isInternal("schedule/detail"))
+        assertTrue(BusinessNavigation.isInternal("services/detail"))
+        assertFalse(BusinessNavigation.isTab("schedule/detail"))
+        assertTrue(CampusNavigationPolicy.showsMainChrome("schedule","schedule"))
+        assertTrue(CampusNavigationPolicy.showsMainChrome("home","home"))
+        assertFalse(CampusNavigationPolicy.showsMainChrome("home","schedule/detail"))
+        assertFalse(CampusNavigationPolicy.showsMainChrome("schedule","course/{courseId}"))
+        assertFalse(CampusNavigationPolicy.showsMainChrome("services","exams"))
+    }
+    @Test fun classicChromeBlocksTheFullBlurBand() {
+        assertEquals(112,MainChromeMetrics.topBlurDp)
+        assertEquals(124,MainChromeMetrics.classicBottomBlurDp)
+        assertEquals(62,MainChromeMetrics.classicBottomSolidDp)
+        assertEquals(62,MainChromeMetrics.classicTabSlotDp)
+        assertTrue(MainChromeMetrics.classicTabSlotDp>48)
+        assertTrue(MainChromeMetrics.classicBottomBlurDp>MainChromeMetrics.classicBottomSolidDp)
+    }
     @Test fun removedPersonalRoutesHaveNoEntries() {
         for(route in listOf("tasks","materials","reservations")) {
             assertFalse(BusinessNavigation.isInternal(route))

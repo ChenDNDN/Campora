@@ -1,3 +1,11 @@
+# 1.2.2 navigation acceptance
+
+- Drawer: compare light/dark at full 80% open; scrim now 20% black; swipe-close and tap-scrim unchanged.
+- Classic: tap the gap above bar and the whole 124dp+system inset blurred region over actionable content; no underlying page click. Verify keyboard shown/hidden and top blur. Tap each 62dp slot outside the 48dp visible pill; correct tab only, no overlap/duplicate feedback. Test with narrow screen and both appearance modes.
+- Daily: both nav styles label the second tab 日常. Enter/reselect shows 课程表; click/swipe through five tabs in exact order, no main tab changes. Keep timetable's own horizontal scrolling and nested gestures. At larger fonts or narrow width, scroll header independently and verify edge fades/blur; active underline is 85% of measured text width, with 8sp-equivalent separation. Return from a course detail to the same daily subpage. No school/identity permission bypass, no fabricated data; assignment remains old archive only.
+- Home shortcuts, More, course details, and categories open full-screen with no main nav; visible/system back restores actual opener and its scroll. From Home “查看课表” opens standalone timetable, not the daily root; “全部服务” opens standalone service page. Management and external browser still follow existing rules. Check both styles, interrupted transitions, system back gesture and process restoration.
+- 1.2.1 signed CI success #114; 1.2.2 unit/Lint/build/device results pending.
+
 # 1.2.1 about and legal acceptance
 
 - Push drawer: centered static copy is legible in light/dark and large font, panel remains 80% width with no new clickable controls; existing swipe-close, tap-scrim and Back behavior retained.
