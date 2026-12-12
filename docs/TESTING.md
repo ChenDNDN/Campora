@@ -1,3 +1,10 @@
+# 1.2.3 acceptance
+
+- Classic bottom solid row and system inset consume background touch; visible content within the gradual blur above the bar remains clickable and scrollable. Top guard matches the fully opaque stop; actual header controls take precedence. Check both themes, keyboard and system insets.
+- On Daily, scroll vertically through each page: content must move behind the top header blur, with no opaque blank strip or clipped list at the header. Header labels retain their independent edge blur and horizontal scroll. Text center aligns with both floating buttons, not text-plus-underline; gap is one-quarter font size, underline 85% width. Check enlarged font, narrow width, page switches and detail return.
+- Shared main right button is plus; card contains only Scan and Settings. Other business entrances remain intact. Confirm both menu actions and outside dismissal.
+- 1.2.2 CI #117 passed; 1.2.3 CI/device checks pending.
+
 # 1.2.2 navigation acceptance
 
 - Drawer: compare light/dark at full 80% open; scrim now 20% black; swipe-close and tap-scrim unchanged.

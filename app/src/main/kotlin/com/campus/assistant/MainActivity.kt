@@ -401,13 +401,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 content={ innerPadding ->
                     val dailyHeader=mainChrome && activeTab=="schedule"
                     val headerHeight=if(dailyHeader) dailyFloatingHeaderHeight() else 78.dp
-                    val topSpace=maxOf(WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+headerHeight,
-                        MainChromeMetrics.topBlurDp.dp)
+                    val statusTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+                    val topGuard=statusTop+MainChromeMetrics.topSolidExtraDp.dp
+                    val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                     val classicRoot=mainChrome && !glassMode
-                    val bottomGuard=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
+                    val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
+                    val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
                     val bottomSpace=when {
-                        classicRoot -> bottomGuard+8.dp
+                        classicRoot -> navBottom+98.dp
                         mainChrome -> navBottom+98.dp
                         else -> navBottom+16.dp
                     }
@@ -419,7 +421,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .background(MaterialTheme.colorScheme.background)
-                        .spatialBlur(1f,top=true,bottomEnabled=classicRoot,bottomHeight=bottomGuard,bottomSolid=navBottom+MainChromeMetrics.classicBottomSolidDp.dp),
+                        .spatialBlur(1f,top=true,bottomEnabled=classicRoot,bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
@@ -487,9 +489,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }
                     }
                     },overlay={
-                    // Guards are siblings below the controls and above the actual page.
-                    // Empty space in a blurred region must not dispatch into the page.
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topSpace).blockChromeTouches())
+                    // Guard only fully opaque chrome; the translucent gradient remains interactive.
+                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topGuard).blockChromeTouches())
                     if(classicRoot) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(mainChrome) {

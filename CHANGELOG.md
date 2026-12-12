@@ -1,3 +1,11 @@
+# 1.2.3 (versionCode 60)
+
+- Limit main chrome pointer guards to fully opaque regions (classic bottom 62dp plus system inset; top status inset plus 10dp). Visible transitional blur remains interactive; top header solid gradient stop matches guard.
+- Restore the Daily pager's full-height sampled viewport with initial lazy-list content padding, so vertical scrolling passes behind the top blur. Keep horizontal tab edge blur.
+- Daily text center aligns with the two 48dp button centers, independently of the underline; reduce underline gap from half to one-quarter of the font size, retain 85% width.
+- Change the shared main floating overflow trigger from ellipsis to plus and retain only Scan and Settings, removing Learning, Campus Life and Personal Center from this card only.
+- 1.2.2 Build #117 succeeded. New build and physical gesture/layout checks pending.
+
 # 1.2.2 (versionCode 59)
 
 - Reduce the push drawer scrim from 52% gray to 20% black, retaining the 80% panel geometry and all gestures.

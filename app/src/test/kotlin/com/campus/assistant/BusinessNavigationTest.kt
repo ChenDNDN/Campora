@@ -29,13 +29,20 @@ class BusinessNavigationTest {
         assertFalse(CampusNavigationPolicy.showsMainChrome("schedule","course/{courseId}"))
         assertFalse(CampusNavigationPolicy.showsMainChrome("services","exams"))
     }
-    @Test fun classicChromeBlocksTheFullBlurBand() {
+    @Test fun classicChromeBlocksOnlyTheSolidBand() {
         assertEquals(112,MainChromeMetrics.topBlurDp)
         assertEquals(124,MainChromeMetrics.classicBottomBlurDp)
         assertEquals(62,MainChromeMetrics.classicBottomSolidDp)
         assertEquals(62,MainChromeMetrics.classicTabSlotDp)
         assertTrue(MainChromeMetrics.classicTabSlotDp>48)
         assertTrue(MainChromeMetrics.classicBottomBlurDp>MainChromeMetrics.classicBottomSolidDp)
+        assertEquals(10,MainChromeMetrics.topSolidExtraDp)
+    }
+    @Test fun dailyHeaderAlignsTextNotTheUnderline() {
+        assertEquals(.25f,DailyHeaderMetrics.underlineGapFraction,.0001f)
+        assertEquals(13,DailyHeaderMetrics.labelTop(48,22))
+        assertEquals(8,DailyHeaderMetrics.labelTop(48,32))
+        assertEquals(24,DailyHeaderMetrics.labelTop(48,22)+22/2)
     }
     @Test fun removedPersonalRoutesHaveNoEntries() {
         for(route in listOf("tasks","materials","reservations")) {

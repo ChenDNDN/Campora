@@ -92,13 +92,13 @@ private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,head
     return NativeEffect.createBlendModeEffect(weak,masked,BlendMode.SRC_OVER)
 }
 
-internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true):Modifier {
+internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true,topHeight:Dp=MainChromeMetrics.topBlurDp.dp):Modifier {
     if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
     return graphicsLayer {
         if(size.width>1f && size.height>1f) {
             val r=(if(top) 15.dp else 34.dp).toPx()*progress
             val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,MainChromeMetrics.topBlurDp.dp.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
+                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,topHeight.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
             }.getOrElse {
                 // Do not blur the entire page if the regional shader is unavailable.
                 if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
@@ -109,19 +109,26 @@ internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:
 }
 
 /** A sibling placed ABOVE sampled content and BELOW actual navigation controls.
- * It owns hit testing even where the visual gradient is transparent. */
+ * Use only over opaque chrome so the translucent gradient stays interactive. */
 internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     awaitPointerEventScope {
         while(true) awaitPointerEvent().changes.forEach { it.consume() }
     }
 }
 
+/** The solid stop is shared with the root's input guard, including the status-bar inset. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun mainHeaderBrush(height:Dp):Brush {
+    val bg=MaterialTheme.colorScheme.background
+    val status=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+    val solid=((status+MainChromeMetrics.topSolidExtraDp.dp)/(status+height)).coerceIn(0f,.95f)
+    return Brush.verticalGradient(0f to bg,solid to bg,
+        (solid+(1f-solid)*.42f) to bg.copy(alpha=.64f),1f to Color.Transparent)
+}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDetailHeader(onBack:()->Unit) {
-    val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
-        0f to bg.copy(alpha=.92f),.42f to bg.copy(alpha=.64f),1f to Color.Transparent))
+    Box(Modifier.fillMaxWidth().background(mainHeaderBrush(78.dp))
         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
         Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize)
             .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
@@ -134,15 +141,12 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit,
     headerHeight:Dp=78.dp,centerContent:@Composable ()->Unit={}) {
-    val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     val menuState=remember { MutableTransitionState(false) }
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
-        0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
-    )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
+    Box(Modifier.fillMaxWidth().background(mainHeaderBrush(headerHeight)).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
         // The inner viewport is strictly between the two 48dp buttons, plus 8dp spacing.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=56.dp)
-            .heightIn(min=CampusHeaderButtonSize),contentAlignment=Alignment.Center) { centerContent() }
+            .heightIn(min=CampusHeaderButtonSize),contentAlignment=Alignment.TopCenter) { centerContent() }
         Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
             .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
@@ -156,20 +160,13 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
             val morphing=menuState.currentState || menuState.targetState || !menuState.isIdle
             Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
                 .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
-                contentAlignment=Alignment.Center) { Icon(Icons.Default.MoreVert,"更多操作") }
-            CampusOverflowMenu(menuState,menuWidth=campusOverflowWidth(listOf("扫一扫","教务学习","校园生活","个人中心","设置"))) {
+                contentAlignment=Alignment.Center) { Icon(Icons.Default.Add,"更多操作",modifier=Modifier.size(26.dp)) }
+            CampusOverflowMenu(menuState,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {
                     menuState.targetState=false;onGo("scanner")
                 }
-                listOf(
-                    Triple("learning","教务学习",Icons.Default.List),
-                    Triple("campus_life","校园生活",Icons.Default.Home),
-                    Triple("personal","个人中心",Icons.Default.Person),
-                    Triple("settings","设置",Icons.Outlined.Settings)
-                ).forEach { (route,label,icon) ->
-                    FloatingMenuRow(label,icon,MaterialTheme.colorScheme.onSurface,last=route=="settings") {
-                        menuState.targetState=false;onGo(route)
-                    }
+                FloatingMenuRow("设置",Icons.Outlined.Settings,MaterialTheme.colorScheme.onSurface,last=true) {
+                    menuState.targetState=false;onGo("settings")
                 }
             }
         }

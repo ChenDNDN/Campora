@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,24 +42,22 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun DailyPager(pager:PagerState,content:@Composable (String)->Unit) {
     val parentRoute=LocalScrollRoute.current
-    val top=LocalPageTop.current
-    Column(Modifier.fillMaxSize().padding(top=top).clipToBounds()) {
-        HorizontalPager(state=pager,modifier=Modifier.weight(1f).fillMaxWidth(),
-            key={dailyDestinations[it].route}) { index ->
-            val route=dailyDestinations[index].route
-            CompositionLocalProvider(
-                LocalPageTop provides 8.dp,
-                LocalDailyPage provides true,
-                LocalScrollRoute provides "$parentRoute/daily/$route"
-            ) { content(route) }
-        }
+    // Page list content padding reserves the initial header space, not the pager's viewport.
+    // As the list scrolls, content can pass behind the sampled top gradient/blur.
+    HorizontalPager(state=pager,modifier=Modifier.fillMaxSize(),
+        key={dailyDestinations[it].route}) { index ->
+        val route=dailyDestinations[index].route
+        CompositionLocalProvider(
+            LocalDailyPage provides true,
+            LocalScrollRoute provides "$parentRoute/daily/$route"
+        ) { content(route) }
     }
 }
 
 /** Reserve enough space for the scaled text and underline without shifting the standard header. */
 @Composable internal fun dailyFloatingHeaderHeight():androidx.compose.ui.unit.Dp {
     val density=LocalDensity.current
-    return maxOf(78.dp,with(density){22.sp.toDp()+8.sp.toDp()}+33.dp)
+    return maxOf(78.dp,CampusHeaderButtonSize/2+with(density){22.sp.toDp()/2+4.sp.toDp()}+27.dp)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -69,33 +69,45 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     val ink=MaterialTheme.colorScheme.onSurface
     val density=LocalDensity.current
     val fontSize=16.sp
-    val underlineGap=with(density){(fontSize.toPx()*.5f).toDp()}
+    val underlineGap=with(density){(fontSize.toPx()*DailyHeaderMetrics.underlineGapFraction).toDp()}
     val left=scroll.canScrollBackward
     val right=scroll.canScrollForward
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val minimum=maxWidth/dailyDestinations.size
         Box(Modifier.fillMaxWidth().dailyEdgeBlur(left,right)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup(),
-                verticalAlignment=Alignment.CenterVertically) {
+                verticalAlignment=Alignment.Top) {
                 dailyDestinations.forEachIndexed { index,item ->
                     val active=index==selected
                     val color=CampusPalette.tabInk(dark,active,glass,ink)
                     val requester=remember { BringIntoViewRequester() }
                     val source=rememberCampusPressSource()
-                    var textWidth by remember { mutableIntStateOf(0) }
                     LaunchedEffect(settled) {
                         if(settled==index) requester.bringIntoView()
                     }
-                    Column(Modifier.widthIn(min=minimum).bringIntoViewRequester(requester)
+                    // Place the measured label itself at the button center. The underline
+                    // does not participate in the vertical centering calculation.
+                    Layout(modifier=Modifier.widthIn(min=minimum).bringIntoViewRequester(requester)
                         .selectable(selected=active,role=Role.Tab,interactionSource=source,indication=null,onClick={onSelect(index)})
-                        .heightIn(min=48.dp).padding(horizontal=8.dp,vertical=5.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                        Text(item.label,fontSize=fontSize,lineHeight=22.sp,color=color,
-                            fontWeight=if(active) FontWeight.SemiBold else FontWeight.Normal,maxLines=1,
-                            onTextLayout={textWidth=it.size.width})
-                        Spacer(Modifier.height(underlineGap))
-                        Box(Modifier.width(with(density){(textWidth*.85f).toDp()}).height(3.dp)
-                            .clip(RoundedCornerShape(50)).background(if(active) color else Color.Transparent))
+                        .padding(horizontal=8.dp),
+                        content={
+                            Text(item.label,fontSize=fontSize,lineHeight=22.sp,color=color,
+                                fontWeight=if(active) FontWeight.SemiBold else FontWeight.Normal,maxLines=1)
+                            Box(Modifier.clip(RoundedCornerShape(50)).background(if(active) color else Color.Transparent))
+                        }) { measurables,constraints ->
+                        val label=measurables[0].measure(constraints.copy(minWidth=0,minHeight=0))
+                        val labelY=DailyHeaderMetrics.labelTop(CampusHeaderButtonSize.roundToPx(),label.height)
+                        val underlineY=labelY+label.height+underlineGap.roundToPx()
+                        val lineHeight=3.dp.roundToPx().coerceAtLeast(1)
+                        val lineWidth=(label.width*.85f).toInt().coerceAtLeast(1)
+                        val line=measurables[1].measure(Constraints.fixed(lineWidth,lineHeight))
+                        val width=label.width.coerceIn(constraints.minWidth,constraints.maxWidth)
+                        val height=maxOf(CampusHeaderButtonSize.roundToPx(),underlineY+lineHeight+4.dp.roundToPx())
+                            .coerceIn(constraints.minHeight,constraints.maxHeight)
+                        layout(width,height) {
+                            label.placeRelative((width-label.width)/2,labelY)
+                            line.placeRelative((width-line.width)/2,underlineY)
+                        }
                     }
                 }
             }
