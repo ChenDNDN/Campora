@@ -116,6 +116,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDetailHeader(onBack:()->Unit) {
     val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant
