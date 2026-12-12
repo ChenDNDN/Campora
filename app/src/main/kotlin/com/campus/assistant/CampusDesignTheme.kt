@@ -64,6 +64,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
         GlasmioTabItem("schedule","课程表",SfSymbol.SquareStack),
         GlasmioTabItem("services","更多",SfSymbol.Ellipsis)
     ) }
+    val feedback=rememberCampusTapFeedback()
     val expanded=remember { mutableFloatStateOf(0f) }
     val resolver=remember { GlasmioIconResolver { name ->
         when(name) {
@@ -89,7 +90,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
             LocalGlassColors provides navigationColors
         ) {
             GlasmioIconProvider(resolver=resolver) {
-                GlasmioNavigationBar(items=items,selectedKey=route,onSelected=onSelect,onReselect=onSelect,
+                GlasmioNavigationBar(items=items,selectedKey=route,onSelected={ feedback();onSelect(it) },onReselect={ feedback();onSelect(it) },
                     onExpand={},compactProgress=expanded,compactSize=44.dp,
                     modifier=Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) })
             }

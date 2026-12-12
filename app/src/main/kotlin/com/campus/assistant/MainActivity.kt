@@ -385,8 +385,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
                     campusPage("home") { Home(data,reference,campus,schoolIdentity?.name,{ goLatest(it) }) }
                     campusPage("schedule") { Schedule(data,::open,{ goLatest(it) }) }
-                    campusPage("grades") { Grades(data,::open) }
-                    campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open) }
+                    campusPage("grades") { Grades(data,mobile,vm.mobileAcademic,campus,::open) }
+                    campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) }
                     campusPage("assignments") { Snapshot(data,"assignmentSnapshot","assignments",::open) }
                     campusPage("rooms") { Rooms(data,campus,::open) }
                     campusPage("map") { CampusMap(reference,campus) }
@@ -539,21 +539,146 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
 }
 
 @Composable private fun Schedule(data:JSONObject,open:(String)->Unit,go:(String)->Unit) {
-    val s=data.optJSONObject("academicSchedule"); val start=runCatching{LocalDate.parse(s?.text("termStart"))}.getOrNull(); val total=s?.optInt("weeks",1)?.coerceIn(1,32)?:1
-    var week by rememberSaveable(s?.text("termId"),s?.text("termStart")) { mutableIntStateOf(start?.let { AcademicLogic.week(it,today(),total) } ?: 1) }
-    val (courses,ruleCount)=visibleCourses(data,week)
-    Page { item { Heading("课程表",s?.text("termId").orEmpty()); if(s!=null) Text("当前显示一个学期，周次可切换。",fontSize=13.sp); CacheNotice(s,"schedule",open) }
-        if(s!=null) { item { Row(verticalAlignment=Alignment.CenterVertically) { IconButton(interactionSource=rememberCampusPressSource(),onClick={week--},enabled=week>1){Icon(Icons.Default.KeyboardArrowLeft,"上一周")}; Text("第 $week 周",Modifier.weight(1f),fontWeight=FontWeight.SemiBold); IconButton(interactionSource=rememberCampusPressSource(),onClick={week++},enabled=week<total){Icon(Icons.Default.KeyboardArrowRight,"下一周")} }; if(ruleCount>0) Text("已读取当前学期的 ${ruleCount} 条旧版课程隐藏规则。",fontSize=13.sp) }
-            if(courses.isEmpty()) item { Text("该周没有课程记录") }
-            (1..7).forEach { day -> val rows=courses.filter { it.optInt("day")==day }; if(rows.isNotEmpty()) { item { Text("星期${weekdays[day-1]} · ${start?.let{AcademicLogic.courseDate(it,week,day)} ?: ""}",fontWeight=FontWeight.SemiBold) }; items(rows,key={it.text("id")}) { c -> Panel { Line(c.text("name"),"${c.text("start")} – ${c.text("end")} · 第 ${c.optInt("startSlot")}–${c.optInt("endSlot")} 节",{go("course/"+Uri.encode(c.text("id")))}); Text(listOf(c.text("teacher"),c.text("room")).filter{it.isNotBlank()}.joinToString(" · ")) } } } }
+    val s=data.optJSONObject("academicSchedule")
+    val start=runCatching { LocalDate.parse(s?.text("termStart")) }.getOrNull()
+    val total=s?.optInt("weeks",1)?.coerceIn(1,32)?:1
+    val now by produceState(java.time.ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))) {
+        while(true) { value=java.time.ZonedDateTime.now(ZoneId.of("Asia/Shanghai")); kotlinx.coroutines.delay(15_000L) }
+    }
+    var week by rememberSaveable(s?.text("termId"),s?.text("termStart")) { mutableIntStateOf(start?.let { AcademicLogic.week(it,now.toLocalDate(),total) } ?: 1) }
+    val activeWeek=week.coerceIn(1,total)
+    var daily by rememberSaveable { mutableStateOf(false) }
+    var day by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
+    val (courses,ruleCount)=visibleCourses(data,activeWeek)
+    Page {
+        item { Heading("课程表",s?.text("termId").orEmpty()) }
+        if(s==null) item { CacheNotice(null,"schedule",open) }
+        else {
+            item {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(interactionSource=rememberCampusPressSource(),onClick={week=activeWeek-1},enabled=activeWeek>1) { Icon(Icons.Default.KeyboardArrowLeft,"上一周") }
+                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text("第 $activeWeek 周",fontWeight=FontWeight.SemiBold,fontSize=18.sp)
+                        start?.let { Text(AcademicLogic.courseDate(it,activeWeek,1).toString()+" 至 "+AcademicLogic.courseDate(it,activeWeek,7),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    IconButton(interactionSource=rememberCampusPressSource(),onClick={week=activeWeek+1},enabled=activeWeek<total) { Icon(Icons.Default.KeyboardArrowRight,"下一周") }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+                    FilterChip(selected=!daily,onClick={daily=false},label={Text("按周")},interactionSource=rememberCampusPressSource())
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(selected=daily,onClick={daily=true},label={Text("按日")},interactionSource=rememberCampusPressSource())
+                    TextButton(interactionSource=rememberCampusPressSource(),onClick={
+                        start?.let { AcademicLogic.week(it,now.toLocalDate(),total) }?.let { week=it }
+                        day=now.dayOfWeek.value
+                    }) { Text("今天") }
+                }
+                if(daily) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    weekdays.forEachIndexed { i,n -> FilterChip(selected=day==i+1,onClick={day=i+1},label={Text("周$n")},interactionSource=rememberCampusPressSource()) }
+                }
+            }
+            item {
+                AcademicTimetable(courses,start,activeWeek,daily,day,now,onCourse={ go("course/"+Uri.encode(it)) })
+            }
+            item {
+                if(ruleCount>0) Text("已读取当前学期的 ${ruleCount} 条旧版课程隐藏规则。",fontSize=13.sp)
+                CacheNotice(s,"schedule",open)
+            }
         }
     }
 }
-@Composable private fun Grades(data:JSONObject,open:(String)->Unit) { val s=data.optJSONObject("gradeSnapshot"); val terms=s?.optJSONArray("terms").objects(); var selected by rememberSaveable(s?.text("fetchedAt")) { mutableStateOf(s?.text("currentTerm").orEmpty()) }; val term=terms.find{it.text("id")==selected}?:terms.firstOrNull()
-    Page { item { Heading("成绩查询"); CacheNotice(s,"grades",open) }; if(terms.isNotEmpty()) { item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) { terms.forEach { FilterChip(interactionSource=rememberCampusPressSource(),selected=it==term,onClick={selected=it.text("id")},label={Text(it.text("id"))}) } }; term?.let { Text("学期 GPA：${it.text("gpa").ifBlank{"未提供"}}") } }; items(term?.optJSONArray("items").objects()) { c -> Panel { Text(c.text("name"),fontWeight=FontWeight.Medium); Text("成绩 ${c.text("score")} · 学分 ${c.text("credit")} · 绩点 ${c.text("gpa")}"); Text(c.text("nature"),fontSize=13.sp) } } } }
+
+@Composable private fun AcademicTermPicker(terms:List<String>,selected:String,busy:Boolean,onSelect:(String)->Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        (listOf("")+terms.filter { it.isNotBlank() }.distinct()).forEach { term ->
+            FilterChip(selected=selected==term,onClick={onSelect(term)},enabled=!busy,
+                label={Text(term.ifBlank { "当前学期" })},interactionSource=rememberCampusPressSource())
+        }
+    }
 }
-@Composable private fun Snapshot(data:JSONObject,key:String,route:String,open:(String)->Unit) { val s=data.optJSONObject(key); val all=s?.optJSONArray("items").objects(); var filter by rememberSaveable { mutableStateOf("all") }; val rows=if(route=="assignments") all.filter{AcademicLogic.assignmentMatches(it.text("status"),filter)} else all
-    Page { item { Heading(routes.getValue(route)); CacheNotice(s,route,open) }; if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label)->FilterChip(filter==id,{filter=id},{Text(label)},interactionSource=rememberCampusPressSource()) } } }; if(s!=null&&rows.isEmpty()) item { Text("当前筛选没有记录") }; items(rows) { c -> Panel { if(route=="exams") { Text(c.text("name"),fontWeight=FontWeight.Medium); Text(c.text("time")); Text(c.text("place")); Text(c.text("teacher")) } else { Text(c.text("course"),fontSize=13.sp); Text(c.text("title"),fontWeight=FontWeight.Medium); Text("截止：${c.text("due")}"); Text(mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[c.text("status")]?:"状态未提供"); var show by remember { mutableStateOf(false) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={show=!show}){Text(if(show) "收起详情" else "查看详情")}; AnimatedVisibility(show) { SelectionContainer { Text(c.text("content").ifBlank { "备份中未提供文字详情" }) } } } } } }
+@Composable private fun AcademicRefreshStatus(state:MobileAcademicState,kind:MobileQuery,onRefresh:()->Unit) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        val active=kind in state.activeQueries
+        Text(when {
+            active->"刷新中"
+            kind in state.failedQueries->"刷新失败"
+            kind in state.completedQueries->"刷新完成"
+            else->""
+        },Modifier.weight(1f),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(interactionSource=rememberCampusPressSource(),enabled=!state.busy,onClick=onRefresh) {
+            if(active) CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
+            else Icon(Icons.Default.Refresh,"刷新")
+        }
+    }
+}
+@Composable private fun Grades(data:JSONObject,mobile:MobileAcademicState,repo:MobileAcademicRepository,campus:String,open:(String)->Unit) {
+    val s=data.optJSONObject("gradeSnapshot")
+    val terms=s?.optJSONArray("terms").objects()
+    val online=mobile.connected && mobile.account!=null
+    var offlineSelected by rememberSaveable(s?.text("fetchedAt")) { mutableStateOf(s?.text("currentTerm").orEmpty()) }
+    val selected=if(online) mobile.gradeTerm else offlineSelected
+    val report=if(online) {
+        val live=mobile.grades
+        val current=if(selected.isBlank()) mobile.currentGradeTerm.ifBlank { live?.text("currentTerm").orEmpty() } else selected
+        live?.optJSONArray("terms").objects().firstOrNull { it.text("id")==current }
+            ?: if(selected.isBlank() && live==null) terms.firstOrNull { it.text("id")==s?.text("currentTerm") } else null
+    } else terms.firstOrNull { it.text("id")==offlineSelected } ?: terms.firstOrNull()
+    Page {
+        item {
+            Heading("成绩查询")
+            if(online) {
+                AcademicTermPicker(mobile.terms+terms.map { it.text("id") },selected,mobile.busy) { repo.query(MobileQuery.GRADES,it,campus) }
+                AcademicRefreshStatus(mobile,MobileQuery.GRADES) { repo.query(MobileQuery.GRADES,selected,campus) }
+            } else if(terms.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    terms.forEach { t -> FilterChip(selected=t==report,onClick={offlineSelected=t.text("id")},label={Text(t.text("id"))},interactionSource=rememberCampusPressSource()) }
+                }
+            }
+            CacheNotice(if(report==null) null else s,"grades",open)
+            report?.let { Text("学期 GPA："+it.text("gpa").ifBlank { "未提供" }) }
+            if(report==null) Text("尚未获取所选学期成绩",fontSize=13.sp)
+        }
+        items(report?.optJSONArray("items").objects()) { c -> Panel {
+            Text(c.text("name"),fontWeight=FontWeight.Medium)
+            Text("成绩 ${c.text("score")} · 学分 ${c.text("credit")} · 绩点 ${c.text("gpa")}")
+            Text(c.text("nature"),fontSize=13.sp)
+        } }
+    }
+}
+@Composable private fun Snapshot(data:JSONObject,key:String,route:String,open:(String)->Unit,
+    mobile:MobileAcademicState?=null,repo:MobileAcademicRepository?=null,campus:String="") {
+    val online=route=="exams" && mobile?.connected==true && repo!=null
+    val selected=mobile?.examTerm.orEmpty()
+    val s=if(online && selected.isNotBlank()) mobile?.examReports?.get(selected) else data.optJSONObject(key)
+    val all=s?.optJSONArray("items").objects()
+    var filter by rememberSaveable { mutableStateOf("all") }
+    val rows=if(route=="assignments") all.filter { AcademicLogic.assignmentMatches(it.text("status"),filter) } else all
+    Page {
+        item {
+            Heading(routes.getValue(route))
+            if(online && mobile!=null && repo!=null) {
+                AcademicTermPicker(mobile.terms,selected,mobile.busy) { repo.query(MobileQuery.EXAMS,it,campus) }
+                AcademicRefreshStatus(mobile,MobileQuery.EXAMS) { repo.query(MobileQuery.EXAMS,selected,campus) }
+            }
+            CacheNotice(s,route,open)
+        }
+        if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label) ->
+                FilterChip(filter==id,{filter=id},{Text(label)},interactionSource=rememberCampusPressSource())
+            }
+        } }
+        if(s!=null && rows.isEmpty()) item { Text("当前筛选没有记录") }
+        items(rows) { c -> Panel {
+            if(route=="exams") {
+                Text(c.text("name"),fontWeight=FontWeight.Medium);Text(c.text("time"));Text(c.text("place"));Text(c.text("teacher"))
+            } else {
+                Text(c.text("course"),fontSize=13.sp);Text(c.text("title"),fontWeight=FontWeight.Medium);Text("截止：${c.text("due")}")
+                Text(mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[c.text("status")]?:"状态未提供")
+                var show by remember { mutableStateOf(false) }
+                TextButton(interactionSource=rememberCampusPressSource(),onClick={show=!show}) { Text(if(show) "收起详情" else "查看详情") }
+                AnimatedVisibility(show) { SelectionContainer { Text(c.text("content").ifBlank { "备份中未提供文字详情" }) } }
+            }
+        } }
+    }
 }
 @Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
 @Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }

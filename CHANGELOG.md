@@ -1,3 +1,11 @@
+# 1.1.6 (versionCode 52)
+
+- Fill missing haptic interaction sources for authentication, QQ account, and academic buttons; bridge Glasmio tab selection to the app preference.
+- Optional verified mobile academic password storage (default off), encrypted with Android Keystore AES-GCM. Detect explicit expired-session responses including HTTP 500 with code 401; retry once after saved-password login, stop on password rejection. Disconnect/school switch deletes credentials; update privacy policy.
+- Default foreground auto refresh approximately every ten minutes, per-item refresh states and controls. Move term selection to grades and exams; keep current-term exam data for home.
+- Replace schedule list with week/day time-grid, five visible weekday columns plus scrollable weekend, time pointer on current week/day, overlapping course lanes and clickable details. Add interval and current-date tests.
+- CI, real school credentials, and device haptic/layout validation pending.
+
 # 1.1.5 (versionCode 51)
 
 - Nest unified identity authentication under School, after campus; rename BUPT academic query and reuse authentication field/button styles.

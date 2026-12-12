@@ -86,12 +86,12 @@ internal class SchoolLoginDraft {
                 keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
             if(tustMethod?.channel!=null) {
-                OutlinedButton(onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
+                OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
                     Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
                 }
             }
             if(status.startsWith("验证码已发送")) Text(status,color=muted,fontSize=13.sp)
-            TextButton(onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
+            TextButton(interactionSource=rememberCampusPressSource(),onClick={vm.cancelTustChallenge()},enabled=!busy) { Text("返回账号登录") }
         } else {
             SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
@@ -112,12 +112,12 @@ internal class SchoolLoginDraft {
                 }
             }
         }
-        Button(onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
+        Button(interactionSource=rememberCampusPressSource(),onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
             colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                 disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),
-            interactionSource=rememberCampusPressSource()) {
+            ) {
             feedback(buttonInk)
         }
         val code=schoolErrorCode(status)

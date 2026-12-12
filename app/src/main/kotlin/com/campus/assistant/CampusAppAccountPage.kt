@@ -69,19 +69,19 @@ import androidx.compose.ui.platform.LocalContext
         }
         if(state.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
         if(state.message.isNotBlank()) Text(state.message,color=muted,fontSize=14.sp)
-        if(state.consent) TextButton(onClick={confirmation="withdraw"},enabled=!state.busy) { Text("撤回 QQ SDK 授权") }
-        TextButton(onClick=openPrivacy) { Text("隐私政策") }
+        if(state.consent) TextButton(interactionSource=rememberCampusPressSource(),onClick={confirmation="withdraw"},enabled=!state.busy) { Text("撤回 QQ SDK 授权") }
+        TextButton(interactionSource=rememberCampusPressSource(),onClick=openPrivacy) { Text("隐私政策") }
         Text("应用账户与学校统一身份认证相互独立；目前仅保存本机登录状态，不提供跨设备同步。",fontSize=13.sp,color=muted)
     }
     if(consentDialog) AlertDialog(onDismissRequest={consentDialog=false},title={Text("QQ 登录授权")},
         text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(QQ_PRIVACY_SUMMARY)
-                TextButton(onClick={open(QQ_PRIVACY_URL)}) { Text("阅读 QQ互联SDK隐私保护声明") }
+                TextButton(interactionSource=rememberCampusPressSource(),onClick={open(QQ_PRIVACY_URL)}) { Text("阅读 QQ互联SDK隐私保护声明") }
             }
         },
-        confirmButton={TextButton(onClick={consentDialog=false;if(repo.grantConsent()) activity?.let(repo::login)}) { Text("同意并登录") }},
-        dismissButton={TextButton(onClick={consentDialog=false}) { Text("不同意") }})
+        confirmButton={TextButton(interactionSource=rememberCampusPressSource(),onClick={consentDialog=false;if(repo.grantConsent()) activity?.let(repo::login)}) { Text("同意并登录") }},
+        dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick={consentDialog=false}) { Text("不同意") }})
     if(confirmation.isNotEmpty()) {
         val action=confirmation
         SchoolConfirmationCard(
@@ -97,6 +97,6 @@ import androidx.compose.ui.platform.LocalContext
 }
 
 @Composable private fun QqPageButton(label:String,enabled:Boolean,destructive:Boolean=false,onClick:()->Unit) {
-    Button(onClick=onClick,enabled=enabled,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+    Button(interactionSource=rememberCampusPressSource(),onClick=onClick,enabled=enabled,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
         colors=if(destructive) ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()) { Text(label,fontSize=17.sp) }
 }

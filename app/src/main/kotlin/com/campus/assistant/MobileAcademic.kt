@@ -32,16 +32,19 @@ internal class MobileAcademic {
         if(authenticated) builder.header("Token",token?:error("请先连接移动教务"))
         if(get) builder.get() else builder.post(form?:FormBody.Builder().build())
         client.newCall(builder.build()).execute().use { response ->
-            if(authenticated && response.code in setOf(401,403)) throw MobileSessionRejected()
-            if(!response.isSuccessful) error("学校接口 HTTP "+response.code)
+            if(authenticated && response.code==401) throw MobileSessionRejected()
+            if(!authenticated && response.code==401) throw MobileLoginRejected()
+            if(!response.isSuccessful && response.code!=500) error("学校接口 HTTP "+response.code)
             val source=response.body?.source()?:error("学校返回空响应")
             val limit=4L*1024L*1024L
             source.request(limit+1)
             if(source.buffer.size>limit) error("学校响应超过大小限制")
             val json=runCatching { JSONObject(source.readUtf8()) }.getOrElse { error("学校响应并非有效 JSON") }
+            if(authenticated && json.optString("code")=="401") throw MobileSessionRejected()
+            if(!response.isSuccessful) error("学校接口 HTTP "+response.code)
             if(json.optString("code")!="1") {
-                if(authenticated && json.optString("code") in setOf("401","403")) throw MobileSessionRejected()
-                error(if(authenticated) "学校接口未确认请求成功，请检查会话或稍后重试" else "移动教务登录失败，请检查教务密码")
+                if(!authenticated) throw MobileLoginRejected()
+                error("学校接口未确认请求成功，请检查会话或稍后重试")
             }
             json
         }
@@ -88,3 +91,5 @@ internal enum class MobileQuery(val label:String) {
 
 internal fun validMobileToken(value:String)=value.isNotBlank() && value.length<=32768 && value.all { it.code in 33..126 }
 internal class MobileSessionRejected:Exception("移动教务会话已失效，请重新连接")
+
+internal class MobileLoginRejected:Exception("移动教务登录未通过")

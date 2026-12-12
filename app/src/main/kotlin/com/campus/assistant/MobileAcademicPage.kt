@@ -1,7 +1,11 @@
 package com.campus.assistant
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -9,14 +13,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+@Composable private fun AcademicToggle(label:String,checked:Boolean,enabled:Boolean,panel:Color,outline:Color,ink:Color,onChange:(Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+        .toggleable(checked,enabled=enabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
+            indication=LocalIndication.current,onValueChange=onChange)
+        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
+        CampusToggle(checked)
+    }
+}
+
 @Composable internal fun MobileAcademicPage(repo:MobileAcademicRepository,account:String,campus:String,bg:Color,panel:Color,outline:Color,ink:Color,muted:Color) {
     val state by repo.state.collectAsStateWithLifecycle()
     var password by remember(account) { mutableStateOf("") }
-    var term by remember(account) { mutableStateOf("") }
+    var rememberPassword by remember(account) { mutableStateOf(false) }
+    var passwordDialog by remember(account) { mutableStateOf(false) }
+    var savedInput by remember(account) { mutableStateOf("") }
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
@@ -28,41 +46,66 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         if(canConnect) {
             val entered=password;password=""
             focus.clearFocus();keyboard?.hide()
-            repo.connect(account,entered,campus)
+            repo.connect(account,entered,campus,rememberPassword)
         }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         if(!state.connected || state.account!=account) {
-            Text("使用已认证的本人学号连接移动教务。密码仅用于本次登录，会话加密保存。",fontSize=14.sp,color=muted)
             SchoolCredentialField(password,{password=it},"教务密码",true,ready,fill,outline,ink,muted,connect)
-            Button(enabled=canConnect,onClick=connect,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+            AcademicToggle("保存教务密码",rememberPassword,ready,panel,outline,ink) { rememberPassword=it }
+            Text("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",fontSize=13.sp,color=muted)
+            Button(interactionSource=rememberCampusPressSource(),enabled=canConnect,onClick=connect,
+                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
                     disabledContainerColor=if(state.busy) ink else ink.copy(alpha=.35f),
                     disabledContentColor=if(state.busy) buttonInk else buttonInk.copy(alpha=.65f))) {
                 if(state.busy) CircularProgressIndicator(Modifier.size(20.dp),color=buttonInk,strokeWidth=2.dp)
                 else Text("连接移动教务",fontSize=SchoolAuthButtonTextSize)
             }
+            if(state.savedPassword && state.account==account) {
+                OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("使用已保存密码重试") }
+                TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick=repo::forgetPassword) { Text("删除已保存密码") }
+            }
         } else {
-            Text("移动教务已连接",fontSize=18.sp,color=ink)
-            Text("查询结果自动显示在课程表、成绩查询、考试安排及空闲教室页面。",fontSize=14.sp,color=muted)
-            SchoolCredentialField(term,{term=it},"学期编号（留空使用当前学期）",false,ready,fill,outline,ink,muted) { focus.clearFocus();keyboard?.hide() }
-            if(state.terms.isNotEmpty()) Text("可查询学期："+state.terms.joinToString("、"),fontSize=13.sp,color=muted)
+            AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,repo::setAutoRefresh)
             Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                 MobileQuery.entries.forEachIndexed { i,kind ->
                     if(i>0) HorizontalDivider(color=outline)
                     Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=ready) {
-                        focus.clearFocus();keyboard?.hide();repo.query(kind,term,campus)
-                    }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
+                        repo.query(kind,"",campus)
+                    }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                        verticalAlignment=Alignment.CenterVertically) {
                         Text(kind.label,Modifier.weight(1f),color=ink,fontSize=16.sp)
-                        Text("›",color=muted,fontSize=22.sp)
+                        val active=kind in state.activeQueries
+                        val failed=kind in state.failedQueries
+                        val done=kind in state.completedQueries
+                        Text(when { active->"刷新中";failed->"刷新失败";done->"刷新完成";else->"" },fontSize=13.sp,color=muted)
+                        Spacer(Modifier.width(8.dp))
+                        if(active) CircularProgressIndicator(Modifier.size(17.dp),color=ink,strokeWidth=2.dp)
+                        else Icon(Icons.Default.Refresh,"刷新"+kind.label,tint=muted,modifier=Modifier.size(22.dp))
                     }
                 }
             }
-            Button(enabled=ready,onClick={repo.refresh(campus)},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text("同步全部教务数据",fontSize=SchoolAuthButtonTextSize) }
-            OutlinedButton(enabled=ready,onClick=repo::requestDisconnect,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("断开移动教务") }
-            if(state.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
+            Button(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},
+                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
+                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
+            AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
+                if(it) { savedInput="";passwordDialog=true } else repo.forgetPassword()
+            }
+            OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick=repo::requestDisconnect,
+                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("断开移动教务") }
         }
         if(state.account==account && state.status.isNotBlank()) Text(state.status,color=muted,fontSize=14.sp)
     }
+    if(passwordDialog) AlertDialog(
+        onDismissRequest={savedInput="";passwordDialog=false},
+        title={Text("保存教务密码")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("再次验证密码后加密保存，仅用于本机自动重新登录。")
+            SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) { }
+        }},
+        confirmButton={TextButton(interactionSource=rememberCampusPressSource(),enabled=ready && savedInput.isNotBlank(),onClick={
+            val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+        }) { Text("验证并保存") }},
+        dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick={savedInput="";passwordDialog=false}) { Text("取消") }})
 }

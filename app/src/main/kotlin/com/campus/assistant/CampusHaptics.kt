@@ -35,3 +35,9 @@ internal val LocalCampusHaptics = staticCompositionLocalOf { true }
     enabled=enabled,role=role,onClick=onClick
 )
 
+
+@Composable internal fun rememberCampusTapFeedback():()->Unit {
+    val enabled by rememberUpdatedState(LocalCampusHaptics.current)
+    val view by rememberUpdatedState(LocalView.current)
+    return remember { { if(enabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);Unit } }
+}

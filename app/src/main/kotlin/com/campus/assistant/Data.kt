@@ -253,6 +253,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun schoolForeground(active:Boolean) {
+        mobileAcademic.foreground(active)
         schoolForegroundJob?.cancel()
         schoolForegroundJob=null
         if(active) schoolForegroundJob=viewModelScope.launch {
