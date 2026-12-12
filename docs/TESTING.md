@@ -1,3 +1,9 @@
+# 1.1.10 acceptance
+
+- Home G: verify real date/week, missing data, before/during/after class, tomorrow, term boundary, assignment counts and unknown exam dates. Confirm services and all cards return to their actual opener. Check 360dp width, large fonts, dark/light and both tab styles; no invented data.
+- School overview: Chinese-only header, equal visible crest diameters, no capsule, campus directly above switch. Index bubble follows touch on school/error index and clears on release. Back returns to the real caller; selection and cancellation preserve appropriate origin.
+- Deleted task/material/study-plan routes must not appear in My, More, categories or shortcuts; imported data stays intact. Device and CI results are not presumed.
+
 # 1.1.9 personal center acceptance
 
 - My tab: no title, no account-row surface or arrow, no visual press layer; tap the avatar or text to open account, with the existing haptic setting respected. Long names, large system font, small display width, and a missing avatar should remain usable.

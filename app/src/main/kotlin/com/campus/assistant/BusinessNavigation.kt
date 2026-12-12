@@ -17,7 +17,6 @@ internal object BusinessNavigation {
             BusinessDestination("weather","校园天气","天气缓存"),BusinessDestination("notices","校园通知","公告")
         )),
         BusinessGroup("personal","个人中心",listOf(
-            BusinessDestination("tasks","个人任务","待办"),BusinessDestination("materials","学习资料","资料"),BusinessDestination("reservations","自习计划","预约"),
             BusinessDestination("posts","失物招领与二手交易","失物 二手")
         ))
     )

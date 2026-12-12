@@ -279,8 +279,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
         val external=BusinessNavigation.external(key)
         if(external!=null) open(external)
-        else if(BusinessNavigation.isInternal(key) && key!=route) {
-            if(!nav.popBackStack(key,inclusive=false)) nav.navigate(key) { launchSingleTop=true }
+        else if(BusinessNavigation.isInternal(key)) {
+            val currentKey=if(route=="course/{courseId}") "course/"+Uri.encode(entry?.arguments?.getString("courseId").orEmpty()) else route
+            if(key!=currentKey) nav.navigate(key)
         }
         settleDrawer(false)
     }
@@ -335,7 +336,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                                         enterTransition={EnterTransition.None},exitTransition={ExitTransition.None},
                                         popEnterTransition={EnterTransition.None},popExitTransition={ExitTransition.None}) {
-                    campusPage("home") { Home(data,reference,campus,schoolIdentity?.name,{ goLatest(it) }) }
+                    campusPage("home") { CampusHome(data,reference,school,schoolCampus,schoolIdentity?.takeIf { it.schoolId==school.id }?.name,{ goLatest(it) }) }
                     campusPage("schedule") { Schedule(data,::open,{ goLatest(it) }) }
                     campusPage("grades") { Grades(data,mobile,vm.mobileAcademic,campus,::open) }
                     campusPage("exams") { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) }
@@ -350,9 +351,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) { BusinessCategory(group,{ goLatest(it) }) }
                     }
-                    listOf("tasks","materials","reservations","posts").forEach { record ->
-                        campusPage(record) { PersonalRecords(data,record) }
-                    }
+                    campusPage("posts") { PersonalRecords(data,"posts") }
                     campusPage("course/{courseId}") { backStack ->
                         CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
                     }
@@ -440,7 +439,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
     } }
 }
-@Composable private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+@Composable internal fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val state=rememberCampusListState()
     val padding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current)
     LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
@@ -462,7 +461,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     Text(if(s==null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
     if(!live) portals[route]?.let { External(it,open=open) }
 } }
-private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
+internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
     val s=data.optJSONObject("academicSchedule")
     val deleted=data.optJSONArray("academicDeletions").objects()
     val owner=s?.text("accountKey").orEmpty().ifBlank { "legacy:${s?.text("accountLabel")}|${s?.text("fetchedAt")}" }
@@ -476,45 +475,6 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
         }
     }.sortedWith(compareBy({it.optInt("day")},{it.optInt("startSlot")}))
     return courses to rules.size
-}
-
-@Composable private fun Home(data:JSONObject,reference:JSONObject,campus:String,schoolName:String?,go:(String)->Unit) = Page {
-    item { Heading("你好，${schoolName?:data.text("nickname").ifBlank { "同学" }}", "${today()} · ${campusName(campus)}") }
-    val schedule=data.optJSONObject("academicSchedule")
-    val currentWeek=runCatching { AcademicLogic.week(LocalDate.parse(schedule?.text("termStart")),today(),schedule?.optInt("weeks")?:0) }.getOrNull()
-    val courses=currentWeek?.let { visibleCourses(data,it).first.filter { c -> c.optInt("day")==today().dayOfWeek.value } }.orEmpty()
-    val assignments=data.optJSONObject("assignmentSnapshot")
-    val pending=assignments?.optJSONArray("items").objects().filter { AcademicLogic.assignmentMatches(it.text("status"),"pending") }
-    val exams=data.optJSONObject("examSnapshot")
-    val examRows=exams?.optJSONArray("items").objects()
-    val upcoming=examRows.mapNotNull { row ->
-        val date=runCatching { LocalDate.parse(row.text("time").take(10)) }.getOrNull()
-        if(date!=null && !date.isBefore(today())) date to row else null
-    }.sortedBy { it.first }.take(3).map { it.second }
-    val live=schedule?.optBoolean("mobileLive")==true || exams?.optBoolean("mobileLive")==true
-    item { Panel { Text(if(live) "学校教务 · 最近查询" else "离线数据 · 原生迁移预览",fontWeight=FontWeight.SemiBold)
-        Text(if(live) "已查询的教务数据与离线资料分别显示，请以学校官方系统为准。" else "尚未同步的内容来自导入备份或内置参考资料。",fontSize=13.sp)
-        Line("前往设置管理教务查询",action={go("settings")}) } }
-    item { Panel {
-        Line("今日课程",if(currentWeek!=null) "第 ${currentWeek} 周" else "未获取当前学期周次",{go("schedule")})
-        if(courses.isEmpty()) Text(if(schedule==null) "尚未获取课表" else if(currentWeek==null) "不在已获取学期范围内" else "今日无课程记录",fontSize=13.sp)
-        courses.forEach { c -> Line(c.text("name"),listOf(c.text("start"),c.text("room")).filter { it.isNotBlank() }.joinToString(" · "),{go("course/"+Uri.encode(c.text("id")))}) }
-    } }
-    item { Panel {
-        Line("待办作业",if(assignments==null) "尚未导入" else "备份中 ${pending.size} 项未完成",{go("assignments")})
-        pending.take(3).forEach { c -> Text(listOf(c.text("course"),c.text("title"),c.text("due")).filter { it.isNotBlank() }.joinToString(" · "),fontSize=13.sp) }
-    } }
-    item { Panel {
-        Line("近期考试",if(exams==null) "尚未获取" else if(exams.optBoolean("mobileLive")) "最近学校查询" else "仅依据备份中的考试日期",{go("exams")})
-        if(exams!=null && upcoming.isEmpty()) Text("未找到可确认日期的近期考试，可查看完整安排",fontSize=13.sp)
-        upcoming.forEach { c -> Text(listOf(c.text("name"),c.text("time"),c.text("place")).filter { it.isNotBlank() }.joinToString(" · "),fontSize=13.sp) }
-    } }
-    item { Panel {
-        Line("校园通知","内置参考通知，非实时",{go("notices")})
-        reference.optJSONArray("notices").objects().take(3).forEach { n -> Text(n.text("title"),fontSize=13.sp) }
-    } }
-    item { Heading("常用功能") }
-    item { Panel { BusinessNavigation.shortcuts.forEach { id -> Line(routes.getValue(id),action={go(id)}) }; Line("查看全部功能",action={go("services")}) } }
 }
 
 @Composable private fun Schedule(data:JSONObject,open:(String)->Unit,go:(String)->Unit) {
@@ -724,12 +684,6 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
                 Text("个人功能",Modifier.padding(start=16.dp,top=10.dp),fontSize=13.sp,
                     fontWeight=FontWeight.Medium,color=muted)
                 MyGroup {
-                    MyRow(SettingsGlyphs.tasks,"个人任务",onClick={go("tasks")})
-                    MyRowDivider()
-                    MyRow(SettingsGlyphs.folder,"学习资料",onClick={go("materials")})
-                    MyRowDivider()
-                    MyRow(SettingsGlyphs.study,"自习计划",onClick={go("reservations")})
-                    MyRowDivider()
                     MyRow(SettingsGlyphs.exchange,"失物招领与二手交易",onClick={go("posts")})
                 }
             }

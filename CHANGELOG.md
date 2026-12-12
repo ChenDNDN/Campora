@@ -1,3 +1,12 @@
+# 1.1.10 (versionCode 56)
+
+- Implement the approved Campus Assistant dashboard G: date/week and greeting, live-derived featured lesson/countdown, assignment/exam metric cards, chronological lesson list, campus service shortcuts and labeled historical notices. No fabricated records; unknown counts use a dash. Respect school scope on the home page and use existing business routes.
+- Push actual business destinations instead of popping to older instances; direct school management shortcuts return to the real opener. Preserve school-switch return origins and add tests.
+- Add a current-letter bubble to school/error indexes and move the index 4dp right.
+- School overview uses equal visible crest diameter plus Chinese name only, with no enclosing capsule or English label. Move campus selection directly above switch school.
+- Remove personal tasks, materials and study-plan screens and all navigation entries; preserve imported records to avoid data loss.
+- Fixed signing and build optimizations unchanged. CI and device checks pending.
+
 # 1.1.9 (versionCode 55)
 
 - Implement the selected Apple-inspired personal center: unframed, no-title account header without visual press indication; grouped neutral surfaces, consistent 23dp outline glyphs, inset dividers, full-width rounded press feedback, real school and account status, and light/dark contrast.

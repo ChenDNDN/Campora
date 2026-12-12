@@ -43,22 +43,33 @@ internal object SettingsGlyphs {
         moveTo(12f,5f);quadTo(7f,2f,3f,5f);lineTo(3f,19f);quadTo(8f,16f,12f,19f)
         quadTo(16f,16f,21f,19f);lineTo(21f,5f);quadTo(17f,2f,12f,5f);lineTo(12f,19f)
     }
-    val tasks=glyph("Tasks") {
-        moveTo(3f,6f);lineTo(5f,8f);lineTo(8f,4f);moveTo(11f,6f);lineTo(21f,6f)
-        moveTo(3f,12f);lineTo(5f,14f);lineTo(8f,10f);moveTo(11f,12f);lineTo(21f,12f)
-        moveTo(3f,18f);lineTo(5f,20f);lineTo(8f,16f);moveTo(11f,18f);lineTo(21f,18f)
+    val clock=glyph("Clock") {
+        moveTo(21f,12f);curveTo(21f,24f,3f,24f,3f,12f);curveTo(3f,0f,21f,0f,21f,12f)
+        moveTo(12f,6f);lineTo(12f,12f);lineTo(16f,14f)
     }
-    val folder=glyph("Folder") {
-        moveTo(3f,7f);quadTo(3f,5f,5f,5f);lineTo(9f,5f);lineTo(12f,8f);lineTo(19f,8f)
-        quadTo(21f,8f,21f,10f);lineTo(21f,18f);quadTo(21f,20f,19f,20f);lineTo(5f,20f)
-        quadTo(3f,20f,3f,18f);close()
+    val location=glyph("Location") {
+        moveTo(12f,22f);curveTo(9f,18f,4f,13f,4f,9f);curveTo(4f,-1f,20f,-1f,20f,9f)
+        curveTo(20f,13f,15f,18f,12f,22f);close()
+        moveTo(15f,9f);curveTo(15f,13f,9f,13f,9f,9f);curveTo(9f,5f,15f,5f,15f,9f)
     }
-    val study=glyph("Study") {
-        moveTo(5f,5f);lineTo(19f,5f);quadTo(21f,5f,21f,7f);lineTo(21f,19f)
-        quadTo(21f,21f,19f,21f);lineTo(5f,21f);quadTo(3f,21f,3f,19f)
-        lineTo(3f,7f);quadTo(3f,5f,5f,5f);close()
-        moveTo(7f,3f);lineTo(7f,7f);moveTo(17f,3f);lineTo(17f,7f);moveTo(3f,10f);lineTo(21f,10f)
-        moveTo(8f,15f);lineTo(11f,18f);lineTo(16f,13f)
+    val homework=glyph("Homework") {
+        moveTo(7f,5f);lineTo(5f,5f);quadTo(3f,5f,3f,7f);lineTo(3f,19f);quadTo(3f,21f,5f,21f)
+        lineTo(19f,21f);quadTo(21f,21f,21f,19f);lineTo(21f,7f);quadTo(21f,5f,19f,5f);lineTo(17f,5f)
+        moveTo(7f,3f);lineTo(17f,3f);lineTo(17f,7f);lineTo(7f,7f);close()
+        moveTo(7f,12f);lineTo(17f,12f);moveTo(7f,16f);lineTo(14f,16f)
+    }
+    val classroom=glyph("Classroom") {
+        moveTo(4f,21f);lineTo(4f,3f);lineTo(18f,3f);lineTo(18f,21f);moveTo(2f,21f);lineTo(22f,21f)
+        moveTo(8f,21f);lineTo(8f,7f);lineTo(15f,5f);lineTo(15f,21f);moveTo(12f,13f);lineTo(12.1f,13f)
+    }
+    val map=glyph("Map") {
+        moveTo(3f,6f);lineTo(9f,3f);lineTo(15f,6f);lineTo(21f,3f);lineTo(21f,18f);lineTo(15f,21f);lineTo(9f,18f);lineTo(3f,21f);close()
+        moveTo(9f,3f);lineTo(9f,18f);moveTo(15f,6f);lineTo(15f,21f)
+    }
+    val bus=glyph("Bus") {
+        moveTo(5f,17f);lineTo(5f,6f);quadTo(5f,3f,12f,3f);quadTo(19f,3f,19f,6f);lineTo(19f,17f);close()
+        moveTo(5f,10f);lineTo(19f,10f);moveTo(5f,17f);lineTo(5f,20f);moveTo(19f,17f);lineTo(19f,20f)
+        moveTo(8f,14f);lineTo(8.1f,14f);moveTo(16f,14f);lineTo(16.1f,14f)
     }
     val exchange=glyph("Exchange") {
         moveTo(4f,8f);lineTo(20f,8f);moveTo(16f,4f);lineTo(20f,8f);lineTo(16f,12f)

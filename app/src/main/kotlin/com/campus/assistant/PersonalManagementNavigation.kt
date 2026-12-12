@@ -19,15 +19,14 @@ internal object PersonalManagementNavigation {
         }
     }
     fun initialStack(section:String):List<String> = when(section) {
-        "统一身份认证","教务查询" -> listOf("学校",section)
-        "学校","选择学校","账户" -> listOf(section)
+        "学校","选择学校","账户","统一身份认证","教务查询" -> listOf(section)
         else -> listOf("")
     }
     fun afterSchoolSelection(origin:List<String>,target:String):List<String> {
         val previous=origin.dropLast(1)
         return when {
             !CampusSchools.isSelected(target) -> listOf("选择学校")
-            previous.lastOrNull()=="统一身份认证" -> previous
+            previous.isNotEmpty() -> previous
             else -> listOf("学校")
         }
     }

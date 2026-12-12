@@ -84,7 +84,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("学校") })
         if(schoolFlow) {
             val restored=sectionStack.filter(PersonalManagementNavigation::isSchoolPage)
-            sectionStack=ArrayList(restored.ifEmpty { listOf(if(initialSection=="选择学校") "选择学校" else "学校") })
+            sectionStack=ArrayList(restored.ifEmpty { PersonalManagementNavigation.initialStack(initialSection) })
         } else if(initialSection=="账户") {
             // The personal header opens a standalone account flow and returns to My.
             sectionStack=ArrayList(sectionStack.filter { it=="账户" || it=="隐私政策" }.ifEmpty { listOf("账户") })
@@ -218,7 +218,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
-    val auth={requestStack(listOf("学校","统一身份认证"))}
+    val auth={openSection("统一身份认证")}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
@@ -325,7 +325,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         } else LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
-            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 40.dp else 16.dp,top=safeTop+80.dp,
+            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 35.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(32.dp)
         ) {
@@ -419,14 +419,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 }
                 "学校" -> {
                     item(key="selected-school") {
-                        AccountCard(panel,outline) { SchoolListRow(selectedSchool,ink,showCheck=false) }
-                    }
-                    item(key="school-campus") {
-                        key(selectedSchool.id) {
-                            GeneralChoiceCapsule("常用校区",schoolCampus,availableCampuses,
-                                panel,outline,ink,muted,enabled=hasSchool && !schoolBusy,
-                                emptyLabel=campusLabel,onSelect={vm.campus(it)})
-                        }
+                        SchoolHorizontalIdentity(selectedSchool,ink,muted)
                     }
                     item(key="school-identity") {
                         AccountCard(panel,outline) {
@@ -452,6 +445,13 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                                     Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                                 }
                             }
+                        }
+                    }
+                    item(key="school-campus") {
+                        key(selectedSchool.id) {
+                            GeneralChoiceCapsule("常用校区",schoolCampus,availableCampuses,
+                                panel,outline,ink,muted,enabled=hasSchool && !schoolBusy,
+                                emptyLabel=campusLabel,onSelect={vm.campus(it)})
                         }
                     }
                     item(key="change-school") {
@@ -607,7 +607,23 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 letterIndex[letter]?.let { index -> indexScope.launch { pageListState.scrollToItem(index) } }
             }
             val latestJump by rememberUpdatedState(jump)
-            Column(Modifier.align(Alignment.CenterEnd).padding(end=5.dp,top=safeTop+80.dp,bottom=safeBottom+if(schoolPicker) 100.dp else 24.dp)
+            val indexTop=safeTop+80.dp
+            val indexBottom=safeBottom+if(schoolPicker) 100.dp else 24.dp
+            val currentLetter=pressedLetter
+            if(currentLetter!=null) BoxWithConstraints(Modifier.align(Alignment.CenterEnd)
+                .padding(end=33.dp,top=indexTop,bottom=indexBottom).width(78.dp).fillMaxHeight()) {
+                val bubbleHeight=58.dp
+                val center=maxHeight*((currentLetter-'A'+.5f)/26f)
+                Row(Modifier.offset(y=(center-bubbleHeight/2).coerceIn(0.dp,(maxHeight-bubbleHeight).coerceAtLeast(0.dp)))
+                    .height(bubbleHeight),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(58.dp).campusShadow(CampusElevation.Floating,20.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(ink),contentAlignment=Alignment.Center) {
+                        Text(currentLetter.toString(),fontSize=30.sp,fontWeight=FontWeight.SemiBold,color=bg)
+                    }
+                    Box(Modifier.size(10.dp).graphicsLayer { rotationZ=45f }.background(ink))
+                }
+            }
+            Column(Modifier.align(Alignment.CenterEnd).padding(end=1.dp,top=indexTop,bottom=indexBottom)
                 .width(29.dp).fillMaxHeight()
                 .pointerInput(Unit) {
                     awaitEachGesture {

@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
 
 /** Match the BUPT vector's 88/96 visible diameter inside the 82dp header.
  * The PNG is an alpha mask; crop only fully transparent outer padding. */
-@Composable private fun TustIdentityEmblem(description:String) {
+@Composable private fun TustIdentityEmblem(description:String?,diameter:androidx.compose.ui.unit.Dp=75.17.dp) {
     val resources=LocalContext.current.resources
     val emblem=remember(resources) {
         val bitmap=BitmapFactory.decodeResource(resources,R.drawable.school_emblem_tust,
@@ -88,7 +88,7 @@ import androidx.compose.ui.unit.sp
     }
     Image(emblem,contentDescription=description,
         colorFilter=ColorFilter.tint(Color(0xFF17366A)),
-        modifier=Modifier.size(75.17.dp).clip(CircleShape).drawBehind {
+        modifier=Modifier.size(diameter).clip(CircleShape).drawBehind {
             drawCircle(Color.White,radius=size.minDimension*(43.5f/44f)/2f)
         },contentScale=ContentScale.Fit)
 }
@@ -192,5 +192,25 @@ import androidx.compose.ui.unit.sp
                 Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
             }
         }
+    }
+}
+
+/** Unframed school identifier: equal visible crest diameter and Chinese name only.
+ * Use existing emblem resources and system typography, not an official wordmark. */
+@Composable internal fun SchoolHorizontalIdentity(school:CampusSchool,ink:Color,muted:Color) {
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+        Box(Modifier.size(64.dp),contentAlignment=Alignment.Center) {
+            when(school.id) {
+                "bupt" -> Image(painterResource(R.drawable.school_emblem_bupt),contentDescription=null,
+                    modifier=Modifier.size(64.dp).drawBehind { drawCircle(Color.White,radius=size.minDimension*(43.5f/96f)) },
+                    contentScale=ContentScale.Fit)
+                "tust" -> TustIdentityEmblem(null,58.67.dp)
+                else -> Icon(Icons.Default.Home,null,tint=muted,modifier=Modifier.size(40.dp))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(school.name,Modifier.widthIn(max=232.dp).weight(1f,fill=false),
+            fontSize=24.sp,lineHeight=30.sp,fontWeight=FontWeight.SemiBold,color=ink)
     }
 }
