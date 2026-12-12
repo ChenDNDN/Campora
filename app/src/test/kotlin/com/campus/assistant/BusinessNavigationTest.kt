@@ -5,7 +5,10 @@ class BusinessNavigationTest {
     @Test fun routesAreUniqueAndShortcutsResolve() {
         assertEquals(BusinessNavigation.destinations.size,BusinessNavigation.destinations.map { it.route }.toSet().size)
         assertTrue(BusinessNavigation.shortcuts.all { BusinessNavigation.isInternal(it) })
-        assertEquals(setOf("home","schedule","services"),BusinessNavigation.tabs.map { it.route }.toSet())
+        assertTrue(BusinessNavigation.isTab("my"))
+        assertTrue(BusinessNavigation.isInternal("my"))
+        assertEquals(BusinessNavigation.tabs.map { it.route },destinations.map { it.route })
+        assertEquals(setOf("home","schedule","services","my"),BusinessNavigation.tabs.map { it.route }.toSet())
         assertTrue(BusinessNavigation.groups.flatMap { it.entries }.all { it.url!=null || BusinessNavigation.isInternal(it.route) })
     }
     @Test fun removedGlobalSearchAndExternalRoutes() {

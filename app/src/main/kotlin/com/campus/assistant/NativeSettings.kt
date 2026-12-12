@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.semantics.Role
@@ -68,9 +69,13 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
-    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true
+    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String=""
 ) {
-    var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
+    var sectionStack by rememberSaveable(initialSection) { mutableStateOf(when(initialSection) {
+        "教务查询" -> arrayListOf("","学校","教务查询")
+        "账户","学校","选择学校" -> arrayListOf("",initialSection)
+        else -> arrayListOf("")
+    }) }
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
         if(sectionStack.any { it=="学校统一身份认证" || it=="实时教务查询" }) {
@@ -813,9 +818,13 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
     val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,
         animationSpec=tween(180,easing=FastOutSlowInEasing),label="choice chevron")
+    val triggerSource=rememberCampusPressSource()
+    val triggerPressed by triggerSource.collectIsPressedAsState()
+    val shade=(if(LocalCampusDark.current) Color.White else Color.Black).copy(alpha=.10f)
     Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
-            .campusClickable(enabled=selectable,role=Role.Button) { menu.targetState=!menu.targetState }
+            .background(if(triggerPressed && selectable) shade else Color.Transparent)
+            .clickable(enabled=selectable,role=Role.Button,interactionSource=triggerSource,indication=null) { menu.targetState=!menu.targetState }
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
             verticalAlignment=Alignment.CenterVertically) {
             Text(label,Modifier.weight(1f),fontSize=16.sp,color=ink)
@@ -826,13 +835,19 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 tint=muted,modifier=Modifier.size(20.dp).graphicsLayer { rotationZ=angle })
         }
         CampusOverflowMenu(menu,belowTrigger=true,menuWidth=196.dp) {
-            Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
-                options.forEach { (id,title) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min=46.dp)
-                        .campusClickable(enabled=selectable,role=Role.Button) {
+            Column(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index,(id,title) ->
+                    val source=rememberCampusPressSource()
+                    val pressed by source.collectIsPressedAsState()
+                    val top=if(index==0) 6.dp else 0.dp
+                    val bottom=if(index==options.lastIndex) 6.dp else 0.dp
+                    val interactive=selectable && menu.targetState && menu.isIdle
+                    Row(Modifier.fillMaxWidth().heightIn(min=46.dp+top+bottom)
+                        .background(if(pressed && interactive) shade else Color.Transparent)
+                        .clickable(enabled=interactive,role=Role.Button,interactionSource=source,indication=null) {
                             menu.targetState=false
                             if(id!=selected) onSelect(id)
-                        }.padding(horizontal=20.dp,vertical=10.dp),
+                        }.padding(top=top,bottom=bottom).padding(horizontal=20.dp,vertical=10.dp),
                         verticalAlignment=Alignment.CenterVertically) {
                         Text(title,Modifier.weight(1f),fontSize=16.sp,color=ink)
                         if(id==selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(20.dp))

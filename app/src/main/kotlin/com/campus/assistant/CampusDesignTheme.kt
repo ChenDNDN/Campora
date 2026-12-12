@@ -62,7 +62,8 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     val items=remember { listOf(
         GlasmioTabItem("home","首页",SfSymbol.House),
         GlasmioTabItem("schedule","课程表",SfSymbol.SquareStack),
-        GlasmioTabItem("services","更多",SfSymbol.Ellipsis)
+        GlasmioTabItem("services","更多",SfSymbol.Ellipsis),
+        GlasmioTabItem("my","我的",SfSymbol.PersonFilled)
     ) }
     val feedback=rememberCampusTapFeedback()
     val expanded=remember { mutableFloatStateOf(0f) }
@@ -71,6 +72,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
             "house","house.fill" -> ClassicTabVectors.get("home")
             "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule")
             "ellipsis" -> ClassicTabVectors.get("services")
+            "person","person.fill" -> ClassicTabVectors.get("my")
             else -> null
         }
     } }

@@ -1,3 +1,10 @@
+# 1.1.7 (versionCode 53)
+
+- Replace the legacy blur/gesture drawer with a blank 80%-width push drawer: the full-size page moves right, the exposed 20% is dimmed with a gray scrim. Open only from the top-left button. Close by left swipe, scrim tap or system back. Remove legacy drawer render/gesture code; do not intercept horizontal swipes when closed.
+- Add a fourth independent "我的" tab to classic and Liquid Glass navigation, including a real account summary, school/campus verification, academic connection and personal tools, with shortcuts to existing settings pages.
+- Make settings choice capsule and popup rows use a full-width clipped press highlight, including first/last padding.
+- Add push-drawer geometry and navigation coverage; keep fixed signing and optimized CI. 1.1.6 CI succeeded. 1.1.7 CI and device motion verification pending.
+
 # 1.1.6 (versionCode 52)
 
 - Fill missing haptic interaction sources for authentication, QQ account, and academic buttons; bridge Glasmio tab selection to the app preference.

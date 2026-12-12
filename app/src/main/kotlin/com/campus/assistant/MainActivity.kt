@@ -19,13 +19,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.drawscope.scale
 import android.net.Uri
 import android.os.Bundle
-import androidx.compose.ui.geometry.Rect
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
@@ -34,16 +31,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animate
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
@@ -74,6 +67,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -213,22 +209,25 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
-    var glassBounds by remember { mutableStateOf<Rect?>(null) }
+    val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
+    val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberNavController()
     val scheduleNav=rememberNavController()
     val moreNav=rememberNavController()
-    val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; else->homeNav }
+    val myNav=rememberNavController()
+    val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; "my"->myNav; else->homeNav }
     val entry=key(activeTab) { nav.currentBackStackEntryAsState().value }
     val route=entry?.destination?.route ?: activeTab
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val drawerWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.coerceAtLeast(1f)
-    var drawerProgress by rememberSaveable { mutableStateOf(0f) }
+    var drawerOpen by rememberSaveable { mutableStateOf(false) }
+    var drawerProgress by remember { mutableFloatStateOf(if(drawerOpen) 1f else 0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsTarget by rememberSaveable { mutableStateOf("") }
     val settingsVisibility=remember { MutableTransitionState(settingsOpen) }
     settingsVisibility.targetState=settingsOpen
     val settingsShowing=settingsOpen
@@ -237,13 +236,14 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     scannerVisibility.targetState=scannerOpen
     val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
-    fun settleDrawer(open:Boolean,velocity:Float=0f) {
+    fun settleDrawer(open:Boolean) {
+        if(!open && !drawerOpen && drawerProgress==0f) return
         drawerAnimation?.cancel()
+        drawerOpen=open
         if(open) { focusManager.clearFocus(); keyboard?.hide() }
         drawerAnimation=scope.launch {
             animate(initialValue=drawerProgress,targetValue=if(open) 1f else 0f,
-                initialVelocity=velocity/drawerWidthPx,
-                animationSpec=spring(dampingRatio=0.85f,stiffness=440f)) { value,_ ->
+                animationSpec=tween(270,easing=FastOutSlowInEasing)) { value,_ ->
                 drawerProgress=value.coerceIn(0f,1f)
             }
             drawerProgress=if(open) 1f else 0f
@@ -261,10 +261,14 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             scannerOpen=true
             return
         }
-        if(key=="settings") {
-            // Keep the drawer underneath the settings overlay. No intermediate home frame.
-            drawerAnimation?.cancel()
-            if(drawerProgress>0.5f) drawerProgress=1f
+        if(key=="settings" || key.startsWith("settings/")) {
+            settleDrawer(false)
+            settingsTarget=when(key) {
+                "settings/account" -> "账户"
+                "settings/school" -> if(CampusSchools.isSelected(school.id)) "学校" else "选择学校"
+                "settings/academic" -> if(school.id=="bupt") "教务查询" else "学校"
+                else -> ""
+            }
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -284,12 +288,6 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         keyboard?.hide()
         activeTab=key
     }
-    fun goFromDrawer(key:String) {
-        if(BusinessNavigation.isTab(key)) {
-            switchTab(key)
-            settleDrawer(false)
-        } else go(key)
-    }
     fun exitSettings() {
         focusManager.clearFocus()
         keyboard?.hide()
@@ -298,67 +296,18 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
     CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
-        val settleLatest by rememberUpdatedState<(Boolean,Float)->Unit>({ open,velocity -> settleDrawer(open,velocity) })
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-             .pointerInput(settingsShowing,scannerShowing,drawerWidthPx,glassMode) {
-                if(!settingsShowing && !scannerShowing) awaitEachGesture {
-                    val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                    // This ancestor observes Initial before descendants. Reserve the entire
-                    // glass capsule for its own gesture, but only while the drawer is closed.
-                    if(glassMode && drawerProgress==0f && glassBounds?.contains(down.position)==true) return@awaitEachGesture
-                    val tracker=VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis,down.position)
-                    val startProgress=drawerProgress
-                    var totalX=0f
-                    var totalY=0f
-                    var axis=DrawerGestureAxis.UNDECIDED
-                    var previous=down.position
-                    while(true) {
-                        val event=awaitPointerEvent(PointerEventPass.Initial)
-                        val change=event.changes.firstOrNull { it.id==down.id } ?: break
-                        if(!change.pressed) {
-                            if(axis==DrawerGestureAxis.HORIZONTAL) {
-                                change.consume()
-                                val velocity=tracker.calculateVelocity().x
-                                val open=when {
-                                    velocity>600f -> true
-                                    velocity < -600f -> false
-                                    else -> drawerProgress>=0.5f
-                                }
-                                settleLatest(open,velocity)
-                            }
-                            break
-                        }
-                        if(event.changes.count { it.pressed }>1) {
-                            if(axis==DrawerGestureAxis.HORIZONTAL) settleLatest(startProgress>=0.5f,0f)
-                            break
-                        }
-                        val delta=change.position-previous
-                        previous=change.position
-                        tracker.addPosition(change.uptimeMillis,change.position)
-                        totalX+=delta.x
-                        totalY+=delta.y
-                        if(axis==DrawerGestureAxis.UNDECIDED) {
-                            axis=resolveDrawerGesture(totalX,totalY,viewConfiguration.touchSlop,startProgress)
-                            if(axis==DrawerGestureAxis.HORIZONTAL) {
-                                drawerAnimation?.cancel()
-                                focusManager.clearFocus()
-                                keyboard?.hide()
-                                drawerProgress=(startProgress+totalX/drawerWidthPx).coerceIn(0f,1f)
-                                change.consume()
-                                continue
-                            }
-                        }
-                        if(axis==DrawerGestureAxis.HORIZONTAL) {
-                            drawerProgress=(drawerProgress+delta.x/drawerWidthPx).coerceIn(0f,1f)
-                            change.consume()
-                        }
-                        // Vertical or rejected gestures never become horizontal during this touch.
-                    }
-                }
-            }) {
+        val drawerVisible=drawerOpen || menuProgress>0f
+        val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
+        val tapFeedback=rememberCampusTapFeedback()
+        Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
+            // The empty panel enters from the left at exactly the same speed as the page.
+            if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
+                .graphicsLayer { translationX=-size.width*(1f-menuProgress) }
+                .background(MaterialTheme.colorScheme.surface))
+            Box(Modifier.fillMaxSize().graphicsLayer { translationX=size.width*PushDrawerMotion.fraction*menuProgress }
+                .then(if(drawerVisible) Modifier.clearAndSetSemantics { } else Modifier)) {
             Scaffold(
-                modifier=Modifier.fillMaxSize().drawerBackdropBlur { drawerProgress },
+                modifier=Modifier.fillMaxSize(),
                 containerColor=MaterialTheme.colorScheme.background,
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
@@ -370,7 +319,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
                 // Keep every tab's NavHost and measured content alive. Switching
                 // only changes placement; no empty host or new blur layer is exposed.
-                val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav)
+                val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding()
                         .background(MaterialTheme.colorScheme.background)
@@ -392,6 +341,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("map") { CampusMap(reference,campus) }
                     campusPage("bus") { Bus(reference,campus,::open) }
                     campusPage("services") { MorePage({ goLatest(it) }) }
+                    campusPage("my") { MyPage(qqState.profile,school,schoolIdentity,schoolCampus,mobile.connected,{ goLatest(it) }) }
                     campusPage("weather") { Weather(data,campus) }
                     campusPage("notices") { Notices(reference,::open) }
                     BusinessNavigation.groups.forEach { group ->
@@ -419,22 +369,48 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     },overlay={
                     CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        CampusBottomNav(activeTab,design,{ glassBounds=it }) { key ->
+                        CampusBottomNav(activeTab,design) { key ->
                             if(key!=activeTab) switchTab(key)
                             else if(route!=key) nav.popBackStack(key,inclusive=false)
                         }
                     }
                     })
                 })
-            if(menuProgress>0f) CampusGlassMenu(progress=menuProgress,onGo=::goFromDrawer,onClose={settleDrawer(false)})
+                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Gray.copy(alpha=.52f*menuProgress)))
+            }
+            // No pointer observer exists when closed: course-table swipes and system gestures
+            // never open this drawer. While visible, this overlay owns input instead of the page.
+            if(drawerVisible) Box(Modifier.fillMaxSize()
+                .pointerInput(drawerOpen) {
+                    detectTapGestures { point ->
+                        if(point.x>=size.width*PushDrawerMotion.fraction*drawerProgress) {
+                            tapFeedback()
+                            settleLatest(false)
+                        }
+                    }
+                }
+                .pointerInput(drawerOpen) {
+                    if(drawerOpen) detectHorizontalDragGestures(
+                        onDragStart={ drawerAnimation?.cancel() },
+                        onDragCancel={ settleLatest(true) },
+                        onDragEnd={ settleLatest(!PushDrawerMotion.shouldClose(drawerProgress)) },
+                        onHorizontalDrag={ change,delta ->
+                            change.consume()
+                            drawerProgress=PushDrawerMotion.drag(drawerProgress,delta,size.width.toFloat())
+                        }
+                    )
+                }.clearAndSetSemantics {
+                    contentDescription="侧栏已打开"
+                    onClick(label="关闭侧栏") { settleLatest(false);true }
+                })
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsShowing && !scannerShowing && menuProgress==0f) {
+            BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
                 else if(activeTab!="home") switchTab("home")
                 else activity?.moveTaskToBack(true)
             }
-            BackHandler(enabled=menuProgress>0f && !settingsShowing && !scannerShowing) { settleDrawer(false) }
+            BackHandler(enabled=drawerVisible && !settingsShowing && !scannerShowing) { settleDrawer(false) }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
             AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize(),
                 enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
@@ -445,7 +421,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }) {
                     NativeSettings(data,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing)
+                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing,initialSection=settingsTarget)
                 }
             }
                 if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
@@ -683,6 +659,47 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
 @Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
 @Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
+/** First personal-tab version, using existing account and school state rather than mock data. */
+@Composable private fun MyPage(profile:QqProfile?,school:CampusSchool,identity:SchoolIdentity?,campus:String,academicConnected:Boolean,go:(String)->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    val verified=identity?.takeIf { it.schoolId==school.id }
+    Page {
+        item { Heading("我的") }
+        item { Panel {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).campusClickable { go("settings/account") }
+                .padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(50)).background(scheme.background),contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.Person,null,Modifier.size(34.dp),tint=scheme.onSurfaceVariant)
+                    profile?.avatar?.let { AsyncImage(model=it,contentDescription="账户头像",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "登录账户",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+                    Text(if(profile==null) "登录并管理你的应用账户" else "QQ 账户 · 本机登录",fontSize=13.sp,color=scheme.onSurfaceVariant)
+                }
+                Icon(Icons.Default.KeyboardArrowRight,"账户",tint=scheme.onSurfaceVariant)
+            }
+        } }
+        item { Panel {
+            Line(if(CampusSchools.isSelected(school.id)) school.name else "选择学校",
+                listOf(school.campuses.firstOrNull { it.first==campus }?.second.orEmpty(),if(verified!=null) "已认证" else "未认证")
+                    .filter { it.isNotBlank() }.joinToString(" · "),{go("settings/school")})
+            if(verified!=null) Text(verified.name,fontSize=15.sp,color=scheme.onSurfaceVariant)
+            if(school.id=="bupt") {
+                HorizontalDivider()
+                Line("教务查询",if(academicConnected) "已连接" else "未连接",{go("settings/academic")})
+            }
+        } }
+        item { Text("个人功能",fontSize=15.sp,color=scheme.onSurfaceVariant,modifier=Modifier.padding(start=4.dp)) }
+        item { Panel {
+            listOf("tasks" to "个人任务","materials" to "学习资料","reservations" to "自习计划","posts" to "失物招领与二手交易").forEachIndexed { index,(route,label) ->
+                if(index>0) HorizontalDivider()
+                Line(label,action={go(route)})
+            }
+        } }
+        item { Panel { Line("设置",action={go("settings")}) } }
+    }
+}
 @Composable private fun MorePage(go:(String)->Unit)=Page {
     item { Heading("更多","全部校园业务") }
     items(BusinessNavigation.groups,key={it.route}) { group ->

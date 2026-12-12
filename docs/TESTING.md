@@ -1,3 +1,11 @@
+# 1.1.7 current drawer/navigation acceptance (supersedes earlier drawer notes)
+
+- Closed: horizontal swipe on any page, including timetable, does not open the drawer. Tap the upper-left menu button to open.
+- Open: empty panel occupies 80% of the window, the original full-size page translates right and the visible 20% is gray-dimmed; it is not rescaled. Left swipe closes; tap the dimmed page or system Back closes without activating a page item. Blank panel taps do not open anything. Confirm continuous motion and no underlying scroll.
+- Confirm four independent tab roots in both classic and Liquid Glass modes, including return to the My tab after using its shortcuts. Verify actual QQ profile and selected-school data, no simulated identity.
+- Check entire trigger press overlay plus first/middle/last popup choice rows (including rounded top/bottom edges), in light and dark mode. No dead stripes.
+- Device checks are not marked passed until performed. Older notes below document historical versions.
+
 # 测试
 
 ## 自动化

@@ -4,7 +4,7 @@ internal data class BusinessDestination(val route:String,val title:String,val ke
 internal data class BusinessGroup(val route:String,val title:String,val entries:List<BusinessDestination>)
 
 internal object BusinessNavigation {
-    val tabs=listOf(BusinessDestination("home","主页","首页"),BusinessDestination("schedule","课程表","课表"),BusinessDestination("services","更多","全部功能"))
+    val tabs=listOf(BusinessDestination("home","主页","首页"),BusinessDestination("schedule","课程表","课表"),BusinessDestination("services","更多","全部功能"),BusinessDestination("my","我的","账户 个人"))
     val groups=listOf(
         BusinessGroup("learning","教务学习",listOf(
             tabs[1],BusinessDestination("grades","成绩查询","绩点 GPA"),BusinessDestination("exams","考试安排","考试"),BusinessDestination("assignments","学校作业","待办 作业"),
@@ -25,7 +25,6 @@ internal object BusinessNavigation {
     val destinations=(tabs+groups.map { BusinessDestination(it.route,it.title) }+entries).distinctBy { it.route }
     val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置")
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices","personal")
-    val drawerGroups=listOf("教务学习" to shortcuts.take(4),"校园生活" to listOf("map","bus","notices"),"个人中心" to listOf("personal"))
     fun external(route:String):String?=entries.firstOrNull { it.route==route }?.url
     fun isTab(route:String)=tabs.any { it.route==route }
     fun isInternal(route:String)=route.startsWith("course/") || destinations.any { it.route==route && it.url==null }

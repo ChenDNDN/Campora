@@ -34,7 +34,8 @@ internal data class BottomDestination(val route:String,val label:String)
 internal val destinations = listOf(
     BottomDestination("home","首页"),
     BottomDestination("schedule","课程表"),
-    BottomDestination("services","更多")
+    BottomDestination("services","更多"),
+    BottomDestination("my","我的")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,7 +74,7 @@ internal val destinations = listOf(
             val pill=selectedColor.copy(alpha=if(active) opacity.coerceIn(0f,1f) else 0f)
             Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                 Box(
-                    Modifier.width(74.dp).height(48.dp)
+                    Modifier.widthIn(max=74.dp).fillMaxWidth(.95f).height(48.dp)
                         .clip(RoundedCornerShape(50))
                         .background(pill)
                         .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})
@@ -122,6 +123,18 @@ internal val destinations = listOf(
                     drawLine(ink,Offset(5f,9.5f),Offset(19f,9.5f),1.5f,StrokeCap.Round)
                     for(x in listOf(7.5f,12f,16.5f)) for(y in listOf(13f,17f))
                         drawRoundRect(ink,Offset(x-1.25f,y-1.1f),Size(2.5f,2.2f),CornerRadius(0.5f,0.5f))
+                }
+                "my" -> {
+                    val head=Offset(12f,7.2f)
+                    if(selected) drawCircle(color,3.8f,head) else drawCircle(color,3.8f,head,style=stroke)
+                    val body=Path().apply {
+                        moveTo(3.8f,20.2f);lineTo(3.8f,18.8f)
+                        cubicTo(3.8f,12.7f,20.2f,12.7f,20.2f,18.8f)
+                        lineTo(20.2f,20.2f);quadraticBezierTo(20.2f,21.2f,19.2f,21.2f)
+                        lineTo(4.8f,21.2f);quadraticBezierTo(3.8f,21.2f,3.8f,20.2f);close()
+                    }
+                    if(selected) drawPath(body,color)
+                    drawPath(body,color,style=stroke)
                 }
                 else -> {
                     for(x in listOf(6.8f,17.2f)) for(y in listOf(6.8f,17.2f))

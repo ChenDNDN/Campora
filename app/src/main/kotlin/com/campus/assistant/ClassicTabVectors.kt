@@ -38,6 +38,17 @@ internal object ClassicTabVectors {
                     }
                     outline(2f) { moveTo(8f,2.5f);lineTo(8f,6.5f);moveTo(16f,2.5f);lineTo(16f,6.5f) }
                 }
+                "my" -> {
+                    outline {
+                        moveTo(15.8f,7.2f)
+                        curveTo(15.8f,9.3f,14.1f,11f,12f,11f);curveTo(9.9f,11f,8.2f,9.3f,8.2f,7.2f)
+                        curveTo(8.2f,5.1f,9.9f,3.4f,12f,3.4f);curveTo(14.1f,3.4f,15.8f,5.1f,15.8f,7.2f);close()
+                        moveTo(3.8f,20.2f);lineTo(3.8f,18.8f)
+                        curveTo(3.8f,12.7f,20.2f,12.7f,20.2f,18.8f)
+                        lineTo(20.2f,20.2f);quadTo(20.2f,21.2f,19.2f,21.2f)
+                        lineTo(4.8f,21.2f);quadTo(3.8f,21.2f,3.8f,20.2f);close()
+                    }
+                }
                 else -> path(stroke=ink,
                     strokeLineWidth=1.9f) {
                     for(x in listOf(6.8f,17.2f)) for(y in listOf(6.8f,17.2f)) {
