@@ -43,6 +43,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Job
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.size.Size
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
@@ -261,14 +268,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             scannerOpen=true
             return
         }
-        if(key=="settings" || key.startsWith("settings/")) {
+        val managementSection=PersonalManagementNavigation.section(key,school.id)
+        if(managementSection!=null) {
             settleDrawer(false)
-            settingsTarget=when(key) {
-                "settings/account" -> "账户"
-                "settings/school" -> if(CampusSchools.isSelected(school.id)) "学校" else "选择学校"
-                "settings/academic" -> if(school.id=="bupt") "教务查询" else "学校"
-                else -> ""
-            }
+            settingsTarget=managementSection
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -341,7 +344,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("map") { CampusMap(reference,campus) }
                     campusPage("bus") { Bus(reference,campus,::open) }
                     campusPage("services") { MorePage({ goLatest(it) }) }
-                    campusPage("my") { MyPage(qqState.profile,school,schoolIdentity,schoolCampus,mobile.connected,{ goLatest(it) }) }
+                    campusPage("my") { MyPage(qqState.profile,school,schoolIdentity,schoolCampus,mobile.connected && mobile.account==schoolIdentity?.studentId,{ goLatest(it) }) }
                     campusPage("weather") { Weather(data,campus) }
                     campusPage("notices") { Notices(reference,::open) }
                     BusinessNavigation.groups.forEach { group ->
@@ -456,7 +459,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel {
     val live=s?.optBoolean("mobileLive")==true
     Text(if(live) "学校移动教务 · 已查询" else if(s==null) "尚未获取数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold)
-    Text(if(s==null) "北邮用户可在设置 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
+    Text(if(s==null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
     if(!live) portals[route]?.let { External(it,open=open) }
 } }
 private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
@@ -659,46 +662,133 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
 @Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
 @Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
-/** First personal-tab version, using existing account and school state rather than mock data. */
+/** Personal center: one unframed identity header, aligned grouped rows, no decorative badges. */
 @Composable private fun MyPage(profile:QqProfile?,school:CampusSchool,identity:SchoolIdentity?,campus:String,academicConnected:Boolean,go:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
-    val verified=identity?.takeIf { it.schoolId==school.id }
+    val dark=LocalCampusDark.current
+    val context=LocalContext.current
+    val selected=CampusSchools.isSelected(school.id)
+    val verified=selected && identity?.schoolId==school.id
+    val campusName=school.campuses.firstOrNull { it.first==campus }?.second.orEmpty()
+    val success=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val muted=scheme.onSurfaceVariant
+    val avatarModel=remember(context,profile?.avatar) {
+        profile?.avatar?.let { url ->
+            ImageRequest.Builder(context).data(url).size(Size.ORIGINAL)
+                .diskCachePolicy(CachePolicy.DISABLED).memoryCachePolicy(CachePolicy.DISABLED).build()
+        }
+    }
     Page {
-        item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .campusClickable(role=Role.Button) { go("settings/account") }
-                .padding(horizontal=4.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp).clip(RoundedCornerShape(50)).background(scheme.background),contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Person,null,Modifier.size(34.dp),tint=scheme.onSurfaceVariant)
-                    profile?.avatar?.let { AsyncImage(model=it,contentDescription="账户头像",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
+        item(key="my-account-header") {
+            Row(Modifier.fillMaxWidth().campusProfileClickable { go("settings/account") }
+                .padding(start=4.dp,end=4.dp,top=10.dp,bottom=18.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(50))
+                    .background(if(dark) CampusPalette.darkControl else Color(0xFFEDEDEF)),
+                    contentAlignment=Alignment.Center) {
+                    Icon(SettingsGlyphs.account,null,Modifier.size(32.dp),tint=muted)
+                    if(avatarModel!=null) AsyncImage(model=avatarModel,contentDescription="账户头像",
+                        modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "登录账户",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
-                    Text(if(profile==null) "登录并管理你的应用账户" else "QQ 账户 · 本机登录",fontSize=13.sp,color=scheme.onSurfaceVariant)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "登录账户",
+                        fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface,
+                        maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(if(profile==null) "登录并管理你的应用账户" else "QQ 账户",
+                        fontSize=14.sp,lineHeight=19.sp,color=muted)
                 }
             }
         }
-        item { Panel {
-            Line(if(CampusSchools.isSelected(school.id)) school.name else "选择学校",
-                listOf(school.campuses.firstOrNull { it.first==campus }?.second.orEmpty(),if(verified!=null) "已认证" else "未认证")
-                    .filter { it.isNotBlank() }.joinToString(" · "),{go("settings/school")})
-            if(verified!=null) Text(verified.name,fontSize=15.sp,color=scheme.onSurfaceVariant)
-            if(school.id=="bupt") {
-                HorizontalDivider()
-                Line("教务查询",if(academicConnected) "已连接" else "未连接",{go("settings/academic")})
+        item(key="my-school-group") {
+            MyGroup {
+                MyRow(SettingsGlyphs.campus,if(selected) school.name else "选择学校",
+                    subtitle=if(selected) campusName.ifBlank { "未选择常用校区" } else "管理校园身份与教务服务",
+                    large=true,onClick={go("my/school")})
+                if(selected) {
+                    MyRowDivider()
+                    MyRow(SettingsGlyphs.shield,"统一身份认证",
+                        status=if(verified) "已认证" else "未认证",statusColor=if(verified) success else muted,
+                        chevron=false,onClick={go("my/auth")})
+                    if(school.id=="bupt") {
+                        MyRowDivider()
+                        MyRow(SettingsGlyphs.academic,"教务查询",
+                            status=if(academicConnected) "已连接" else "未连接",statusColor=muted,
+                            chevron=false,onClick={go("my/academic")})
+                    }
+                }
             }
-        } }
-        item { Text("个人功能",fontSize=15.sp,color=scheme.onSurfaceVariant,modifier=Modifier.padding(start=4.dp)) }
-        item { Panel {
-            listOf("tasks" to "个人任务","materials" to "学习资料","reservations" to "自习计划","posts" to "失物招领与二手交易").forEachIndexed { index,(route,label) ->
-                if(index>0) HorizontalDivider()
-                Line(label,action={go(route)})
+        }
+        item(key="my-tools-group") {
+            Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text("个人功能",Modifier.padding(start=16.dp,top=10.dp),fontSize=13.sp,
+                    fontWeight=FontWeight.Medium,color=muted)
+                MyGroup {
+                    MyRow(SettingsGlyphs.tasks,"个人任务",onClick={go("tasks")})
+                    MyRowDivider()
+                    MyRow(SettingsGlyphs.folder,"学习资料",onClick={go("materials")})
+                    MyRowDivider()
+                    MyRow(SettingsGlyphs.study,"自习计划",onClick={go("reservations")})
+                    MyRowDivider()
+                    MyRow(SettingsGlyphs.exchange,"失物招领与二手交易",onClick={go("posts")})
+                }
             }
-        } }
-        item { Panel { Line("设置",action={go("settings")}) } }
+        }
+        item(key="my-settings") {
+            Box(Modifier.padding(top=8.dp,bottom=6.dp)) {
+                MyGroup { MyRow(Icons.Outlined.Settings,"设置",onClick={go("settings")}) }
+            }
+        }
     }
 }
+
+/** A common shape and shared icon/text guides for every group; no inset press dead zones. */
+@Composable private fun MyGroup(content:@Composable ColumnScope.()->Unit) {
+    val dark=LocalCampusDark.current
+    val shape=RoundedCornerShape(24.dp)
+    val fill=if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)
+    val outline=if(dark) Color(0xFF343434) else Color(0xFFEEEEF0)
+    Column(Modifier.fillMaxWidth().clip(shape).background(fill).border(.5.dp,outline,shape),content=content)
+}
+
+@Composable private fun MyRowDivider() {
+    val dark=LocalCampusDark.current
+    HorizontalDivider(Modifier.padding(start=54.dp,end=16.dp),thickness=.5.dp,
+        color=if(dark) Color(0xFF3C3C3C) else Color(0xFFDDDEE1))
+}
+
+@Composable private fun MyRow(icon:ImageVector,label:String,subtitle:String="",status:String="",
+    statusColor:Color=MaterialTheme.colorScheme.onSurfaceVariant,large:Boolean=false,chevron:Boolean=true,onClick:()->Unit) {
+    val dark=LocalCampusDark.current
+    val scheme=MaterialTheme.colorScheme
+    val source=rememberCampusPressSource()
+    val pressed by source.collectIsPressedAsState()
+    val shade=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.065f)
+    Row(Modifier.fillMaxWidth().heightIn(min=if(large) 74.dp else 56.dp)
+        .background(if(pressed) shade else Color.Transparent)
+        .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick)
+        .padding(horizontal=16.dp,vertical=if(large) 14.dp else 12.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp),contentAlignment=Alignment.Center) {
+            Icon(icon,null,tint=scheme.onSurface,modifier=Modifier.size(23.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(label,fontSize=16.sp,lineHeight=21.sp,
+                fontWeight=if(large) FontWeight.SemiBold else FontWeight.Normal,color=scheme.onSurface)
+            if(subtitle.isNotBlank()) Text(subtitle,fontSize=13.sp,lineHeight=17.sp,color=scheme.onSurfaceVariant)
+        }
+        if(status.isNotBlank()) {
+            Spacer(Modifier.width(10.dp))
+            Text(status,fontSize=13.sp,color=statusColor)
+        }
+        if(chevron) {
+            Spacer(Modifier.width(10.dp))
+            Icon(Icons.Default.KeyboardArrowRight,null,tint=scheme.onSurfaceVariant.copy(alpha=.65f),modifier=Modifier.size(20.dp))
+        }
+    }
+}
+
 @Composable private fun MorePage(go:(String)->Unit)=Page {
     item { Heading("更多","全部校园业务") }
     items(BusinessNavigation.groups,key={it.route}) { group ->

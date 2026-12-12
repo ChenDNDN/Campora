@@ -41,3 +41,8 @@ internal val LocalCampusHaptics = staticCompositionLocalOf { true }
     val view by rememberUpdatedState(LocalView.current)
     return remember { { if(enabled) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);Unit } }
 }
+
+/** The profile header has haptics and accessibility but no visual press layer. */
+@Composable internal fun Modifier.campusProfileClickable(onClick:()->Unit):Modifier = clickable(
+    interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick=onClick
+)

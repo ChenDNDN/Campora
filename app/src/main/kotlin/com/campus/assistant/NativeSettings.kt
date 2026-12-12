@@ -71,11 +71,9 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String=""
 ) {
-    var sectionStack by rememberSaveable(initialSection) { mutableStateOf(when(initialSection) {
-        "教务查询" -> arrayListOf("","学校","教务查询")
-        "账户","学校","选择学校" -> arrayListOf("",initialSection)
-        else -> arrayListOf("")
-    }) }
+    // School management is now a separate personal-tab flow, not a child of Settings.
+    val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
+    var sectionStack by rememberSaveable(initialSection) { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(initialSection))) }
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
         if(sectionStack.any { it=="学校统一身份认证" || it=="实时教务查询" }) {
@@ -83,7 +81,17 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             sectionStack=ArrayList(if(migrated.getOrNull(1)=="统一身份认证") listOf("","学校")+migrated.drop(1) else migrated)
         }
         if(sectionStack.any { it=="隐私说明" }) sectionStack=ArrayList(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
-        if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("","学校") })
+        if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("学校") })
+        if(schoolFlow) {
+            val restored=sectionStack.filter(PersonalManagementNavigation::isSchoolPage)
+            sectionStack=ArrayList(restored.ifEmpty { listOf(if(initialSection=="选择学校") "选择学校" else "学校") })
+        } else if(initialSection=="账户") {
+            // The personal header opens a standalone account flow and returns to My.
+            sectionStack=ArrayList(sectionStack.filter { it=="账户" || it=="隐私政策" }.ifEmpty { listOf("账户") })
+        } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
+            // A restored legacy Settings stack must not expose the removed school entry.
+            sectionStack=arrayListOf("")
+        }
     }
     val section=sectionStack.last()
     var pendingStack by remember { mutableStateOf<List<String>?>(null) }
@@ -210,7 +218,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
-    val auth={requestStack(listOf("","学校","统一身份认证"))}
+    val auth={requestStack(listOf("学校","统一身份认证"))}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
@@ -233,12 +241,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         vm.selectSchool(target,confirmed,onDone={
             // Back cancels the picker UI; a late write must not reopen it.
             if(sectionStack.toList()==originStack) {
-                val returnStack=originStack.dropLast(1)
-                requestStack(when {
-                    returnStack.lastOrNull()=="统一身份认证" -> returnStack
-                    CampusSchools.isSelected(target) -> listOf("","学校")
-                    else -> listOf("")
-                })
+                requestStack(PersonalManagementNavigation.afterSchoolSelection(originStack,target))
             }
         })
     }
@@ -250,9 +253,6 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
-        listOf(
-            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="切换学校 选择学校 常用校区 统一身份认证 学工号 学号 姓名 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()}
-        ),
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}

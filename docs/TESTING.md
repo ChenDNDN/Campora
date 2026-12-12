@@ -1,3 +1,9 @@
+# 1.1.9 personal center acceptance
+
+- My tab: no title, no account-row surface or arrow, no visual press layer; tap the avatar or text to open account, with the existing haptic setting respected. Long names, large system font, small display width, and a missing avatar should remain usable.
+- School group: true selected school/campus, explicit identity status, BUPT-only academic connection row. Unselected school exposes only the chooser. School settings are no longer discoverable from Settings/search. Back from school root or account returns to My; auth/academic first return to the school root. School switch from auth preserves auth destination; cancelling school selection does not expose a false identity.
+- Confirm aligned glyphs/labels/dividers, stable rounded group contours and full-row press coverage in light/dark and both navigation styles. Real device acceptance is not yet marked passed.
+
 # 1.1.7 current drawer/navigation acceptance (supersedes earlier drawer notes)
 
 - Closed: horizontal swipe on any page, including timetable, does not open the drawer. Tap the upper-left menu button to open.

@@ -1,3 +1,10 @@
+# 1.1.9 (versionCode 55)
+
+- Implement the selected Apple-inspired personal center: unframed, no-title account header without visual press indication; grouped neutral surfaces, consistent 23dp outline glyphs, inset dividers, full-width rounded press feedback, real school and account status, and light/dark contrast.
+- Move school and academic management out of Settings, including Settings search; expose direct school/identity/academic routes from My, with a dedicated back stack that returns to My. Account shortcut also returns to My; existing Settings account entry remains.
+- Preserve optional saved-password flow, school switch and credential isolation, fixed signing, and four-tab navigation; no changes to school API or login requests.
+- Layout and device validation pending. 1.1.8 CI succeeded.
+
 # 1.1.8 (versionCode 54)
 
 - Remove the My tab page heading and account card surface, shadow and trailing chevron. Keep the avatar/name row clickable with accessibility button semantics and existing account navigation/haptics. Keep the school section and its existing settings destination unchanged pending the owner's decision.
