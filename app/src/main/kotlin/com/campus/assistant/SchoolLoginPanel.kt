@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Fixed external label; never floats or cuts into the capsule border. */
-@Composable private fun SchoolCredentialField(value:String,onChange:(String)->Unit,label:String,
+@Composable internal fun SchoolCredentialField(value:String,onChange:(String)->Unit,label:String,
     password:Boolean,enabled:Boolean,fill:Color,outline:Color,ink:Color,muted:Color,onAction:()->Unit) {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     Text(label,Modifier.padding(start=20.dp),fontSize=16.sp,color=muted)

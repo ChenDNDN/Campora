@@ -1,3 +1,10 @@
+# 1.1.5 (versionCode 51)
+
+- Nest unified identity authentication under School, after campus; rename BUPT academic query and reuse authentication field/button styles.
+- Persist only the verified account-scoped mobile academic token using Android Keystore AES-GCM, restore on startup, clear on logout or school switch. Never store the password. Query results remain memory-only and are refreshed on restore; imported backups remain untouched.
+- Automatically query schedule, grades, exams, classrooms and terms after connection; map validated known fields to native pages and home summaries, retain individual query and all-data refresh. Official classroom dates are China time; assignments remain separate.
+- Update privacy policy and add fixture-based mapping and account isolation tests. Based on prior APK migration records and public wts_py interface fixtures; original project source and real school credentials unavailable. CI and live-account validation pending.
+
 # 1.1.4 (versionCode 50)
 
 - Optimize CI: enable Gradle task-output build cache and reuse the daemon, combine unit tests, lint, debug assembly and license scan in one invocation, retain an isolated signed release invocation. Keep configuration cache disabled and do not cache release package/signing outputs.

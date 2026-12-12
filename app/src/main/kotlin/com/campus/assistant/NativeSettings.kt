@@ -73,6 +73,10 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     var sectionStack by rememberSaveable { mutableStateOf(arrayListOf("")) }
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
+        if(sectionStack.any { it=="学校统一身份认证" || it=="实时教务查询" }) {
+            val migrated=sectionStack.map { when(it) { "学校统一身份认证"->"统一身份认证"; "实时教务查询"->"教务查询";else->it } }
+            sectionStack=ArrayList(if(migrated.getOrNull(1)=="统一身份认证") listOf("","学校")+migrated.drop(1) else migrated)
+        }
         if(sectionStack.any { it=="隐私说明" }) sectionStack=ArrayList(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
         if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("","学校") })
     }
@@ -201,7 +205,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
-    val auth={openSection("学校统一身份认证")}
+    val auth={requestStack(listOf("","学校","统一身份认证"))}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
     val verifiedForSchool=identity?.schoolId==selectedSchool.id
     val availableCampuses=CampusSchools.availableCampuses(selectedSchool.id)
@@ -226,7 +230,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             if(sectionStack.toList()==originStack) {
                 val returnStack=originStack.dropLast(1)
                 requestStack(when {
-                    returnStack.lastOrNull()=="学校统一身份认证" -> returnStack
+                    returnStack.lastOrNull()=="统一身份认证" -> returnStack
                     CampusSchools.isSelected(target) -> listOf("","学校")
                     else -> listOf("")
                 })
@@ -242,8 +246,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="切换学校 选择学校 常用校区 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 实时教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()},
-            SettingEntry("学校统一身份认证",SettingsGlyphs.identity,trailing=if(verifiedForSchool) "已认证" else "未认证",keywords="学工号 学号 姓名"){auth()}
+            SettingEntry("学校",SettingsGlyphs.campus,trailing=selectedSchool.name,keywords="切换学校 选择学校 常用校区 统一身份认证 学工号 学号 姓名 北京邮电大学 天津科技大学"+if(selectedSchool.id=="bupt") " 教务查询 移动教务 课表 成绩 考试 空闲教室" else ""){if(hasSchool) openSection("学校") else openSchoolPicker()}
         ),
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
@@ -325,7 +328,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
-                "学校统一身份认证" -> item(key="school-auth-form") {
+                "统一身份认证" -> item(key="school-auth-form") {
                     // Fixed content spacing: never measure the footer against the IME viewport.
                     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(24.dp)) {
@@ -420,14 +423,27 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                                 emptyLabel=campusLabel,onSelect={vm.campus(it)})
                         }
                     }
+                    item(key="school-identity") {
+                        AccountCard(panel,outline) {
+                            Row(Modifier.fillMaxWidth().settingsRowHeight()
+                                .campusClickable(enabled=hasSchool && !schoolBusy,role=Role.Button) { auth() }
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("统一身份认证",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                Text(if(verifiedForSchool) "已认证" else "未认证",fontSize=14.sp,color=muted)
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
+                            }
+                        }
+                    }
                     if(selectedSchool.id=="bupt") {
                         item(key="school-academic") {
                             AccountCard(panel,outline) {
                                 Row(Modifier.fillMaxWidth().settingsRowHeight()
-                                    .campusClickable(enabled=!schoolBusy) { openSection("实时教务查询") }
+                                    .campusClickable(enabled=!schoolBusy) { openSection("教务查询") }
                                     .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                                     verticalAlignment=Alignment.CenterVertically) {
-                                    Text("实时教务查询",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                    Text("教务查询",Modifier.weight(1f),fontSize=16.sp,color=ink)
                                     Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                                 }
                             }
@@ -523,22 +539,22 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
-                "实时教务查询" -> item {
+                "教务查询" -> item {
                     val verified=identity
                     if(selectedSchool.id!="bupt") {
                         Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
                     } else if(verified==null || verified.schoolId!=selectedSchool.id) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                            Text("请先完成学校统一身份认证",color=muted)
+                            Text("请先完成统一身份认证",color=muted)
                             Button(onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
-                                Text("前往学校统一身份认证",fontSize=SchoolAuthButtonTextSize)
+                                Text("前往统一身份认证",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
                     } else key(verified.studentId) {
-                        MobileAcademicPage(verified.studentId,campus,panel,outline,ink,muted,open)
+                        MobileAcademicPage(vm.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted)
                     }
                 }
                 "数据管理" -> item {
@@ -648,7 +664,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             }
             if(pageSection!="Campus Assistant Android 版")
                 Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-            if(pageSection=="学校统一身份认证") {
+            if(pageSection=="统一身份认证") {
                 Box(Modifier.align(Alignment.TopEnd).size(CampusHeaderButtonSize)
                     .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
                     .background(panel).campusClickable { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {

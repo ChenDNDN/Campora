@@ -131,6 +131,7 @@ class CampusRepository(private val context: Context) {
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
+    internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
     val data = repo.data
     private val schoolStore=SchoolIdentityStore(app)
     private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)
@@ -167,6 +168,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             }.getOrNull() }
             if(generation==schoolGeneration) {
                 _schoolIdentity.value=restored?.first
+                mobileAcademic.bind(restored?.first)
                 teachingSession=restored?.second
                 _schoolSessionState.value=if(restored?.first==null) "未认证" else "身份已记录"
                 if(teachingSession!=null) refreshSchoolSession()
@@ -194,6 +196,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolLoginSucceeded.value=true
                 kotlinx.coroutines.delay(650)
                 _schoolIdentity.value=identity
+                    mobileAcademic.bind(identity)
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
@@ -236,6 +239,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     _schoolLoginSucceeded.value=true
                     kotlinx.coroutines.delay(650)
                     _schoolIdentity.value=identity
+                    mobileAcademic.bind(identity)
                     _schoolSessionState.value="学校身份已校验";_schoolStatus.value=""
                     tustFlow.clear()
                 }
@@ -315,6 +319,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { schoolStore.save(identity) }
                 if(generation==schoolGeneration) {
                     _schoolIdentity.value=identity
+                    mobileAcademic.bind(identity)
                     teachingSession=null
                     _schoolSessionState.value="学校身份已校验"
                     _schoolStatus.value="学校身份校验成功。"
@@ -331,6 +336,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             _schoolBusy.value=true
             try {
+                mobileAcademic.disconnect(clearIdentity=true)
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
                 teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
@@ -352,6 +358,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 // Fail closed: clear old identity before persisting a different provider.
+                mobileAcademic.disconnect(clearIdentity=true)
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
                 _schoolSessionState.value="未认证";_schoolStatus.value=""

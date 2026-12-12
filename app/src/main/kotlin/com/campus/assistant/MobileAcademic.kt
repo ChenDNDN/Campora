@@ -11,13 +11,15 @@ import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
 /** Read-only experimental client. Protocol referenced from public wts_py.
- * No stored credentials, logging, redirects, third-party services or TLS exceptions. */
+ * No password storage, logging, redirects, third-party services or TLS exceptions. */
 internal class MobileAcademic {
     private val origin="https://jwglweixin.bupt.edu.cn"
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(25,TimeUnit.SECONDS).build()
-    private var token:String?=null
+    @Volatile private var token:String?=null
     val connected:Boolean get()=token!=null
+    fun sessionToken():String=token ?: error("请先连接移动教务")
+    fun restore(value:String) { require(validMobileToken(value)); token=value }
     fun clear() { token=null; client.dispatcher.cancelAll() }
     private suspend fun request(path:String,query:Map<String,String> = emptyMap(),
         form:FormBody?=null,get:Boolean=false,authenticated:Boolean=true):JSONObject=withContext(Dispatchers.IO) {
@@ -30,13 +32,17 @@ internal class MobileAcademic {
         if(authenticated) builder.header("Token",token?:error("请先连接移动教务"))
         if(get) builder.get() else builder.post(form?:FormBody.Builder().build())
         client.newCall(builder.build()).execute().use { response ->
+            if(authenticated && response.code in setOf(401,403)) throw MobileSessionRejected()
             if(!response.isSuccessful) error("学校接口 HTTP "+response.code)
             val source=response.body?.source()?:error("学校返回空响应")
             val limit=4L*1024L*1024L
             source.request(limit+1)
             if(source.buffer.size>limit) error("学校响应超过大小限制")
             val json=runCatching { JSONObject(source.readUtf8()) }.getOrElse { error("学校响应并非有效 JSON") }
-            if(json.optString("code")!="1") error("学校接口未确认请求成功，请检查账号或会话")
+            if(json.optString("code")!="1") {
+                if(authenticated && json.optString("code") in setOf("401","403")) throw MobileSessionRejected()
+                error(if(authenticated) "学校接口未确认请求成功，请检查会话或稍后重试" else "移动教务登录失败，请检查教务密码")
+            }
             json
         }
     }
@@ -45,8 +51,13 @@ internal class MobileAcademic {
         token=null
         val response=request("login",form=FormBody.Builder().add("userNo",account).add("pwd",password).build(),authenticated=false)
         val value=response.optJSONObject("data")?.optString("token").orEmpty()
-        require(value.isNotBlank() && value.length<=32768 && value.none { it.isISOControl() }) { "学校未返回有效会话" }
+        require(validMobileToken(value)) { "学校未返回有效会话" }
         token=value
+    }
+    suspend fun currentCurriculum():Any {
+        val data=request("student/curriculum",mapOf("week" to "")).opt("data")
+        require(data is JSONArray || data is JSONObject) { "未识别当前教学周" }
+        return data
     }
     suspend fun currentTerm():String {
         val response=request("currentTerm")
@@ -74,3 +85,6 @@ internal class MobileAcademic {
 internal enum class MobileQuery(val label:String) {
     SCHEDULE("课程表"), EXAMS("考试安排"), GRADES("学期考试成绩"), ROOMS("空闲教室"), TERMS("学期列表")
 }
+
+internal fun validMobileToken(value:String)=value.isNotBlank() && value.length<=32768 && value.all { it.code in 33..126 }
+internal class MobileSessionRejected:Exception("移动教务会话已失效，请重新连接")

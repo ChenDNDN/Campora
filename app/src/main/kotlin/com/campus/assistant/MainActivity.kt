@@ -199,8 +199,17 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable internal fun CampusApp(vm:CampusViewModel,mode:String,design:CampusDesignTheme) {
     val schoolIdentity by vm.schoolIdentity.collectAsStateWithLifecycle()
-    val data by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
+    val backupData by vm.data.collectAsStateWithLifecycle(); val reference by vm.reference.collectAsStateWithLifecycle()
     val campus by vm.campus.collectAsStateWithLifecycle()
+    val school by vm.selectedSchool.collectAsStateWithLifecycle()
+    val mobile by vm.mobileAcademic.state.collectAsStateWithLifecycle()
+    val data=remember(backupData,mobile,school.id,schoolIdentity?.studentId,campus) {
+        mergeMobileData(backupData,mobile,school.id,schoolIdentity,campus)
+    }
+    LaunchedEffect(school.id,schoolIdentity?.studentId,mobile.connected,mobile.busy,campus) {
+        if(school.id=="bupt" && mobile.account==schoolIdentity?.studentId)
+            vm.mobileAcademic.ensureCampus(campus)
+    }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
@@ -468,7 +477,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
 }
 @Composable private fun External(url:String, label:String="前往学校官方系统",open:(String)->Unit) { OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={open(url)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(50)) {Text(label)} }
-@Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel { Text(if(s==null) "尚未导入数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold); Text(if(s==null) "请从旧版导出本人备份后在设置中导入。" else "获取时间：${s.text("fetchedAt").ifBlank { "未提供" }}。数据可能过期，不能作为实时查询结果。",fontSize=13.sp); Text("原生同步接口尚未迁移；浏览器登录不会回传会话。",fontSize=13.sp); portals[route]?.let { External(it,open=open) } } }
+@Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel {
+    val live=s?.optBoolean("mobileLive")==true
+    Text(if(live) "学校移动教务 · 已查询" else if(s==null) "尚未获取数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold)
+    Text(if(s==null) "北邮用户可在设置 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
+    if(!live) portals[route]?.let { External(it,open=open) }
+} }
 private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
     val s=data.optJSONObject("academicSchedule")
     val deleted=data.optJSONArray("academicDeletions").objects()
@@ -498,10 +512,13 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
         val date=runCatching { LocalDate.parse(row.text("time").take(10)) }.getOrNull()
         if(date!=null && !date.isBefore(today())) date to row else null
     }.sortedBy { it.first }.take(3).map { it.second }
-    item { Panel { Text("离线数据 · 原生迁移预览",fontWeight=FontWeight.SemiBold); Text("以下信息来自已导入备份或内置参考资料，不代表实时查询。",fontSize=13.sp); Line("前往设置导入备份",action={go("settings")}) } }
+    val live=schedule?.optBoolean("mobileLive")==true || exams?.optBoolean("mobileLive")==true
+    item { Panel { Text(if(live) "学校教务 · 最近查询" else "离线数据 · 原生迁移预览",fontWeight=FontWeight.SemiBold)
+        Text(if(live) "已查询的教务数据与离线资料分别显示，请以学校官方系统为准。" else "尚未同步的内容来自导入备份或内置参考资料。",fontSize=13.sp)
+        Line("前往设置管理教务查询",action={go("settings")}) } }
     item { Panel {
         Line("今日课程",if(currentWeek!=null) "第 ${currentWeek} 周" else "未获取当前学期周次",{go("schedule")})
-        if(courses.isEmpty()) Text(if(schedule==null) "尚未导入课表" else if(currentWeek==null) "不在备份学期范围内" else "备份中今日无课程",fontSize=13.sp)
+        if(courses.isEmpty()) Text(if(schedule==null) "尚未获取课表" else if(currentWeek==null) "不在已获取学期范围内" else "今日无课程记录",fontSize=13.sp)
         courses.forEach { c -> Line(c.text("name"),listOf(c.text("start"),c.text("room")).filter { it.isNotBlank() }.joinToString(" · "),{go("course/"+Uri.encode(c.text("id")))}) }
     } }
     item { Panel {
@@ -509,8 +526,8 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
         pending.take(3).forEach { c -> Text(listOf(c.text("course"),c.text("title"),c.text("due")).filter { it.isNotBlank() }.joinToString(" · "),fontSize=13.sp) }
     } }
     item { Panel {
-        Line("近期考试",if(exams==null) "尚未导入" else "仅依据备份中的考试日期",{go("exams")})
-        if(exams!=null && upcoming.isEmpty()) Text("未找到可确认日期的近期考试，可查看完整备份",fontSize=13.sp)
+        Line("近期考试",if(exams==null) "尚未获取" else if(exams.optBoolean("mobileLive")) "最近学校查询" else "仅依据备份中的考试日期",{go("exams")})
+        if(exams!=null && upcoming.isEmpty()) Text("未找到可确认日期的近期考试，可查看完整安排",fontSize=13.sp)
         upcoming.forEach { c -> Text(listOf(c.text("name"),c.text("time"),c.text("place")).filter { it.isNotBlank() }.joinToString(" · "),fontSize=13.sp) }
     } }
     item { Panel {
@@ -525,9 +542,9 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
     val s=data.optJSONObject("academicSchedule"); val start=runCatching{LocalDate.parse(s?.text("termStart"))}.getOrNull(); val total=s?.optInt("weeks",1)?.coerceIn(1,32)?:1
     var week by rememberSaveable(s?.text("termId"),s?.text("termStart")) { mutableIntStateOf(start?.let { AcademicLogic.week(it,today(),total) } ?: 1) }
     val (courses,ruleCount)=visibleCourses(data,week)
-    Page { item { Heading("课程表",s?.text("termId").orEmpty()); if(s!=null) Text("当前仅导入一个学期，周次可切换。",fontSize=13.sp); CacheNotice(s,"schedule",open) }
+    Page { item { Heading("课程表",s?.text("termId").orEmpty()); if(s!=null) Text("当前显示一个学期，周次可切换。",fontSize=13.sp); CacheNotice(s,"schedule",open) }
         if(s!=null) { item { Row(verticalAlignment=Alignment.CenterVertically) { IconButton(interactionSource=rememberCampusPressSource(),onClick={week--},enabled=week>1){Icon(Icons.Default.KeyboardArrowLeft,"上一周")}; Text("第 $week 周",Modifier.weight(1f),fontWeight=FontWeight.SemiBold); IconButton(interactionSource=rememberCampusPressSource(),onClick={week++},enabled=week<total){Icon(Icons.Default.KeyboardArrowRight,"下一周")} }; if(ruleCount>0) Text("已读取当前学期的 ${ruleCount} 条旧版课程隐藏规则。",fontSize=13.sp) }
-            if(courses.isEmpty()) item { Text("该周备份中没有课程记录") }
+            if(courses.isEmpty()) item { Text("该周没有课程记录") }
             (1..7).forEach { day -> val rows=courses.filter { it.optInt("day")==day }; if(rows.isNotEmpty()) { item { Text("星期${weekdays[day-1]} · ${start?.let{AcademicLogic.courseDate(it,week,day)} ?: ""}",fontWeight=FontWeight.SemiBold) }; items(rows,key={it.text("id")}) { c -> Panel { Line(c.text("name"),"${c.text("start")} – ${c.text("end")} · 第 ${c.optInt("startSlot")}–${c.optInt("endSlot")} 节",{go("course/"+Uri.encode(c.text("id")))}); Text(listOf(c.text("teacher"),c.text("room")).filter{it.isNotBlank()}.joinToString(" · ")) } } } }
         }
     }
@@ -536,9 +553,9 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
     Page { item { Heading("成绩查询"); CacheNotice(s,"grades",open) }; if(terms.isNotEmpty()) { item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) { terms.forEach { FilterChip(interactionSource=rememberCampusPressSource(),selected=it==term,onClick={selected=it.text("id")},label={Text(it.text("id"))}) } }; term?.let { Text("学期 GPA：${it.text("gpa").ifBlank{"未提供"}}") } }; items(term?.optJSONArray("items").objects()) { c -> Panel { Text(c.text("name"),fontWeight=FontWeight.Medium); Text("成绩 ${c.text("score")} · 学分 ${c.text("credit")} · 绩点 ${c.text("gpa")}"); Text(c.text("nature"),fontSize=13.sp) } } } }
 }
 @Composable private fun Snapshot(data:JSONObject,key:String,route:String,open:(String)->Unit) { val s=data.optJSONObject(key); val all=s?.optJSONArray("items").objects(); var filter by rememberSaveable { mutableStateOf("all") }; val rows=if(route=="assignments") all.filter{AcademicLogic.assignmentMatches(it.text("status"),filter)} else all
-    Page { item { Heading(routes.getValue(route)); CacheNotice(s,route,open) }; if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label)->FilterChip(filter==id,{filter=id},{Text(label)},interactionSource=rememberCampusPressSource()) } } }; if(s!=null&&rows.isEmpty()) item { Text("当前筛选没有备份记录") }; items(rows) { c -> Panel { if(route=="exams") { Text(c.text("name"),fontWeight=FontWeight.Medium); Text(c.text("time")); Text(c.text("place")); Text(c.text("teacher")) } else { Text(c.text("course"),fontSize=13.sp); Text(c.text("title"),fontWeight=FontWeight.Medium); Text("截止：${c.text("due")}"); Text(mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[c.text("status")]?:"状态未提供"); var show by remember { mutableStateOf(false) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={show=!show}){Text(if(show) "收起详情" else "查看详情")}; AnimatedVisibility(show) { SelectionContainer { Text(c.text("content").ifBlank { "备份中未提供文字详情" }) } } } } } }
+    Page { item { Heading(routes.getValue(route)); CacheNotice(s,route,open) }; if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label)->FilterChip(filter==id,{filter=id},{Text(label)},interactionSource=rememberCampusPressSource()) } } }; if(s!=null&&rows.isEmpty()) item { Text("当前筛选没有记录") }; items(rows) { c -> Panel { if(route=="exams") { Text(c.text("name"),fontWeight=FontWeight.Medium); Text(c.text("time")); Text(c.text("place")); Text(c.text("teacher")) } else { Text(c.text("course"),fontSize=13.sp); Text(c.text("title"),fontWeight=FontWeight.Medium); Text("截止：${c.text("due")}"); Text(mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[c.text("status")]?:"状态未提供"); var show by remember { mutableStateOf(false) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={show=!show}){Text(if(show) "收起详情" else "查看详情")}; AnimatedVisibility(show) { SelectionContainer { Text(c.text("content").ifBlank { "备份中未提供文字详情" }) } } } } } }
 }
-@Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 ${it.text("date")} · 仅供历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
+@Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
 @Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
 @Composable private fun MorePage(go:(String)->Unit)=Page {
@@ -562,7 +579,7 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
 }
 @Composable private fun CourseDetails(data:JSONObject,id:String)=Page {
     val course=data.optJSONObject("academicSchedule")?.optJSONArray("courses").objects().firstOrNull { it.text("id")==id }
-    item { Heading("课程详情","课表 · 离线备份") }
+    item { Heading("课程详情",if(data.optJSONObject("academicSchedule")?.optBoolean("mobileLive")==true) "课表 · 学校查询" else "课表 · 离线备份") }
     if(course==null) item { Text("未找到该课程") }
     else item { Panel {
         Text(course.text("name"),fontSize=22.sp,fontWeight=FontWeight.SemiBold)

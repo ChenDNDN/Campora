@@ -9,8 +9,8 @@ android {
         applicationId = "com.campus.assistant"
         minSdk = 31
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.1.4"
+        versionCode = 51
+        versionName = "1.1.5"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -67,6 +67,7 @@ dependencies {
     implementation(files("libs/qq-open-sdk-3.5.20.jar"))
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 /** Inventory resolved release dependencies without claiming absent POM metadata is a license. */
