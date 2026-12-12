@@ -1,3 +1,8 @@
+# 1.1.8 (versionCode 54)
+
+- Remove the My tab page heading and account card surface, shadow and trailing chevron. Keep the avatar/name row clickable with accessibility button semantics and existing account navigation/haptics. Keep the school section and its existing settings destination unchanged pending the owner's decision.
+- 1.1.7 CI succeeded; new layout and build pending validation.
+
 # 1.1.7 (versionCode 53)
 
 - Replace the legacy blur/gesture drawer with a blank 80%-width push drawer: the full-size page moves right, the exposed 20% is dimmed with a gray scrim. Open only from the top-left button. Close by left swipe, scrim tap or system back. Remove legacy drawer render/gesture code; do not intercept horizontal swipes when closed.

@@ -664,10 +664,10 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
     val scheme=MaterialTheme.colorScheme
     val verified=identity?.takeIf { it.schoolId==school.id }
     Page {
-        item { Heading("我的") }
-        item { Panel {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).campusClickable { go("settings/account") }
-                .padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .campusClickable(role=Role.Button) { go("settings/account") }
+                .padding(horizontal=4.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(64.dp).clip(RoundedCornerShape(50)).background(scheme.background),contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Person,null,Modifier.size(34.dp),tint=scheme.onSurfaceVariant)
                     profile?.avatar?.let { AsyncImage(model=it,contentDescription="账户头像",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop) }
@@ -677,9 +677,8 @@ private fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> 
                     Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "登录账户",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
                     Text(if(profile==null) "登录并管理你的应用账户" else "QQ 账户 · 本机登录",fontSize=13.sp,color=scheme.onSurfaceVariant)
                 }
-                Icon(Icons.Default.KeyboardArrowRight,"账户",tint=scheme.onSurfaceVariant)
             }
-        } }
+        }
         item { Panel {
             Line(if(CampusSchools.isSelected(school.id)) school.name else "选择学校",
                 listOf(school.campuses.firstOrNull { it.first==campus }?.second.orEmpty(),if(verified!=null) "已认证" else "未认证")
