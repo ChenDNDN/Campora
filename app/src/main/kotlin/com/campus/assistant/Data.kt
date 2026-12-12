@@ -196,7 +196,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolLoginSucceeded.value=true
                 kotlinx.coroutines.delay(650)
                 _schoolIdentity.value=identity
-                    mobileAcademic.bind(identity)
+                mobileAcademic.bind(identity)
                 _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
