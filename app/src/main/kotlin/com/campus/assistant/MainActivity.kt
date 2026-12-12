@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Job
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -234,6 +235,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val route=entry?.destination?.route ?: activeTab
     val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
+    val dailyPager=key(dailyVisit) { rememberPagerState(initialPage=0,pageCount={dailyDestinations.size}) }
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -397,7 +399,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
-                    val topSpace=maxOf(WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+78.dp,
+                    val dailyHeader=mainChrome && activeTab=="schedule"
+                    val headerHeight=if(dailyHeader) dailyFloatingHeaderHeight() else 78.dp
+                    val topSpace=maxOf(WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()+headerHeight,
                         MainChromeMetrics.topBlurDp.dp)
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                     val classicRoot=mainChrome && !glassMode
@@ -429,7 +433,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
                     campusPage("schedule") {
                         key(dailyVisit) {
-                            DailyPager { dailyRoute ->
+                            DailyPager(dailyPager) { dailyRoute ->
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
                                     when(dailyRoute) {
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
@@ -489,7 +493,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     if(classicRoot) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(mainChrome) {
-                        CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go)
+                        CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go,headerHeight=headerHeight,
+                            centerContent={
+                                if(dailyHeader) DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { index ->
+                                    scope.launch { dailyPager.animateScrollToPage(index) }
+                                }
+                            })
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)

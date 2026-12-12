@@ -132,13 +132,17 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit) {
+@Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit,
+    headerHeight:Dp=78.dp,centerContent:@Composable ()->Unit={}) {
     val bg=MaterialTheme.colorScheme.background
     val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     val menuState=remember { MutableTransitionState(false) }
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(
         0f to bg.copy(alpha=0.92f),0.42f to bg.copy(alpha=0.64f),1f to Color.Transparent
-    )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
+    )).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
+        // The inner viewport is strictly between the two 48dp buttons, plus 8dp spacing.
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=56.dp)
+            .heightIn(min=CampusHeaderButtonSize),contentAlignment=Alignment.Center) { centerContent() }
         Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
             .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {

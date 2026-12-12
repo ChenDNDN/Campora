@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 
 internal data class DailyDestination(val route:String,val label:String)
 internal val dailyDestinations=listOf(
@@ -39,15 +38,10 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
 /** Horizontal gestures are scoped to this pager. No main tab or drawer gesture is installed here.
  * Nested horizontal scrolls (e.g. a wide timetable) retain their own scroll handling. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun DailyPager(content:@Composable (String)->Unit) {
-    val pager=rememberPagerState(initialPage=0,pageCount={dailyDestinations.size})
-    val scope=rememberCoroutineScope()
+@Composable internal fun DailyPager(pager:PagerState,content:@Composable (String)->Unit) {
     val parentRoute=LocalScrollRoute.current
     val top=LocalPageTop.current
     Column(Modifier.fillMaxSize().padding(top=top).clipToBounds()) {
-        DailyTabStrip(pager.currentPage,pager.settledPage) { index ->
-            scope.launch { pager.animateScrollToPage(index) }
-        }
         HorizontalPager(state=pager,modifier=Modifier.weight(1f).fillMaxWidth(),
             key={dailyDestinations[it].route}) { index ->
             val route=dailyDestinations[index].route
@@ -60,8 +54,14 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     }
 }
 
+/** Reserve enough space for the scaled text and underline without shifting the standard header. */
+@Composable internal fun dailyFloatingHeaderHeight():androidx.compose.ui.unit.Dp {
+    val density=LocalDensity.current
+    return maxOf(78.dp,with(density){22.sp.toDp()+8.sp.toDp()}+33.dp)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun DailyTabStrip(selected:Int,settled:Int,onSelect:(Int)->Unit) {
+@Composable internal fun DailyTabStrip(selected:Int,settled:Int,onSelect:(Int)->Unit) {
     val scroll=rememberScrollState()
     val dark=LocalCampusDark.current
     val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
@@ -72,7 +72,7 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     val underlineGap=with(density){(fontSize.toPx()*.5f).toDp()}
     val left=scroll.canScrollBackward
     val right=scroll.canScrollForward
-    BoxWithConstraints(Modifier.fillMaxWidth().background(bg).clipToBounds()) {
+    BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val minimum=maxWidth/dailyDestinations.size
         Box(Modifier.fillMaxWidth().dailyEdgeBlur(left,right)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup(),
@@ -88,7 +88,7 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
                     }
                     Column(Modifier.widthIn(min=minimum).bringIntoViewRequester(requester)
                         .selectable(selected=active,role=Role.Tab,interactionSource=source,indication=null,onClick={onSelect(index)})
-                        .heightIn(min=56.dp).padding(horizontal=13.dp,vertical=10.dp),
+                        .heightIn(min=48.dp).padding(horizontal=8.dp,vertical=5.dp),
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         Text(item.label,fontSize=fontSize,lineHeight=22.sp,color=color,
                             fontWeight=if(active) FontWeight.SemiBold else FontWeight.Normal,maxLines=1,
