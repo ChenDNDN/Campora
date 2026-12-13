@@ -1,6 +1,6 @@
 # 1.2.8 / 65
 
-分支 `chatgpt/page-offset-1.2.8` 基于 `69fdfee`，只调整转场位移、回归测试和版本文档。提交与最终构建信息见 [#19 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/19)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49092171925) 通过。API 37 模拟器覆盖 1.2.6 后测试课表保留，系统实时通知可进入课程详情，关闭后通知和闹钟撤销，相册双码可选择。16 次底栏点击录屏 135 帧未见纯色内容区。原子通知仍待 iQOO 真机验证。
+分支 `chatgpt/page-offset-1.2.8` 基于 `69fdfee`，首个提交 `8f86f34` 调整转场位移与回归测试，后续统一通知设置的深浅色样式。提交与最终构建信息见 [PR #20](https://github.com/ChenDNDN/campus-assistant/pull/20)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49092171925) 通过。API 37 模拟器覆盖 1.2.6 后测试课表保留，系统实时通知可进入课程详情，关闭后通知和闹钟撤销，相册双码可选择。16 次底栏点击录屏 135 帧未见纯色内容区。原子通知仍待 iQOO 真机验证。
 
 # 1.2.7 / 64
 

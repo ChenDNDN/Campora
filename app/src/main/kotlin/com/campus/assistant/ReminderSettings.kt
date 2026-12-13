@@ -9,20 +9,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -79,7 +71,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     }
 }
 
-@Composable internal fun ReminderSettings(vm:CampusViewModel) {
+@Composable internal fun ReminderSettings(vm:CampusViewModel,panel:Color,outline:Color,ink:Color,muted:Color) {
     val ctx=LocalContext.current
     val model=vm.reminders
     val config by model.options.collectAsStateWithLifecycle()
@@ -100,65 +92,67 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
         allowed=ctx.canNotify()
         exact=alarm.canScheduleExactAlarms()
     }
-    val muted=MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        ReminderToggle("允许通知",opt.enabled) { enable ->
-            when {
-                !enable -> save(opt.copy(enabled=false,useArchive=false))
-                ctx.canNotify() -> save(opt.copy(enabled=true))
-                Build.VERSION.SDK_INT>=33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else -> denied=true
-            }
-        }
-        if(!allowed && (denied || opt.enabled)) Text("系统通知权限未开启，请在系统中允许通知。",color=muted,fontSize=14.sp)
-        if(opt.enabled && allowed) {
-            Text(status,color=muted,fontSize=14.sp)
-            Text("课程通知",fontWeight=FontWeight.SemiBold)
-            ReminderToggle("上课提醒",opt.before) { save(opt.copy(before=it)) }
-            if(opt.before) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                listOf(5,10,15,30,60).forEach { n ->
-                    FilterChip(selected=opt.lead==n,onClick={save(opt.copy(lead=n))},label={Text("$n 分钟前")})
+    val active=opt.enabled && allowed
+    val summary=when {
+        !allowed && (denied || opt.enabled) -> "请在系统设置中允许通知"
+        active -> status
+        else -> ""
+    }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {
+        SettingsGroup(listOf(
+            SettingEntry("允许通知",sub=summary,checked=opt.enabled) {
+                when {
+                    opt.enabled -> save(opt.copy(enabled=false,useArchive=false))
+                    ctx.canNotify() -> save(opt.copy(enabled=true))
+                    Build.VERSION.SDK_INT>=33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else -> denied=true
                 }
             }
-            ReminderToggle("实时课程通知",opt.live) { save(opt.copy(live=it)) }
-            if(opt.live) {
-                ReminderToggle("显示课程进度",opt.progress) { save(opt.copy(progress=it)) }
-                ReminderToggle("课间显示下一节课",opt.breaks) { save(opt.copy(breaks=it)) }
-                Text(if(VivoReminder.supported) "优先请求 OriginOS 原子通知，实际显示取决于设备和场景授权。"
-                    else "在支持的设备上请求系统实时更新，其他设备使用普通通知。",color=muted,fontSize=13.sp)
-            }
-            Text("其他提醒",fontWeight=FontWeight.SemiBold)
-            ReminderToggle("考试前 1 小时",opt.exams) { save(opt.copy(exams=it)) }
-            ReminderToggle("作业截止前 1 小时",opt.homework) { save(opt.copy(homework=it)) }
-            ReminderToggle("常用校区班车发车前 15 分钟",opt.bus) { save(opt.copy(bus=it)) }
-            Text("仅提醒有明确日期和时间的考试与未完成作业。作业来自已授权的离线备份。班车按北邮常规班次逐班提醒，假期和临时调整请核对通知。",color=muted,fontSize=13.sp)
-            Text("通知偏好",fontWeight=FontWeight.SemiBold)
-            ReminderToggle("夜间免打扰 23:00 – 07:00",opt.quiet) { save(opt.copy(quiet=it)) }
-            ReminderToggle("锁屏隐藏通知",opt.privateLock) { save(opt.copy(privateLock=it)) }
-            if(archive || opt.useArchive) {
-                ReminderToggle("使用当前离线备份安排提醒",opt.useArchive) { save(opt.copy(useArchive=it)) }
-                Text("只在明确打开备份后使用。请确认是本人数据，退出查看后停止使用备份。",color=muted,fontSize=13.sp)
-            }
-            if(!exact) {
-                Text("未授予精确闹钟权限，省电模式可能延迟提醒。",color=muted,fontSize=13.sp)
-                OutlinedButton(onClick={
-                    runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+ctx.packageName))) }
-                        .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+ctx.packageName))) }
-                }) { Text("设置精确提醒") }
-            }
-            OutlinedButton(onClick=model::preview,modifier=Modifier.fillMaxWidth()) { Text("发送测试通知") }
+        ),panel,outline,ink,muted)
+        if(active) {
+            SettingsGroup(listOf(
+                SettingEntry("上课提醒",checked=opt.before) { save(opt.copy(before=!opt.before)) }
+            ),panel,outline,ink,muted)
+            if(opt.before) GeneralChoiceCapsule("提前时间",opt.lead.toString(),
+                listOf(5,10,15,30,60).map { it.toString() to "$it 分钟" },
+                panel,outline,ink,muted) { save(opt.copy(lead=it.toInt())) }
+            SettingsGroup(buildList {
+                val mode=if(VivoReminder.supported) "优先使用 OriginOS 原子通知，实际显示取决于设备和场景授权"
+                    else "支持时使用系统实时更新，其他设备显示普通通知"
+                add(SettingEntry("实时课程通知",sub=mode,checked=opt.live) { save(opt.copy(live=!opt.live)) })
+                if(opt.live) {
+                    add(SettingEntry("显示课程进度",checked=opt.progress) { save(opt.copy(progress=!opt.progress)) })
+                    add(SettingEntry("课间显示下一节课",checked=opt.breaks) { save(opt.copy(breaks=!opt.breaks)) })
+                }
+            },panel,outline,ink,muted)
+            SettingsGroup(listOf(
+                SettingEntry("考试提醒",sub="考试开始前 1 小时",checked=opt.exams) { save(opt.copy(exams=!opt.exams)) },
+                SettingEntry("作业提醒",sub="离线备份中未完成的作业，截止前 1 小时",checked=opt.homework) {
+                    save(opt.copy(homework=!opt.homework))
+                },
+                SettingEntry("班车提醒",sub="常用校区每班发车前 15 分钟，节假日请核对学校通知",checked=opt.bus) {
+                    save(opt.copy(bus=!opt.bus))
+                }
+            ),panel,outline,ink,muted)
+            SettingsGroup(buildList {
+                add(SettingEntry("夜间免打扰",sub="23:00 – 07:00",checked=opt.quiet) { save(opt.copy(quiet=!opt.quiet)) })
+                add(SettingEntry("锁屏隐藏通知",checked=opt.privateLock) { save(opt.copy(privateLock=!opt.privateLock)) })
+                if(archive || opt.useArchive) add(SettingEntry("使用当前离线备份",sub="请确认是本人数据，退出查看后停止提醒",
+                    checked=opt.useArchive) { save(opt.copy(useArchive=!opt.useArchive)) })
+            },panel,outline,ink,muted)
         }
-        TextButton(onClick={ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))}) { Text("系统通知、声音与振动") }
-        Text("日程按北京时间计算，提醒所需的时间、名称和地点保存在应用私有空间。关闭通知后清除提醒计划。",fontSize=13.sp,color=muted)
-    }
-}
-
-@Composable private fun ReminderToggle(label:String,value:Boolean,onChange:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-        .toggleable(value,role=Role.Switch,onValueChange=onChange).padding(horizontal=16.dp,vertical=8.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(label,Modifier.weight(1f),fontSize=16.sp)
-        Switch(checked=value,onCheckedChange=null)
+        SettingsGroup(buildList {
+            if(active && !exact) add(SettingEntry("设置精确提醒",sub="未授权时，省电模式可能延迟提醒") {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+ctx.packageName))) }
+                    .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+ctx.packageName))) }
+            })
+            if(active) add(SettingEntry("发送测试通知",action=model::preview))
+            add(SettingEntry("系统通知设置",sub="管理通知权限、声音与振动") {
+                ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))
+            })
+        },panel,outline,ink,muted)
+        Text("日程按北京时间计算。仅在本机保存提醒所需的时间、名称和地点，关闭通知后清除提醒计划。",
+            Modifier.padding(horizontal=SettingsCapsule.horizontal),fontSize=13.sp,color=muted)
     }
 }

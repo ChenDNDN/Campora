@@ -1,6 +1,6 @@
 # 1.2.8 (versionCode 65)
 
-根据 1.2.7 实机反馈将普通页面和设置页的横向位移修正为屏宽的 15%，保留先淡出后淡入、主标签直接切换和独立扫码过渡。提交、CI、签名与覆盖验证见 [#19 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/19)。
+根据 1.2.7 实机反馈将普通页面和设置页的横向位移修正为屏宽的 15%，保留先淡出后淡入、主标签直接切换和独立扫码过渡。通知页复用设置页的分组、开关、时间选择菜单和深浅色样式。提交、CI、签名与覆盖验证见 [PR #20](https://github.com/ChenDNDN/campus-assistant/pull/20)。
 
 # 1.2.7 (versionCode 64)
 
