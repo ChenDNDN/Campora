@@ -1,3 +1,7 @@
+# 1.2.5 / 62
+
+分支 `chatgpt/preview-fallback-1.2.5`，基于 `bad94ab`，修复提交 `5e82fe2`。[Issue #13 及关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/13) 跟踪低帧率扫码。上版 [Actions #121](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067892283) 通过，模拟器实测摄像头 8–9 fps 时已产生 592 帧仍有遮罩。新版本需验证回归测试、签名构建、原设备覆盖与预览。相机物理性能仍待真机测试。
+
 # 1.2.4 / 61
 
 - 分支 `chatgpt/page-motion-1.2.4`，基于 `efaafee`，实现提交 `6702cf2`。[Issue #11](https://github.com/ChenDNDN/campus-assistant/issues/11) 和 [PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12)。
