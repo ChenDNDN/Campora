@@ -1,3 +1,7 @@
+# 1.2.10 / 67
+
+[Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23) 跟踪方案 A 石墨灰深色主题。CI、正式签名及真机覆盖验证待确认；课表网格优化仍待选择。
+
 # 1.2.9 / 66
 
 [Issue #21](https://github.com/ChenDNDN/campus-assistant/issues/21) 跟踪课程详情底部面板、功能标签、通知与权限管理顺序。课表网格优化方案待选择。

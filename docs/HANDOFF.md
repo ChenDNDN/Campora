@@ -1,3 +1,7 @@
+# 1.2.10 / 67
+
+分支 `chatgpt/graphite-dark-1.2.10` 基于 `8413f18`，按 [Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23) 统一深色语义色板及旧硬编码。保留 Glasmio 原生采样、相机和图片预览专用黑色，浅色页面不改。CI、签名和真机结果以 PR / Actions 为准，真机尚未验证。上版 [正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49099114991) 已通过。
+
 # 1.2.9 / 66
 
 分支 `chatgpt/course-sheet-1.2.9` 基于 `6ea4cf5`。课程使用原有 course/ 路由标识，入口统一交给当前业务作用域内的底部面板，权限由既有业务规则判断。提交、CI 与实测结果见 [#21 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/21)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49094197338) 通过。真机未验证。

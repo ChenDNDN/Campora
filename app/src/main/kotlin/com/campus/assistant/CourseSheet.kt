@@ -66,7 +66,7 @@ internal object CourseSheetInfo {
     val scope=rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest=onDismiss,sheetState=state,
         shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
-        containerColor=if(LocalCampusDark.current) CampusPalette.darkControl else colors.surface,
+        containerColor=if(LocalCampusDark.current) CampusPalette.darkCard else colors.surface,
         contentColor=colors.onSurface,tonalElevation=0.dp,
         dragHandle=null,contentWindowInsets={ WindowInsets(0,0,0,0) }) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(CourseSheetInfo.fraction)

@@ -5,6 +5,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -21,7 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
     key(asset,dark) {
         AndroidView(factory={ ctx ->
             WebView(ctx).apply {
-                setBackgroundColor(if(dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                setBackgroundColor(if(dark) CampusPalette.darkBackground.toArgb() else android.graphics.Color.WHITE)
                 settings.javaScriptEnabled=false
                 settings.domStorageEnabled=false
                 settings.allowFileAccess=false

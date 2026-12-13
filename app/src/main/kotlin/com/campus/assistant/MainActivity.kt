@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -142,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 val design=requireNotNull(savedDesign)
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
-                    window.setBackgroundDrawable(ColorDrawable(if(dark) 0xFF000000.toInt() else android.graphics.Color.WHITE))
+                    window.setBackgroundDrawable(ColorDrawable(if(dark) CampusPalette.darkBackground.toArgb() else android.graphics.Color.WHITE))
                     themeReady=true
                 }
                 LaunchedEffect(mode) {
@@ -201,7 +202,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
         }
     }
-    val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,outline=CampusPalette.darkOutline,outlineVariant=CampusPalette.darkOutline) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
+    val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkCard,surfaceContainerLowest=CampusPalette.darkBackground,surfaceContainerLow=CampusPalette.darkCard,surfaceContainer=CampusPalette.darkCard,surfaceContainerHigh=CampusPalette.darkPopup,surfaceContainerHighest=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,outline=CampusPalette.darkOutline,outlineVariant=CampusPalette.darkOutline) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
     CompositionLocalProvider(LocalCampusDesign provides CampusDesignTheme.CLASSIC,LocalCampusDark provides dark) {
         MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
     }
@@ -559,7 +560,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     })
                 })
-                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha*menuProgress)))
+                if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha(LocalCampusDark.current)*menuProgress)))
             }
             // No pointer observer exists when closed: course-table swipes and system gestures
             // never open this drawer. While visible, this overlay owns input instead of the page.
@@ -975,14 +976,14 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
     val fill=if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)
-    val outline=if(dark) Color(0xFF343434) else Color(0xFFEEEEF0)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFEEEEF0)
     Column(Modifier.fillMaxWidth().clip(shape).background(fill).border(.5.dp,outline,shape),content=content)
 }
 
 @Composable private fun MyRowDivider() {
     val dark=LocalCampusDark.current
     HorizontalDivider(Modifier.padding(start=54.dp,end=16.dp),thickness=.5.dp,
-        color=if(dark) Color(0xFF3C3C3C) else Color(0xFFDDDEE1))
+        color=if(dark) CampusPalette.darkOutline else Color(0xFFDDDEE1))
 }
 
 @Composable private fun MyRow(icon:ImageVector,label:String,subtitle:String="",status:String="",

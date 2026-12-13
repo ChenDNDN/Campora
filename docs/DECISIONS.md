@@ -1,3 +1,7 @@
+# 1.2.10 深色配色
+
+所有者确认方案 A 石墨灰，统一两种设计主题的基础深色语义色；不更改浅色页面、品牌、导航及动画。
+
 # 1.0.33 Glasmio theme migration candidate
 
 - Actual Glasmio 0.1.6 upstream, source reference 8cd9a9416a3a57dad41dc43f5d4c4137d9006e13. Replaces custom Haze/AGSL bottom bar, deletes GlassMotion/GlassAgslLens/LiquidGlassBottomNav and their tests. Classic UI remains selectable. Theme labels: 经典 / Liquid Glass. Appearance (system/light/dark) remains independent.
