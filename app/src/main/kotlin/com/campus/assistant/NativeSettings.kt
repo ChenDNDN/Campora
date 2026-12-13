@@ -632,16 +632,28 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             val indexBottom=safeBottom+if(schoolPicker) 100.dp else 24.dp
             val currentLetter=pressedLetter
             if(currentLetter!=null) BoxWithConstraints(Modifier.align(Alignment.CenterEnd)
-                .padding(end=33.dp,top=indexTop,bottom=indexBottom).width(78.dp).fillMaxHeight()) {
-                val bubbleHeight=58.dp
+                .padding(end=37.dp,top=indexTop,bottom=indexBottom).width(66.dp).fillMaxHeight()) {
+                // Allow the bubble to extend into the padding at A/Z so its tip stays on the letter.
                 val center=maxHeight*((currentLetter-'A'+.5f)/26f)
-                Row(Modifier.offset(y=(center-bubbleHeight/2).coerceIn(0.dp,(maxHeight-bubbleHeight).coerceAtLeast(0.dp)))
-                    .height(bubbleHeight),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(58.dp).campusShadow(CampusElevation.Floating,20.dp)
-                        .clip(RoundedCornerShape(20.dp)).background(ink),contentAlignment=Alignment.Center) {
-                        Text(currentLetter.toString(),fontSize=30.sp,fontWeight=FontWeight.SemiBold,color=bg)
+                Box(Modifier.offset(y=center-27.5.dp).size(66.dp,55.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val unit=size.height/55f
+                        val path=androidx.compose.ui.graphics.Path().apply {
+                            moveTo(27.5f*unit,0f)
+                            cubicTo(43f*unit,0f,49f*unit,13f*unit,57f*unit,21f*unit)
+                            quadraticTo(60f*unit,24f*unit,65f*unit,26.4f*unit)
+                            quadraticTo(67f*unit,27.5f*unit,65f*unit,28.6f*unit)
+                            quadraticTo(60f*unit,31f*unit,57f*unit,34f*unit)
+                            cubicTo(49f*unit,42f*unit,43f*unit,55f*unit,27.5f*unit,55f*unit)
+                            cubicTo(-9.2f*unit,55f*unit,-9.2f*unit,0f,27.5f*unit,0f)
+                            close()
+                        }
+                        drawPath(path,if(dark) Color(0xFF525252) else Color(0xFF8B8B8B))
                     }
-                    Box(Modifier.size(10.dp).graphicsLayer { rotationZ=45f }.background(ink))
+                    Box(Modifier.size(55.dp),contentAlignment=Alignment.Center) {
+                        Text(currentLetter.toString(),fontSize=28.sp,lineHeight=32.sp,maxLines=1,
+                            fontWeight=FontWeight.Medium,color=Color.White)
+                    }
                 }
             }
             Column(Modifier.align(Alignment.CenterEnd).padding(end=1.dp,top=indexTop,bottom=indexBottom)
@@ -676,9 +688,9 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                         if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
                     },contentAlignment=Alignment.Center) {
                         Box(Modifier.size(minOf(maxHeight,maxWidth,21.dp)).clip(CircleShape)
-                            .background(if(selected) ink.copy(alpha=.16f) else Color.Transparent),
+                            .background(if(selected) Color(0xFF07C160) else Color.Transparent),
                             contentAlignment=Alignment.Center) {
-                            Text(letter.toString(),fontSize=10.sp,color=if(selected || available) ink else muted.copy(alpha=.4f))
+                            Text(letter.toString(),fontSize=10.sp,color=if(selected) Color.White else if(available) ink else muted.copy(alpha=.4f))
                         }
                     }
                 }
@@ -701,20 +713,18 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{back()},contentAlignment=Alignment.Center) {
+            Box(Modifier.align(Alignment.TopStart).headerDisc(panel){back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
             if(pageSection!="Campus Assistant Android 版")
                 Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
             if(pageSection=="统一身份认证") {
-                Box(Modifier.align(Alignment.TopEnd).size(CampusHeaderButtonSize)
-                    .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
-                    .background(panel).campusClickable { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
+                Box(Modifier.align(Alignment.TopEnd).headerDisc(panel) { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"认证错误码说明",tint=ink,modifier=Modifier.size(25.dp))
                 }
             }
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
-                Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(panel).campusClickable{openInfoMenu()},contentAlignment=Alignment.Center) {
+                Box(Modifier.headerDisc(panel){openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
                 CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {

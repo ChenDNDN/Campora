@@ -49,6 +49,15 @@ internal object TimetableLayout {
         flush()
         return output
     }
+    private val periods=MobileAcademicModels.slots.map { (start,end) -> minute(start)!! to minute(end)!! }
+    // Compress breaks to the boundary between adjacent equal-height lesson rows.
+    fun pointerRow(minute:Int):Float? {
+        if(minute !in periods.first().first..periods.last().second) return null
+        periods.forEachIndexed { i,(start,end) ->
+            if(minute<=end) return i+(minute-start).coerceAtLeast(0).toFloat()/(end-start)
+        }
+        return null
+    }
     fun todayMinute(date:LocalDate?,now:ZonedDateTime,start:Int,end:Int):Int? {
         val minute=now.hour*60+now.minute
         return minute.takeIf { date==now.toLocalDate() && it in start..end }
@@ -61,33 +70,29 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
     val line=scheme.outlineVariant.copy(alpha=.65f)
     val text=scheme.onSurfaceVariant
     val pointer=Color(0xFFE34D52)
-    val startMinute=minOf(8*60,courses.mapNotNull { TimetableLayout.minute(it.text("start")) }.minOrNull()?:8*60)
-    val endMinute=maxOf(21*60,courses.mapNotNull { TimetableLayout.minute(it.text("end")) }.maxOrNull()?:21*60)
-    val scale=.84f
-    val height=((endMinute-startMinute)*scale).dp
-    val headerHeight=46.dp
-    val rail=44.dp
+    val slots=MobileAcademicModels.slots
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    val rowHeight=with(density) { maxOf(42.dp,36.sp.toDp()).roundToPx().toDp() }
+    val height=rowHeight*slots.size
+    val headerHeight=42.dp
+    val rail=with(density) { maxOf(34.dp,29.sp.toDp()) }
     val todayColumn=(1..7).firstOrNull { d -> termStart?.let { AcademicLogic.courseDate(it,week,d) }==now.toLocalDate() }
-    val activeMinute=TimetableLayout.todayMinute(todayColumn?.let { d->termStart?.let { AcademicLogic.courseDate(it,week,d) } },now,startMinute,endMinute)
-    val scroll=rememberScrollState()
+    val pointerRow=TimetableLayout.pointerRow(now.hour*60+now.minute)
+    val scroll=key(week) { rememberScrollState(initial=if((todayColumn ?: 0)>5) Int.MAX_VALUE else 0) }
     Column(Modifier.fillMaxWidth()) {
-        if(!daily) Text("左右滑动查看周末",fontSize=12.sp,color=text,modifier=Modifier.padding(bottom=6.dp))
         BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp,line,RoundedCornerShape(14.dp))) {
             val colWidth=if(daily) (maxWidth-rail).coerceAtLeast(70.dp) else ((maxWidth-rail)/5).coerceAtLeast(48.dp)
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.width(rail)) {
-                    Box(Modifier.fillMaxWidth().height(headerHeight),contentAlignment=Alignment.Center) { Text("时间",fontSize=11.sp,color=text) }
-                    Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
-                        for(hour in (startMinute+59)/60..endMinute/60) {
-                            val y=((hour*60-startMinute)*scale).dp
-                            Text(hour.toString().padStart(2,'0')+":00",Modifier.offset(y=(y-7.dp).coerceAtLeast(0.dp)).fillMaxWidth(),
-                                fontSize=10.sp,color=text,textAlign=TextAlign.Center)
-                        }
-                        if(activeMinute!=null && (!daily || day==todayColumn)) {
-                            val y=((activeMinute-startMinute)*scale).dp
-                            Text(now.hour.toString().padStart(2,'0')+":"+now.minute.toString().padStart(2,'0'),
-                                Modifier.offset(y=(y-8.dp).coerceIn(0.dp,height-16.dp)).fillMaxWidth().background(pointer).padding(vertical=1.dp),
-                                color=Color.White,fontSize=10.sp,textAlign=TextAlign.Center)
+                    Box(Modifier.fillMaxWidth().height(headerHeight),contentAlignment=Alignment.Center) {
+                        Text("节次",fontSize=10.sp,color=text)
+                    }
+                    slots.forEachIndexed { i,(begin,end) ->
+                        Column(Modifier.fillMaxWidth().height(rowHeight).border(.5.dp,line),
+                            verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text((i+1).toString(),fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.SemiBold)
+                            Text(begin,fontSize=8.sp,lineHeight=10.sp,color=text)
+                            Text(end,fontSize=8.sp,lineHeight=10.sp,color=text)
                         }
                     }
                 }
@@ -98,8 +103,9 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
                         val isToday=d==todayColumn
                         val dayCourses=courses.filter { it.optInt("day")==d }
                         val intervals=TimetableLayout.intervals(dayCourses.mapNotNull { c ->
-                            val begin=TimetableLayout.minute(c.text("start")) ?: return@mapNotNull null
-                            val end=TimetableLayout.minute(c.text("end")) ?: return@mapNotNull null
+                            val begin=c.optInt("startSlot")-1
+                            val end=c.optInt("endSlot")
+                            if(begin !in slots.indices || end !in (begin+1)..slots.size) return@mapNotNull null
                             Triple(c.text("id"),begin,end)
                         })
                         Column(Modifier.width(colWidth)) {
@@ -109,30 +115,36 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
                                 date?.let { Text("${it.monthValue}/${it.dayOfMonth}",fontSize=10.sp,color=text) }
                             }
                             Box(Modifier.width(colWidth).height(height).border(.5.dp,line).clipToBounds().background(if(isToday) scheme.primary.copy(alpha=.025f) else scheme.surface)) {
-                                for(hour in (startMinute+59)/60..endMinute/60) {
-                                    Box(Modifier.offset(y=((hour*60-startMinute)*scale).dp).fillMaxWidth().height(.5.dp).background(line))
+                                for(i in 1 until slots.size) {
+                                    Box(Modifier.offset(y=rowHeight*i).fillMaxWidth().height(.5.dp).background(line))
                                 }
                                 intervals.forEach { block ->
                                     val c=dayCourses.first { it.text("id")==block.id }
                                     val width=colWidth/block.lanes
                                     val color=classColors[(c.text("name").hashCode() and Int.MAX_VALUE)%classColors.size]
-                                    Box(Modifier.offset(x=width*block.lane+1.dp,y=((block.start-startMinute)*scale).dp+1.dp)
-                                        .width((width-2.dp).coerceAtLeast(1.dp)).height(((block.end-block.start)*scale-2).coerceAtLeast(1f).dp)
+                                    Box(Modifier.offset(x=width*block.lane+1.5.dp,y=rowHeight*block.start+1.5.dp)
+                                        .width((width-3.dp).coerceAtLeast(1.dp)).height(rowHeight*(block.end-block.start)-3.dp)
                                         .clip(RoundedCornerShape(6.dp)).background(color.copy(alpha=.17f)).border(.7.dp,color.copy(alpha=.55f),RoundedCornerShape(6.dp))
                                         .campusClickable { onCourse(block.id) }.padding(3.dp)) {
                                         Column {
                                             Text(c.text("name"),fontSize=if(daily) 15.sp else 11.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface,
-                                                maxLines=if(daily) 3 else 4,overflow=TextOverflow.Ellipsis,lineHeight=if(daily) 18.sp else 13.sp)
+                                                maxLines=if(block.end-block.start==1) 1 else if(daily) 2 else 3,overflow=TextOverflow.Ellipsis,lineHeight=if(daily) 18.sp else 13.sp)
                                             val room=c.text("room")
-                                            if(room.isNotBlank()) Text(room,fontSize=if(daily) 12.sp else 9.sp,color=text,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                            if(room.isNotBlank()) Text(room,fontSize=if(daily) 12.sp else 9.sp,color=text,lineHeight=if(daily) 15.sp else 11.sp,maxLines=if(block.end-block.start==1) 1 else 3,overflow=TextOverflow.Ellipsis)
                                             if(daily) Text(c.text("start")+" – "+c.text("end"),fontSize=11.sp,color=text,maxLines=1)
                                         }
                                     }
                                 }
-                                if(activeMinute!=null && isToday) {
-                                    Box(Modifier.zIndex(2f).offset(y=((activeMinute-startMinute)*scale).dp).fillMaxWidth().height(1.5.dp).background(pointer))
-                                    Box(Modifier.zIndex(3f).offset(y=(((activeMinute-startMinute)*scale)-3).coerceAtLeast(0f).dp)
-                                        .size(7.dp).clip(RoundedCornerShape(50)).background(pointer))
+                                if(isToday && pointerRow!=null) {
+                                    val y=(rowHeight*pointerRow).coerceIn(0.dp,height-1.5.dp)
+                                    Box(Modifier.zIndex(2f).offset(y=y).fillMaxWidth().height(1.5.dp).background(pointer))
+                                    Box(Modifier.zIndex(3f).offset(y=(y-2.5.dp).coerceIn(0.dp,height-6.dp))
+                                        .size(6.dp).clip(RoundedCornerShape(50)).background(pointer))
+                                    val labelY=if(y<17.dp) y+2.dp else y-16.dp
+                                    Text(now.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                                        Modifier.zIndex(4f).offset(x=3.dp,y=labelY).clip(RoundedCornerShape(4.dp))
+                                            .background(pointer).padding(horizontal=3.dp,vertical=1.dp),
+                                        color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=9.sp,lineHeight=12.sp,maxLines=1)
                                 }
                             }
                         }
