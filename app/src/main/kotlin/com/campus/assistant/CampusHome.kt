@@ -199,31 +199,6 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                     when { exams==null->"尚未获取";undated>0->"14天内 · ${undated}项日期未知";else->"未来14天（含今天）" },{go("exams")})
             }
         }
-        if(showDashboard) item(key="home-today") {
-            Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                HomeSection("今日课程","查看课表",{go("schedule")})
-                if(courses.isEmpty()) HomeSurface {
-                    Text(when { schedule==null->"尚未获取课表";week==null->"当前不在已获取学期内";else->"今日无课程记录" },
-                        Modifier.padding(16.dp),fontSize=14.sp,color=muted)
-                } else courses.forEach { lesson ->
-                    val state=HomeDashboardLogic.state(lesson,now)
-                    val active=state==HomeLessonState.ONGOING || feature==lesson
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).campusClickable(role=Role.Button){openLesson(lesson)}
-                        .padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Text(lesson.start.format(timeFormat),Modifier.width(44.dp),fontSize=12.sp,color=muted)
-                        Box(Modifier.width(3.dp).height(43.dp).clip(RoundedCornerShape(50))
-                            .background(if(active) green else muted.copy(alpha=.28f)))
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                            .background(if(active) (if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)) else Color.Transparent)
-                            .padding(horizontal=10.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                            Text(lesson.name,fontSize=15.sp,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Normal)
-                            Text(listOf(lesson.room,when(state){HomeLessonState.DONE->"已结束";HomeLessonState.ONGOING->"进行中";HomeLessonState.UPCOMING->if(feature==lesson)"下一节课" else ""}).filter{it.isNotBlank()}.joinToString(" · "),
-                                fontSize=12.sp,color=if(active) green else muted)
-                        }
-                    }
-                }
-            }
-        }
         if(context.provider.capabilities.isNotEmpty()) item(key="home-services") {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 HomeSection("校园服务","全部服务",{go("services")})

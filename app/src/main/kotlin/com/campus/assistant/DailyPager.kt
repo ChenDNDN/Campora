@@ -19,6 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -65,7 +69,6 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     val scroll=rememberScrollState()
     val dark=LocalCampusDark.current
     val glass=LocalCampusDesign.current==CampusDesignTheme.LIQUID_GLASS
-    val bg=MaterialTheme.colorScheme.background
     val ink=MaterialTheme.colorScheme.onSurface
     val density=LocalDensity.current
     val fontSize=16.sp
@@ -74,7 +77,22 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     val right=scroll.canScrollForward
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val minimum=maxWidth/dailyDestinations.size
-        Box(Modifier.fillMaxWidth().dailyEdgeBlur(left,right)) {
+        // Fade the glyphs themselves, leaving the header's vertical backdrop intact.
+        val leftFade by androidx.compose.animation.core.animateFloatAsState(if(left) 1f else 0f,label="daily left")
+        val rightFade by androidx.compose.animation.core.animateFloatAsState(if(right) 1f else 0f,label="daily right")
+        Box(Modifier.fillMaxWidth().graphicsLayer { compositingStrategy=CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val edge=minOf(28.dp.toPx()/size.width.coerceAtLeast(1f),.25f)
+                val opaque=Color.Black
+                drawRect(Brush.horizontalGradient(
+                    0f to opaque.copy(alpha=(1f-leftFade).coerceIn(0f,1f)),
+                    edge*.42f to opaque.copy(alpha=(1f-.36f*leftFade).coerceIn(0f,1f)),
+                    edge to opaque,1f-edge to opaque,
+                    1f-edge*.42f to opaque.copy(alpha=(1f-.36f*rightFade).coerceIn(0f,1f)),
+                    1f to opaque.copy(alpha=(1f-rightFade).coerceIn(0f,1f))
+                ),blendMode=BlendMode.DstIn)
+            }.dailyEdgeBlur(left,right)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup(),
                 verticalAlignment=Alignment.Top) {
                 dailyDestinations.forEachIndexed { index,item ->
@@ -111,13 +129,6 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
                     }
                 }
             }
-        }
-        // Fades also cover the few pixels at the clipped boundary; API 33+ adds real optical blur.
-        if(left || right) Box(Modifier.matchParentSize()) {
-            if(left) Box(Modifier.align(Alignment.CenterStart).width(14.dp).fillMaxHeight()
-                .background(Brush.horizontalGradient(listOf(bg,Color.Transparent))))
-            if(right) Box(Modifier.align(Alignment.CenterEnd).width(14.dp).fillMaxHeight()
-                .background(Brush.horizontalGradient(listOf(Color.Transparent,bg))))
         }
     }
 }

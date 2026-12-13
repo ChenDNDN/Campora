@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -157,11 +158,21 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
-            val morphing=menuState.currentState || menuState.targetState || !menuState.isIdle
+            val expanded=menuState.targetState
             Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
-                .campusClickable(enabled=!morphing,role=Role.Button){menuState.targetState=true},
-                contentAlignment=Alignment.Center) { Icon(Icons.Default.Add,"更多操作",modifier=Modifier.size(26.dp)) }
-            CampusOverflowMenu(menuState,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
+                .campusClickable(role=Role.Button){menuState.targetState=!expanded}
+                .semantics { contentDescription=if(expanded) "收起快捷操作" else "展开快捷操作" },
+                contentAlignment=Alignment.Center) {
+                val ink=MaterialTheme.colorScheme.onSurface
+                val vertical by androidx.compose.animation.core.animateFloatAsState(
+                    if(expanded) 0f else 1f,tween(150),label="quick actions toggle")
+                Canvas(Modifier.size(26.dp)) {
+                    val arm=size.width*7f/24f
+                    drawLine(ink,center-Offset(arm,0f),center+Offset(arm,0f),2.dp.toPx())
+                    if(vertical>0f) drawLine(ink,center-Offset(0f,arm*vertical),center+Offset(0f,arm*vertical),2.dp.toPx())
+                }
+            }
+            CampusOverflowMenu(menuState,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {
                     menuState.targetState=false;onGo("scanner")
                 }
@@ -187,7 +198,7 @@ internal val scanGlyph:ImageVector by lazy {
 }
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
-/** Home overlays the trigger; settings opens below it. Shadow margins do not
+/** Both menus open below the trigger. Shadow margins do not
  * affect the visible card's position. */
 internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int?=null):PopupPositionProvider {
     override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,
@@ -239,6 +250,9 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
                 scaleX=.90f+.10f*p
                 scaleY=.90f+.10f*p
                 alpha=p
+            }.pointerInput(state) {
+                // The transparent shadow margin overlaps the lower edge of the trigger.
+                detectTapGestures { if(it.y<padding.toPx()) state.targetState=false }
             }.padding(padding)) {
                 CompositionLocalProvider(LocalOverflowInteractive provides interactive) {
                     Column(Modifier.widthIn(max=menuWidth).width(menuWidth)
@@ -290,7 +304,7 @@ uniform float rightEnabled;
 half4 main(float2 p) {
     float l=leftEnabled*(1.0-smoothstep(0.0,edge,p.x));
     float r=rightEnabled*smoothstep(extent.x-edge,extent.x,p.x);
-    return image.eval(p)*half(clamp(max(l,r),0.0,1.0));
+    return image.eval(p)*half(0.65*clamp(max(l,r),0.0,1.0));
 }
 """
 internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean):Modifier {
@@ -300,10 +314,10 @@ internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean):Modifier {
         if(size.width>1f && size.height>1f) renderEffect=runCatching {
             val mask=RuntimeShader(dailyEdgeMask)
             mask.setFloatUniform("extent",size.width,size.height)
-            mask.setFloatUniform("edge",16.dp.toPx())
+            mask.setFloatUniform("edge",26.dp.toPx())
             mask.setFloatUniform("leftEnabled",if(left) 1f else 0f)
             mask.setFloatUniform("rightEnabled",if(right) 1f else 0f)
-            val radius=5.dp.toPx()
+            val radius=3.dp.toPx()
             val blurred=NativeEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP)
             val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),blurred)
             NativeEffect.createBlendModeEffect(NativeEffect.createOffsetEffect(0f,0f),masked,BlendMode.SRC_OVER).asComposeRenderEffect()

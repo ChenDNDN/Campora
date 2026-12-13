@@ -63,7 +63,7 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
     val pointer=Color(0xFFE34D52)
     val startMinute=minOf(8*60,courses.mapNotNull { TimetableLayout.minute(it.text("start")) }.minOrNull()?:8*60)
     val endMinute=maxOf(21*60,courses.mapNotNull { TimetableLayout.minute(it.text("end")) }.maxOrNull()?:21*60)
-    val scale=1.08f
+    val scale=.84f
     val height=((endMinute-startMinute)*scale).dp
     val headerHeight=46.dp
     val rail=44.dp
@@ -129,9 +129,9 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
                                         }
                                     }
                                 }
-                                if(activeMinute!=null && (!daily || isToday)) {
+                                if(activeMinute!=null && isToday) {
                                     Box(Modifier.zIndex(2f).offset(y=((activeMinute-startMinute)*scale).dp).fillMaxWidth().height(1.5.dp).background(pointer))
-                                    if(isToday) Box(Modifier.zIndex(3f).offset(y=(((activeMinute-startMinute)*scale)-3).coerceAtLeast(0f).dp)
+                                    Box(Modifier.zIndex(3f).offset(y=(((activeMinute-startMinute)*scale)-3).coerceAtLeast(0f).dp)
                                         .size(7.dp).clip(RoundedCornerShape(50)).background(pointer))
                                 }
                             }
