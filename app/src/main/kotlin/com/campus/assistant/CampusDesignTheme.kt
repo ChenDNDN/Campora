@@ -62,7 +62,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     val items=remember { listOf(
         GlasmioTabItem("home","首页",SfSymbol.House),
         GlasmioTabItem("schedule","日常",SfSymbol.SquareStack),
-        GlasmioTabItem("services","更多",SfSymbol.Ellipsis),
+        GlasmioTabItem("services","功能",SfSymbol.Ellipsis),
         GlasmioTabItem("my","我的",SfSymbol.PersonFilled)
     ) }
     val feedback=rememberCampusTapFeedback()

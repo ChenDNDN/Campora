@@ -284,7 +284,20 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
+    // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
+    val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN
+    var sheetCourseId by remember(business.scopeKey,archive,canViewCourse) { mutableStateOf<String?>(null) }
     fun go(key:String) {
+        if(key.startsWith("course/")) {
+            val id=Uri.decode(key.removePrefix("course/"))
+            if(canViewCourse && id.isNotBlank()) {
+                focusManager.clearFocus(force=true)
+                keyboard?.hide()
+                settleDrawer(false)
+                sheetCourseId=id
+            } else go("schedule")
+            return
+        }
         if(!business.ready && (key.startsWith("my/") || key=="archive")) {
             scope.launch { snackbar.showSnackbar("正在恢复学校状态，请稍后") }
             return
@@ -322,9 +335,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) open(external)
             else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
         } else {
-            val currentKey=if(route=="course/{courseId}") "course/"+Uri.encode(entry?.arguments?.getString("courseId").orEmpty()) else route
             val target=CampusNavigationPolicy.detailRoute(key)
-            if(CampusNavigationPolicy.shouldPush(currentKey,target)) {
+            if(CampusNavigationPolicy.shouldPush(route,target)) {
                 focusManager.clearFocus(force=true)
                 keyboard?.hide()
                 nav.navigate(target)
@@ -387,6 +399,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     LaunchedEffect(target,business.ready,previousScope,hasArchive,archive) {
         val request=target ?: return@LaunchedEffect
         if(!business.ready || previousScope==null) return@LaunchedEffect
+        sheetCourseId=null
         if(request.archive && !archive) {
             if(hasArchive && business.provider.supportsMobileAcademic) archivePrompt=true
             else vm.reminders.target.value=null
@@ -521,11 +534,6 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         }
                     }
                     campusPage("posts") { GatedBusiness(business,"posts",archive,{goLatest(it)}) { PersonalRecords(data,"posts") } }
-                    campusPage("course/{courseId}") { backStack ->
-                        GatedBusiness(business,"schedule",archive,{goLatest(it)}) {
-                            CourseDetails(data,backStack.arguments?.getString("courseId").orEmpty())
-                        }
-                    }
                                     }
                                 }
                             }
@@ -605,6 +613,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
                     CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
                 }
+        }
+        sheetCourseId?.let { id ->
+            key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }
         }
         if(archivePrompt) SchoolConfirmationCard(
             title="查看旧版离线备份？",
@@ -1007,7 +1018,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 }
 
 @Composable private fun MorePage(context:CampusBusinessContext,archive:Boolean,hasArchive:Boolean,go:(String)->Unit)=Page {
-    item { Heading("更多",if(context.stage==CampusStage.NO_SCHOOL) "选择学校后查看可用服务" else context.school.name) }
+    item { Heading("功能",if(context.stage==CampusStage.NO_SCHOOL) "选择学校后查看可用服务" else context.school.name) }
     val groups=CampusBusinessPolicy.visibleGroups(context,archive)
     if(!context.ready) item { Panel { Text("正在恢复学校状态") } }
     else if(context.stage==CampusStage.NO_SCHOOL) item { Panel { Line("选择学校","根据学校显示可用功能",{go("my/school")}) } }
@@ -1067,7 +1078,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     }
 }
 @Composable private fun BusinessCategory(group:BusinessGroup,go:(String)->Unit)=Page {
-    item { Heading(group.title,"更多 / ${group.title}") }
+    item { Heading(group.title,"功能 / ${group.title}") }
     item { Panel { group.entries.forEachIndexed { i,d ->
         if(i>0) HorizontalDivider()
         Line(d.title,if(d.url!=null) "官方网页 · 浏览器打开" else "",{go(d.route)})
@@ -1078,19 +1089,6 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     val notices=ref.optJSONArray("notices").objects()
     if(notices.isEmpty()) item { Text("没有内置参考通知") }
     items(notices) { n -> Line(n.text("title"),n.text("department")+" · "+n.text("date"),action={open(n.text("url"))}) }
-}
-@Composable private fun CourseDetails(data:JSONObject,id:String)=Page {
-    val course=data.optJSONObject("academicSchedule")?.optJSONArray("courses").objects().firstOrNull { it.text("id")==id }
-    item { Heading("课程详情",if(data.optJSONObject("academicSchedule")?.optBoolean("mobileLive")==true) "课表 · 学校查询" else "课表 · 离线备份") }
-    if(course==null) item { Text("未找到该课程") }
-    else item { Panel {
-        Text(course.text("name"),fontSize=22.sp,fontWeight=FontWeight.SemiBold)
-        Line("教师",course.text("teacher").ifBlank { "未提供" })
-        Line("教室",course.text("room").ifBlank { "未提供" })
-        Line("上课时间","星期${weekdays.getOrNull(course.optInt("day")-1).orEmpty()} · ${course.text("start")}–${course.text("end")}")
-        Line("节次","${course.optInt("startSlot")}–${course.optInt("endSlot")}")
-        Line("周次",course.optJSONArray("weeks").ints().joinToString("、"))
-    } }
 }
 @Composable private fun Weather(data:JSONObject,campus:String) { val s=data.optJSONArray("weatherSnapshots").objects().find{it.text("campus")==campus}; Page { item { Heading("天气缓存",campusName(campus)); Panel { if(s==null) Text("备份未提供天气记录") else { Text("${s.text("temperature")} ℃",fontSize=32.sp); Text("湿度 ${s.text("humidity")}% · ${s.text("windText")}"); Text("观测时间：${s.text("observedAt")}") }; Text("仅展示历史备份，不提供实时天气。") } } } }
 @Composable private fun PersonalRecords(data:JSONObject,record:String)=Page {
