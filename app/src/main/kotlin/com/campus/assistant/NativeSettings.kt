@@ -267,7 +267,8 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
-            SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
+            SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")},
+            SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")}
         ),
         listOf(
             SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
@@ -280,7 +281,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
         title="退出认证并切换学校？",
         message=if(schoolCandidate=="none") "取消学校选择将退出当前学校认证。是否继续？" else "切换至"+CampusSchools.resolve(schoolCandidate).name+"将退出当前学校认证。是否继续？",
         confirmLabel="退出并切换",panel=panel,ink=ink,muted=muted,
-        confirmInk=if(dark) Color(0xFFFF6969) else Color(0xFFCC3434),
+        confirmInk=CampusDanger,
         onDismiss={confirmSchoolLogout=false},
         onConfirm={confirmSchoolLogout=false;confirmSchoolSelection(true)})
     val displayed=if(query.isBlank()) groups else {
@@ -556,6 +557,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
+                "通知" -> item { ReminderSettings(vm) }
                 "教务查询" -> item {
                     val verified=identity
                     if(selectedSchool.id!="bupt") {

@@ -1,0 +1,75 @@
+package com.campus.assistant
+
+import org.junit.Assert.*
+import org.junit.Test
+import org.json.JSONObject
+import com.google.zxing.*
+import com.google.zxing.common.HybridBinarizer
+
+class ReminderPlanTest {
+    private val opt=ReminderOptions(enabled=true,quiet=false)
+    private val monday=ReminderPlan.parseDateTime("2026-12-07 08:00")!!
+    private fun at(min:Int)=monday+min*minuteMs
+    private val lesson=ReminderEvent(ReminderKind.COURSE,"测试","测试教室",at(0),at(45),"first")
+    private val second=lesson.copy(start=at(50),end=at(95),id="second")
+    private val items=listOf(lesson,second)
+
+    @Test fun transitionsAndWithdrawal() {
+        fun card(t:Int)=ReminderPlan.course(items,at(t),opt)
+        assertNull(card(-16))
+        assertEquals(CoursePhase.BEFORE,card(-15)?.phase)
+        assertEquals(CoursePhase.IN_CLASS,card(0)?.phase)
+        assertEquals(20,card(9)?.progress(at(9)))
+        assertEquals(CoursePhase.BREAK,card(45)?.phase)
+        assertEquals("second",card(45)?.event?.id)
+        assertEquals(CoursePhase.IN_CLASS,card(50)?.phase)
+        assertNull(card(95))
+        assertEquals(at(-15),ReminderPlan.next(items,at(-16),opt,null))
+        assertEquals(at(14),ReminderPlan.next(items,at(9),opt,card(9)))
+        assertNull(ReminderPlan.next(items,at(95),opt,null))
+    }
+    @Test fun disabledAndLongBreaks() {
+        assertNull(ReminderPlan.course(items,at(-2),opt.copy(before=false)))
+        assertNull(ReminderPlan.course(items,at(15),opt.copy(live=false)))
+        assertNull(ReminderPlan.course(items,at(46),opt.copy(breaks=false,before=false)))
+        assertNull(ReminderPlan.course(listOf(lesson,second.copy(start=at(155),end=at(200))),at(46),opt))
+        assertEquals(opt,ReminderOptions.read(JSONObject(opt.json())))
+        assertEquals(lesson,ReminderEvent.decode(lesson.encode()))
+    }
+    @Test fun scheduleAndMissingDeadlines() {
+        val data=JSONObject("""{"academicSchedule":{"termStart":"2026-12-07","weeks":2,"courses":[
+            {"id":"first","day":1,"weeks":[1],"start":"08:00","end":"08:45","name":"测试","room":"测试教室"}]},
+            "assignmentSnapshot":{"items":[{"status":"99","title":"未交","due":"2026-12-07 08:00"},
+            {"status":"0","title":"已交","due":"2026-12-07 08:00"}]}}""")
+        assertEquals(listOf(lesson),ReminderPlan.lessons(data))
+        assertEquals(1,ReminderPlan.deadlines(data,ReminderKind.HOMEWORK).size)
+        assertNull(ReminderPlan.parseDateTime("待定"))
+        assertNull(ReminderPlan.parseDateTime("2026-12-07"))
+        assertEquals(monday,ReminderPlan.parseDateTime("2026年12月7日 08:00-09:00"))
+    }
+    @Test fun movement() {
+        assertEquals(918,PageMotion.offset(1080,true))
+        assertEquals(-918,PageMotion.offset(1080,false))
+    }
+    @Test fun barcodeRoundTrips() {
+        for(format in listOf(BarcodeFormat.QR_CODE,BarcodeFormat.AZTEC,BarcodeFormat.DATA_MATRIX,
+            BarcodeFormat.CODE_128,BarcodeFormat.PDF_417,BarcodeFormat.ITF,BarcodeFormat.EAN_13)) {
+            val value=if(format==BarcodeFormat.EAN_13) "5901234123457" else "12345678"
+            val m=MultiFormatWriter().encode(value,format,420,320)
+            val source=RGBLuminanceSource(m.width,m.height,IntArray(m.width*m.height) {
+                if(m[it%m.width,it/m.width]) 0 else 0xffffff
+            })
+            assertTrue(format.name,ScanCodes.read(BinaryBitmap(HybridBinarizer(source))).any { it.text==value })
+        }
+    }
+    @Test fun multiCodeImage() {
+        val m=List(2) { MultiFormatWriter().encode("test$it",BarcodeFormat.QR_CODE,180,180) }
+        val image=RGBLuminanceSource(360,180,IntArray(360*180) {
+            if(m[it%360/180][it%180,it/360]) 0 else 0xffffff
+        })
+        assertEquals(setOf("test0","test1"),ScanCodes.read(BinaryBitmap(HybridBinarizer(image))).map { it.text }.toSet())
+        assertEquals("Wi-Fi 配置",ScanCodes.label("WIFI:S:test;;"))
+        assertEquals("联系人",ScanCodes.label("BEGIN:VCARD"))
+        assertEquals("日历事件",ScanCodes.label("BEGIN:VEVENT"))
+    }
+}

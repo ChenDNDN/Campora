@@ -1,19 +1,22 @@
 package com.campus.assistant
 
 import androidx.compose.animation.*
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 
 internal object PageMotion {
+    const val distance=.85f
+    fun offset(width:Int,positive:Boolean)= (width*distance).roundToInt() * if(positive) 1 else -1
     const val exitMs=130
     const val enterMs=190
 
     fun enter(forward:Boolean=true) =
-        slideInHorizontally(tween(enterMs,delayMillis=exitMs)) { if(forward) it/4 else -it/6 } +
+        slideInHorizontally(tween(enterMs,delayMillis=exitMs)) { offset(it,forward) } +
             fadeIn(tween(enterMs,delayMillis=exitMs))
 
     fun exit(forward:Boolean=true) =
-        slideOutHorizontally(tween(exitMs)) { if(forward) -it/6 else it/4 } +
+        slideOutHorizontally(tween(exitMs)) { offset(it,!forward) } +
             fadeOut(tween(exitMs))
 
     @Composable fun visibility(visible:Boolean):State<Float> =
