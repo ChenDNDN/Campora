@@ -1,3 +1,8 @@
+# 1.2.11 (versionCode 68)
+
+- 深色 Liquid Glass 底栏透镜 accent 提亮为 #FFFFFF，未选中仍为 #A8A8A8；浅色、经典及日常子标签保持原色。保留透镜采样与动画。
+- 新增配色隔离回归测试。CI、正式签名与真机验收见 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25)。
+
 # 1.2.10 (versionCode 67)
 
 - 按所有者批准的方案 A 统一石墨灰深色主题，页面 #181818、卡片 #242424、悬浮控件 #303030、选中 #3A3A3A、浮层 #2C2C2C。

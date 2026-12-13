@@ -1,3 +1,7 @@
+# 1.2.11 / 68
+
+[Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25) 跟踪深色 Liquid Glass 底栏 accent 提亮。CI、签名及真机验收待确认。
+
 # 1.2.10 / 67
 
 [Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23) 跟踪方案 A 石墨灰深色主题。CI、正式签名及真机覆盖验证待确认；课表网格优化仍待选择。

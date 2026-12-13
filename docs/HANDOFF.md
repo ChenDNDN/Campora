@@ -1,3 +1,7 @@
+# 1.2.11 / 68
+
+分支 `chatgpt/glass-accent-1.2.11` 基于 `a43b846`。独立底栏玻璃 accent，深色纯白、浅色纯黑；其他图标及文本不改。CI 及正式签名以 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25) 关联 PR 与 Actions 为准，真机未验证。
+
 # 1.2.10 / 67
 
 分支 `chatgpt/graphite-dark-1.2.10` 基于 `8413f18`，按 [Issue #23](https://github.com/ChenDNDN/campus-assistant/issues/23) 统一深色语义色板及旧硬编码。保留 Glasmio 原生采样、相机和图片预览专用黑色，浅色页面不改。CI、签名和真机结果以 PR / Actions 为准，真机尚未验证。上版 [正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49099114991) 已通过。
