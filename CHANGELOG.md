@@ -1,3 +1,9 @@
+# 1.2.5 (versionCode 62)
+
+- 修复扫码预览持续低于约 9 帧/秒时黑色遮罩可能一直不消失的问题。普通相机仍可在 6 个不同帧且至少 150 ms 后开始显示。低帧率时检查至少 6 帧、跨度至少 500 ms、间隔不超过 500 ms。仅在预览和纹理持续可用且一直没有有效时间戳时，1.5 秒后交由相机直接显示。
+- [1.2.4 正式构建 #121](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067892283) 签名、校验通过。API 37 模拟器从 1.2.3 升级后保留学校与校区，已验证菜单开合、地图原图双击缩放和平移、周五与周日班车、设置返回，复现扫码低帧率黑屏。
+- 修复提交 `5e82fe2`，新增四项回归测试。1.2.5 结果跟踪 [Issue #13](https://github.com/ChenDNDN/campus-assistant/issues/13) 与 [Actions](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml)。未进行真机测试。
+
 # 1.2.4 (versionCode 61)
 
 - 页面顶栏随内容一起滑动。旧页先左移淡出，新页再从右侧淡入，返回方向相反。扫一扫保留独立过渡。
