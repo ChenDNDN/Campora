@@ -188,8 +188,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val savedTabStyle by vm.designTheme.collectAsStateWithLifecycle()
     val design=savedTabStyle ?: CampusDesignTheme.CLASSIC
     val dark=LocalCampusDark.current
-    val bg=if(dark) Color.Black else Color.White
-    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val bg=if(dark) CampusPalette.darkBackground else Color.White
+    val panel=if(dark) CampusPalette.darkCard else Color(0xFFF3F3F3)
+    val floatingPanel=if(dark) CampusPalette.darkControl else panel
     val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
     val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
     val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
@@ -516,7 +517,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     }
                 }
                 "应用图标" -> item {
-                    val cardSurface=if(dark) Color(0xFF1C1C1C) else Color.White
+                    val cardSurface=if(dark) CampusPalette.darkCard else Color.White
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp)) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -715,18 +716,18 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            Box(Modifier.align(Alignment.TopStart).headerDisc(panel){back()},contentAlignment=Alignment.Center) {
+            Box(Modifier.align(Alignment.TopStart).headerDisc(floatingPanel){back()},contentAlignment=Alignment.Center) {
                 Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
             }
             if(pageSection!="Campus Assistant Android 版")
                 Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
             if(pageSection=="统一身份认证") {
-                Box(Modifier.align(Alignment.TopEnd).headerDisc(panel) { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
+                Box(Modifier.align(Alignment.TopEnd).headerDisc(floatingPanel) { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"认证错误码说明",tint=ink,modifier=Modifier.size(25.dp))
                 }
             }
             if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
-                Box(Modifier.headerDisc(panel){openInfoMenu()},contentAlignment=Alignment.Center) {
+                Box(Modifier.headerDisc(floatingPanel){openInfoMenu()},contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
                 }
                 CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
@@ -759,7 +760,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(48.dp)
-                .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(panel)
+                .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(floatingPanel)
                 .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
@@ -794,7 +795,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         alpha=searchExpansion
                         scaleX=0.85f+0.15f*searchExpansion
                         scaleY=0.85f+0.15f*searchExpansion
-                    }.clip(CircleShape).background(panel).border(1.dp,outline,CircleShape)
+                    }.clip(CircleShape).background(floatingPanel).border(1.dp,outline,CircleShape)
                     .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
                     Icon(Icons.Default.Close,"收起键盘",tint=ink,modifier=Modifier.size(28.dp))
                 }

@@ -139,7 +139,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDetailHeader(onBack:()->Unit) {
-    val pill=MaterialTheme.colorScheme.surfaceVariant
+    val pill=if(LocalCampusDark.current) CampusPalette.darkControl else MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.fillMaxWidth().background(mainHeaderBrush(78.dp))
         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
         Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onBack),contentAlignment=Alignment.Center) {
@@ -151,7 +151,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit,
     headerHeight:Dp=78.dp,centerContent:@Composable ()->Unit={}) {
-    val pill=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
+    val pill=if(LocalCampusDark.current) CampusPalette.darkControl else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     val menuState=remember { MutableTransitionState(false) }
     Box(Modifier.fillMaxWidth().background(mainHeaderBrush(headerHeight)).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
         // The inner viewport is strictly between the two 48dp buttons, plus 8dp spacing.
@@ -244,7 +244,7 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
             val corner=24.dp
             val shape=RoundedCornerShape(corner)
-            val panel=if(dark) CampusPalette.darkControl else Color.White
+            val panel=if(dark) CampusPalette.darkPopup else Color.White
             val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE8E8E8)
             val interactive=state.targetState && state.isIdle
             // Keep the final card layout stable while revealing it from the trigger's top-right corner.

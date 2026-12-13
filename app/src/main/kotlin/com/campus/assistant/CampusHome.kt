@@ -240,7 +240,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
     val fill=if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)
-    val outline=if(dark) Color(0xFF343434) else Color(0xFFEEEEF0)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFEEEEF0)
     val source=rememberCampusPressSource()
     val pressed by source.collectIsPressedAsState()
     val shade=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.065f)
