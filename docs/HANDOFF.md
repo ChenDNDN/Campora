@@ -1,3 +1,7 @@
+# 1.2.7 / 64
+
+[Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。分支 `chatgpt/notifications-1.2.7` 基于 `a4deae9`，功能提交 `7e07e9c` 的[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过。后续修正课间重新同步、系统权限变更和夜间调度。签名及覆盖验证结果追加在 PR。仅允许 main 发布，保留固定证书。真机需测原子通知场景授权、后台限制、相机识码与高刷切换。详见 [验收](TESTING.md) 和 [架构](ARCHITECTURE.md)。
+
 # 1.2.6 / 63
 
 分支 `chatgpt/tab-timetable-1.2.6` 基于 `bd55414`，实现 `62011dd`。[Issue #15 及关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/15) 跟踪标签切换、节次表、圆形控件、班车周表与字母气泡。旧版参考为 NativeTimetable.java 与 academic.css，仅原生 Compose 实现。已复核后勤部四张时刻表。本地 SFCompose 201 个候选一致。待 [Actions](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml) 和设备验收。

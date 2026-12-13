@@ -1,5 +1,9 @@
 # 业务接口（实验接入）
 
+## 1.2.7 通知接口
+
+提醒只消费现有本地数据，无新增网络接口。使用 NotificationManager 与 AlarmManager。vivo / iQOO 通过 VivoReminder 添加 SuperX 日程模板参数，保留常规通知。Android 16 及以上请求实时更新，最终展示由系统决定。
+
 移动教务客户端仅直连 `https://jwglweixin.bupt.edu.cn/bjyddx/`，禁止重定向、限制响应体、仅使用本人的账户。参考公开实现 [wts_py](https://github.com/xiewoc/wts_py) 的 classrooms.py、academic.py、schedule.py；独立 Kotlin 实现，尚未经过真实账号联网测试。
 
 | 请求 | 方法 | 参数 |

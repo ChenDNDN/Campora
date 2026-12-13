@@ -53,6 +53,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     suspend fun sync(opt:ReminderOptions,business:CampusBusinessContext,data:JSONObject,archive:Boolean) {
         if(!business.ready) return
         viewingArchive.value=archive
+        if(opt.enabled && !archive && business.identity!=null && business.mobile.busy && !business.mobile.connected) return
         val fromBackup=archive && opt.useArchive
         val live=business.mobile.connected && business.identity!=null
         val input=if(fromBackup || (!archive && live)) data else JSONObject()
@@ -98,13 +99,12 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         allowed=ctx.canNotify()
         exact=alarm.canScheduleExactAlarms()
-        model.refresh()
     }
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        ReminderToggle("允许通知",opt.enabled && allowed) { enable ->
+        ReminderToggle("允许通知",opt.enabled) { enable ->
             when {
-                !enable -> save(opt.copy(enabled=false))
+                !enable -> save(opt.copy(enabled=false,useArchive=false))
                 ctx.canNotify() -> save(opt.copy(enabled=true))
                 Build.VERSION.SDK_INT>=33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else -> denied=true

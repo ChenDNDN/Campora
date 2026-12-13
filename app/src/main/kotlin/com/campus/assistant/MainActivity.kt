@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         campusVm.schoolForeground(true)
+        campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
     }
     @Deprecated("QQ SDK requires the legacy activity result callback")
@@ -222,7 +223,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
     val opt by vm.reminders.options.collectAsStateWithLifecycle()
     val revision by vm.reminders.revision.collectAsStateWithLifecycle()
-    LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,campus,archive,data) {
+    LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,archive,data) {
         val options=opt ?: return@LaunchedEffect
         if(!business.ready) return@LaunchedEffect
         if(!archive && options.useArchive) {
@@ -388,6 +389,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         if(!business.ready || previousScope==null) return@LaunchedEffect
         if(request.archive && !archive) {
             if(hasArchive && business.provider.supportsMobileAcademic) archivePrompt=true
+            else vm.reminders.target.value=null
             return@LaunchedEffect
         }
         vm.reminders.target.value=null

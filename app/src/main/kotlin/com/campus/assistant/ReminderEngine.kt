@@ -38,7 +38,8 @@ internal object ReminderEngine {
     suspend fun sync(c:Context,opt:ReminderOptions,scope:String,campus:String,data:JSONObject,
                      archive:Boolean):Int=lock.withLock {
         val p=prefs(c)
-        val same=p.getString("scope","")==scope
+        val same=p.getString("scope","")==scope && p.getBoolean("archive",false)==archive
+        if(!opt.enabled && options(c)==opt && !p.contains("events")) return@withLock 0
         val old=if(same && opt.enabled) events(p) else emptyList()
         val now=System.currentTimeMillis()
         val list=buildList {
@@ -53,15 +54,21 @@ internal object ReminderEngine {
                 }
                 if(opt.homework && archive) addAll(ReminderPlan.deadlines(data,ReminderKind.HOMEWORK))
             }
-        }.filter { it.end>now }.distinct().sortedBy { it.start }
-        if(!same || options(c)!=opt || p.getString("campus","")!=campus) clear(c)
+        }.filter { ReminderPlan.retain(it,now,opt) }.distinct().sortedBy { it.start }
+        if(!same || p.getString("campus","")!=campus || options(c).privateLock!=opt.privateLock) clear(c)
+        if(!opt.enabled) {
+            c.getSystemService(AlarmManager::class.java).cancel(timer(c))
+            clear(c)
+            p.edit().clear().putString("options",opt.json()).apply()
+            return@withLock 0
+        }
         val encoded=JSONArray()
         list.forEach { encoded.put(it.encode()) }
         p.edit().putString("options",opt.json()).putString("campus",campus)
-            .putString("scope",if(opt.enabled) scope else "").putBoolean("archive",archive)
+            .putString("scope",scope).putBoolean("archive",archive)
             .putString("events",encoded.toString()).apply()
         render(c)
-        list.size
+        list.count { it.end>now }
     }
     suspend fun tick(c:Context)=lock.withLock { render(c) }
 
@@ -183,6 +190,8 @@ class ReminderReceiver:BroadcastReceiver() {
         val pending=goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try { ReminderEngine.tick(context.applicationContext) }
+            catch(e:CancellationException) { throw e }
+            catch(_:Exception) { android.util.Log.w("ReminderReceiver","Unable to refresh local reminders") }
             finally { pending.finish() }
         }
     }

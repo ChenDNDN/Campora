@@ -28,6 +28,17 @@ class ReminderPlanTest {
         assertEquals(at(14),ReminderPlan.next(items,at(9),opt,card(9)))
         assertNull(ReminderPlan.next(items,at(95),opt,null))
     }
+    @Test fun refreshDuringBreakAndQuietHours() {
+        val retained=items.filter { ReminderPlan.retain(it,at(46),opt) }
+        assertEquals(CoursePhase.BREAK,ReminderPlan.course(retained,at(46),opt)?.phase)
+        assertFalse(ReminderPlan.retain(lesson,at(90),opt))
+        assertFalse(ReminderPlan.retain(lesson,at(46),opt.copy(breaks=false)))
+        val quiet=opt.copy(quiet=true)
+        assertEquals(at(-60),ReminderPlan.next(items,at(-510),quiet,null))
+        assertEquals(at(-60),ReminderPlan.next(items,at(-80),quiet,null))
+        assertNull(ReminderPlan.next(items,at(96),quiet,null))
+        assertFalse(ReminderPlan.retain(lesson.copy(kind=ReminderKind.EXAM),at(46),opt))
+    }
     @Test fun disabledAndLongBreaks() {
         assertNull(ReminderPlan.course(items,at(-2),opt.copy(before=false)))
         assertNull(ReminderPlan.course(items,at(15),opt.copy(live=false)))
@@ -61,6 +72,13 @@ class ReminderPlanTest {
             })
             assertTrue(format.name,ScanCodes.read(BinaryBitmap(HybridBinarizer(source))).any { it.text==value })
         }
+    }
+    @Test fun invertedAndLowContrast() {
+        val m=MultiFormatWriter().encode("inverted",BarcodeFormat.QR_CODE,180,180)
+        val source=RGBLuminanceSource(180,180,IntArray(180*180) {
+            if(m[it%180,it/180]) 0x686868 else 0x212121
+        })
+        assertTrue(ScanCodes.read(BinaryBitmap(HybridBinarizer(source.invert()))).any { it.text=="inverted" })
     }
     @Test fun multiCodeImage() {
         val m=List(2) { MultiFormatWriter().encode("test$it",BarcodeFormat.QR_CODE,180,180) }

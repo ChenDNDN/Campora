@@ -7,7 +7,7 @@
 - 技术栈：Kotlin、Jetpack Compose、Material 3；仅本地法律文档采用受限 WebView，业务页面为原生 UI
 
 ## 当前状态
-支持 QQ 独立账户、学校认证、课程表、教务查询、校园服务、扫码与独立旧版备份查看。查询结果当前仅在内存中保留，Room 持久化及独立刷新调度仍待实现。详见 [1.2 业务架构](docs/ARCHITECTURE_1_2.md) 与 [更新日志](CHANGELOG.md)。
+支持 QQ 独立账户、学校认证、课程表、教务查询、校园服务、扫码与独立旧版备份查看。在「设置 → 通知」可开启本地动态课程通知、考试、离线作业和班车提醒。提醒计划仅在本机保存需要的字段。完整在线查询结果当前仅在内存中保留，Room 持久化及独立刷新调度仍待实现。详见 [1.2 业务架构](docs/ARCHITECTURE_1_2.md) 与 [更新日志](CHANGELOG.md)。
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
 ## 构建

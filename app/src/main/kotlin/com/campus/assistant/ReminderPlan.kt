@@ -105,6 +105,9 @@ internal object ReminderPlan {
         if(opt.before && next.start-now<=opt.lead*minuteMs) return CourseCard(next,CoursePhase.BEFORE)
         return null
     }
+    fun retain(event:ReminderEvent,now:Long,opt:ReminderOptions):Boolean =
+        event.end>now || (event.kind==ReminderKind.COURSE && opt.live && opt.breaks && event.end>now-45*minuteMs)
+
     fun next(events:List<ReminderEvent>,now:Long,opt:ReminderOptions,card:CourseCard?):Long? {
         var next=Long.MAX_VALUE
         fun add(t:Long) { if(t>now && t<next) next=t }
@@ -116,8 +119,11 @@ internal object ReminderPlan {
         }
         if(card?.phase==CoursePhase.IN_CLASS && opt.progress) add(now+5*minuteMs)
         val local=Instant.ofEpochMilli(now).atZone(reminderZone)
-        if(opt.quiet && events.isNotEmpty()) {
-            if(local.hour<7) add(epoch(local.toLocalDate(),LocalTime.of(7,0)))
+        if(opt.quiet && events.any { it.end>now }) {
+            if(local.hour<7 || local.hour>=23) {
+                val morning=if(local.hour>=23) local.toLocalDate().plusDays(1) else local.toLocalDate()
+                add(epoch(morning,LocalTime.of(7,0)))
+            }
             if(local.hour<23) add(epoch(local.toLocalDate(),LocalTime.of(23,0)))
         }
         return next.takeUnless { it==Long.MAX_VALUE }
