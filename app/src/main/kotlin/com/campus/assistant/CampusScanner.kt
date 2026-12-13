@@ -264,14 +264,15 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     if(resumed && active) {
                         previewReady=false
                         // Sample after decoder startup, so any startup stalls keep the cover opaque.
-                        val stability=PreviewStability(maximumGapMs=110)
+                        val stability=PreviewReveal()
                         while(!previewReady) {
                             // BarcodeView owns its TextureView listener. Observe its actual
                             // frame timestamps without replacing the library's callbacks.
                             val texture=(0 until view.childCount).asSequence()
                                 .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
                             val timestamp=texture?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp ?: 0L
-                            previewReady=stability.observe(timestamp,SystemClock.uptimeMillis())
+                            previewReady=stability.observe(timestamp,SystemClock.uptimeMillis(),
+                                view.isPreviewActive && texture?.isAvailable==true)
                             if(!previewReady) androidx.compose.runtime.withFrameNanos { }
                         }
                     }
