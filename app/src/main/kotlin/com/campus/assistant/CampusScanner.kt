@@ -24,7 +24,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import android.view.TextureView
 import android.os.SystemClock
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -265,7 +264,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                     if(resumed && active) {
                         previewReady=false
                         // Sample after decoder startup, so any startup stalls keep the cover opaque.
-                        val stability=PreviewStability(minimumFrames=12,minimumSpanMs=330,maximumGapMs=110)
+                        val stability=PreviewStability(maximumGapMs=110)
                         while(!previewReady) {
                             // BarcodeView owns its TextureView listener. Observe its actual
                             // frame timestamps without replacing the library's callbacks.
@@ -273,13 +272,13 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                                 .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
                             val timestamp=texture?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp ?: 0L
                             previewReady=stability.observe(timestamp,SystemClock.uptimeMillis())
-                            if(!previewReady) delay(16)
+                            if(!previewReady) androidx.compose.runtime.withFrameNanos { }
                         }
                     }
                 }
                 val blackAlpha by animateFloatAsState(
                     if(previewReady && resumed) 0f else 1f,
-                    animationSpec=tween(if(previewReady) 300 else 0,easing=FastOutSlowInEasing),label="camera reveal")
+                    animationSpec=tween(if(previewReady) 150 else 0,easing=FastOutSlowInEasing),label="camera reveal")
                 LaunchedEffect(view,previewReady,resumed,active) {
                     if(previewReady && resumed && active) {
                         // Wait for the real animation to settle, not another decoder startup.

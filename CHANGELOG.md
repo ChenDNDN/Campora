@@ -1,3 +1,12 @@
+# 1.2.4 (versionCode 61)
+
+- 页面顶栏随内容一起滑动。旧页先左移淡出，新页再从右侧淡入，返回方向相反。扫一扫保留独立过渡。
+- 首页移除今日课程列表，保留下一节课摘要。主菜单与设置页共用按钮下方锚点，展开时加号变减号。
+- 课表每分钟高度由 1.08 dp 调整为 0.84 dp，红线限定在当天列。日常标签边缘用透明蒙版和较柔和的模糊过渡。
+- 对照后勤部原通知整理两校区班车的时刻、车数、发车地点及假期提醒。地图缩略图不接管缩放，灯箱支持原图区域解码、双击、捏合和平移。
+- 相机预览门槛由 12 帧且至少 330 ms 调整为 6 帧且至少 150 ms，帧间隔超过 110 ms 会重新计数。遮罩淡出由 300 ms 调整为 150 ms。
+- 代码 `6702cf2` 的 [PR 构建 #119](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067041876) 已通过单元测试、Lint、Debug 编译和资源检查。后续大图分块调整及正式签名结果见 [PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 和 [main 构建](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml?query=branch%3Amain)。相机耗时、帧率、交互及覆盖安装未实测。
+
 # 1.2.3 (versionCode 60)
 
 - Limit main chrome pointer guards to fully opaque regions (classic bottom 62dp plus system inset; top status inset plus 10dp). Visible transitional blur remains interactive; top header solid gradient stop matches guard.

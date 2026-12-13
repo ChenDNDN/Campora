@@ -1,3 +1,12 @@
+# 1.2.4 验收
+
+- 在经典、Liquid Glass 和深浅两种外观中切换底栏、进入详情、详情再进入详情、设置进出和快速返回。观察旧内容连同顶栏向左退出，新内容随后从右进入，返回方向相反。扫一扫仍为独立淡入。返回日常页时保留选中项，滚动中的内容可穿过顶部模糊。
+- 窄屏及大字体检查日常标签的首尾渐变，选中项不被遮挡。周视图只在当天列显示红线，日视图切到非今天、非本周或超出显示时段时不出现红线。检查短课、重叠课程与周末。
+- 首页保留下一节课摘要，移除今日课程列表。点击加号，核对菜单和设置页菜单都在按钮下方 4 dp。检查减号、卡片外部、系统返回均能收起。
+- 班车对照[后勤部通知](https://hq.bupt.edu.cn/info/1010/1541.htm)第二时段两张表，切换出发校区和周一到周日。周五西土城路 12:00 三辆，周末仅西土城路 08:30、沙河 17:30。
+- 两校区地图缩略图可随列表滑动且不响应缩放。点开后双击、捏合、拖到边界、旋转、重置、点黑边关闭及系统返回。核对楼名细节、反复开关内存占用与加载失败提示。
+- iQOO 13 分别冷启动、热启动、从后台恢复扫码并测试弱光、早到结果、拒绝授权和图库识别。记录点击到首个稳定可见帧耗时及预览卡顿，未测量前不作性能结论。
+
 # 1.2.3 acceptance
 
 - Classic bottom solid row and system inset consume background touch; visible content within the gradual blur above the bar remains clickable and scrollable. Top guard matches the fully opaque stop; actual header controls take precedence. Check both themes, keyboard and system insets.

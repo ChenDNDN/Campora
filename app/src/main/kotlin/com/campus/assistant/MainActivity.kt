@@ -51,8 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.request.ImageRequest
 import coil3.request.CachePolicy
 import coil3.size.Size
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -375,6 +373,11 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
         val tapFeedback=rememberCampusTapFeedback()
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
+            val mainVisibility=PageMotion.visibility(!settingsOpen)
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha=mainVisibility.value
+                translationX=-size.width*(1f-alpha)/6f
+            }) {
             // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
                 .graphicsLayer { translationX=-size.width*(1f-menuProgress) }
@@ -399,39 +402,49 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 contentWindowInsets=WindowInsets(0,0,0,0),
                 snackbarHost={SnackbarHost(snackbar)},
                 content={ innerPadding ->
-                    val dailyHeader=mainChrome && activeTab=="schedule"
-                    val headerHeight=if(dailyHeader) dailyFloatingHeaderHeight() else 78.dp
                     val statusTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                     val topGuard=statusTop+MainChromeMetrics.topSolidExtraDp.dp
-                    val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
                     val classicRoot=mainChrome && !glassMode
                     val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
                     val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
-                    val bottomSpace=when {
-                        classicRoot -> navBottom+98.dp
-                        mainChrome -> navBottom+98.dp
-                        else -> navBottom+16.dp
-                    }
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
-                    CompositionLocalProvider(LocalPageTop provides topSpace,LocalPageBottom provides bottomSpace) {
-                // Keep every tab's NavHost and measured content alive. Switching
-                // only changes placement; no empty host or new blur layer is exposed.
+                // Keep tab hosts alive and animate only the outgoing and selected layers.
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
+                val visibility=tabs.map { PageMotion.visibility(it.first==activeTab) }
                 Layout(
-                    modifier=Modifier.fillMaxSize().imePadding()
-                        .background(MaterialTheme.colorScheme.background)
-                        .spatialBlur(1f,top=true,bottomEnabled=classicRoot,bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace),
+                    modifier=Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab) {
-                                CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration") {
+                                val frame:PageFrame={ destination,body ->
+                                    val root=CampusNavigationPolicy.showsMainChrome(tab,destination)
+                                    val daily=root && tab=="schedule"
+                                    val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
+                                    val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
+                                    Box(Modifier.fillMaxSize()) {
+                                        Box(Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
+                                            bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
+                                            CompositionLocalProvider(LocalPageTop provides topSpace,
+                                                LocalPageBottom provides (navBottom+if(root) 98.dp else 16.dp)) { body() }
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
+                                        if(root) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
+                                            headerHeight=headerHeight,centerContent={
+                                                if(daily) DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { index ->
+                                                    scope.launch { dailyPager.animateScrollToPage(index) }
+                                                }
+                                            })
+                                        else CampusDetailHeader(onBack={
+                                            if(controller.currentDestination?.route==destination) controller.popBackStack()
+                                        })
+                                    }
+                                }
+                                CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
                                     NavHost(navController=controller,startDestination=tab,
                                         modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                                        enterTransition={slideInHorizontally(tween(260,easing=FastOutSlowInEasing)){it/3}+fadeIn(tween(210))},
-                                        exitTransition={fadeOut(tween(180))},
-                                        popEnterTransition={fadeIn(tween(210))},
-                                        popExitTransition={slideOutHorizontally(tween(240,easing=FastOutSlowInEasing)){it/3}+fadeOut(tween(180))}) {
+                                        enterTransition={PageMotion.enter()},exitTransition={PageMotion.exit()},
+                                        popEnterTransition={PageMotion.enter(false)},popExitTransition={PageMotion.exit(false)}) {
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
                     campusPage("schedule") {
                         key(dailyVisit) {
@@ -484,29 +497,26 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val pages=measurables.map { it.measure(constraints) }
                     val selected=tabs.indexOfFirst { it.first==activeTab }.coerceAtLeast(0)
                     layout(constraints.maxWidth,constraints.maxHeight) {
-                        pages.getOrNull(selected)?.placeRelative(0,0)
+                        pages.forEachIndexed { index,page ->
+                            val opacity=visibility[index].value
+                            if(index==selected || opacity>0f) page.placeRelativeWithLayer(0,0) {
+                                alpha=opacity
+                                translationX=size.width*(1f-opacity)*(if(index==selected) .25f else -1f/6f)
+                            }
+                        }
                     }
                 }
-                    }
                     },overlay={
-                    // Guard only fully opaque chrome; the translucent gradient remains interactive.
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topGuard).blockChromeTouches())
                     if(classicRoot) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(mainChrome) {
-                        CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=::go,headerHeight=headerHeight,
-                            centerContent={
-                                if(dailyHeader) DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { index ->
-                                    scope.launch { dailyPager.animateScrollToPage(index) }
-                                }
-                            })
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)
                                 else if(key=="schedule") dailyVisit++
                             }
                         }
-                    } else CampusDetailHeader(onBack={nav.popBackStack()})
+                    }
                     })
                 })
                 if(drawerVisible) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=PushDrawerMotion.scrimAlpha*menuProgress)))
@@ -536,6 +546,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     contentDescription="侧栏已打开"
                     onClick(label="关闭侧栏") { settleLatest(false);true }
                 })
+            }
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
             BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible) {
@@ -545,8 +556,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             BackHandler(enabled=drawerVisible && !settingsShowing && !scannerShowing) { settleDrawer(false) }
             BackHandler(enabled=scannerShowing) { scannerOpen=false }
             AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize(),
-                enter=slideInHorizontally(tween(300)){it/3}+fadeIn(tween(240)),
-                exit=slideOutHorizontally(tween(260)){it/3}+fadeOut(tween(210))) {
+                enter=PageMotion.enter(),exit=PageMotion.exit(false)) {
                 // The opaque backing must never be inset by an animating IME.
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
@@ -771,8 +781,80 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     }
 }
 @Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
-@Composable private fun CampusMap(ref:JSONObject,campus:String) { var scale by remember(campus){mutableFloatStateOf(1f)}; var pan by remember(campus){mutableStateOf(Offset.Zero)}; val transform=rememberTransformableState{ zoom,offset,_-> val next=(scale*zoom).coerceIn(1f,5f); scale=next; pan=if(next==1f) Offset.Zero else pan+offset }; Page { item { Heading("校园地图",campusName(campus)+" · 原版离线地图") }; item { Box(Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).transformable(transform)) { AsyncImage(model="file:///android_asset/maps/${if(campus=="xitucheng") "xitucheng.jpg" else "shahe.png"}",contentDescription=campusName(campus)+"地图",contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize().graphicsLayer(scaleX=scale,scaleY=scale,translationX=pan.x,translationY=pan.y)) }; TextButton(interactionSource=rememberCampusPressSource(),onClick={scale=1f;pan=Offset.Zero}){Text("重置缩放")} }; items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) { Line(it.text("name"),it.text("description")) } } }
-@Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) { var day by rememberSaveable{mutableIntStateOf(today().dayOfWeek.value)}; val schedule=ref.optJSONObject("busSchedule"); Page { item { Heading("校际班车","原 APK 内置 2026 年 9 月 7 日起常规班次，未在线核验"); Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){ weekdays.forEachIndexed{i,n->FilterChip(day==i+1,{day=i+1},{Text("周$n")},interactionSource=rememberCampusPressSource())} } }; listOf(campus,if(campus=="shahe") "xitucheng" else "shahe").forEach { c -> item { Panel { Text(campusName(c)+" → "+campusName(if(c=="shahe") "xitucheng" else "shahe"),fontWeight=FontWeight.SemiBold); Text(if(c=="shahe") "学生活动中心南侧" else "教三楼西侧"); val rows=schedule?.optJSONArray(c); if(rows!=null){ for(i in 0 until rows.length()){val r=rows.getJSONArray(i); val count=r.getJSONArray(1).getInt(day-1); if(count>0) Line(r.getString(0),"大巴 $count 辆") } } } } }; item { External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看原通知",open) } } }
+@Composable private fun CampusMap(ref:JSONObject,campus:String) {
+    var viewing by rememberSaveable(campus) { mutableStateOf(false) }
+    val asset=if(campus=="xitucheng") "maps/xitucheng.jpg" else "maps/shahe.png"
+    val title=campusName(campus)+"地图"
+    Page {
+        item { Heading("校园地图",campusName(campus)+" · 点击查看原图") }
+        item {
+            AsyncImage(model="file:///android_asset/$asset",contentDescription="放大查看$title",
+                contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(360.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .campusClickable(role=Role.Button) { viewing=true })
+        }
+        items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) {
+            Line(it.text("name"),it.text("description"))
+        }
+    }
+    if(viewing) MapLightbox(asset,title) { viewing=false }
+}
+
+@Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) {
+    var day by rememberSaveable { mutableIntStateOf(today().dayOfWeek.value) }
+    val schedule=ref.optJSONObject("busSchedule")
+    val first=if(campus=="shahe") "shahe" else "xitucheng"
+    Page {
+        item {
+            Heading("校际班车","2026 年秋季学期 · 9 月 7 日起常规班次")
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                weekdays.forEachIndexed { index,label ->
+                    val selected=day==index+1
+                    val colors=MaterialTheme.colorScheme
+                    Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if(selected) colors.primaryContainer else Color.Transparent)
+                        .selectable(selected=selected,role=Role.Tab,onClick={day=index+1}),
+                        contentAlignment=Alignment.Center) {
+                        Text("周$label",fontSize=14.sp,color=if(selected) colors.onPrimaryContainer else colors.onSurface)
+                    }
+                }
+            }
+        }
+        listOf(first,if(first=="shahe") "xitucheng" else "shahe").forEach { from ->
+            val to=if(from=="shahe") "xitucheng" else "shahe"
+            val trips=busTrips(schedule?.optJSONArray(from),day)
+            item {
+                Panel {
+                    Text(campusName(from)+" → "+campusName(to),fontWeight=FontWeight.SemiBold,fontSize=17.sp)
+                    Text("上车地点 · "+if(from=="shahe") "学生活动中心南侧" else "教三楼西侧",
+                        color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=14.sp)
+                    HorizontalDivider(Modifier.padding(vertical=4.dp))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("周"+weekdays[day-1]+"发车时间",fontSize=13.sp)
+                        Text("共 ${trips.size} 班 · ${trips.sumOf { it.second }} 辆大巴",fontSize=13.sp)
+                    }
+                    if(trips.isEmpty()) Text("暂无常规班次记录，请核对原通知")
+                    trips.forEach { (time,count) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical=3.dp),
+                            horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text(time,fontWeight=FontWeight.Medium,fontSize=19.sp)
+                            Text("$count 辆",color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Panel {
+                Text("乘车提醒",fontWeight=FontWeight.SemiBold)
+                Text("教学用车优先，建议提前 5 分钟候车。假期内停运，法定节假日安排以学校放假通知为准。")
+                Text("离线时刻表，临时调整请以校方最新通知为准。校园服务热线 62281234。",
+                    fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看后勤部原通知",open)
+            }
+        }
+    }
+}
 /** Personal center: one unframed identity header, aligned grouped rows, no decorative badges. */
 @Composable private fun MyPage(profile:QqProfile?,business:CampusBusinessContext,archive:Boolean,go:(String)->Unit) {
     val school=business.school

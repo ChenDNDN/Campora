@@ -310,8 +310,8 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
             transitionSpec={
                 val forward=targetState.size>initialState.size ||
                     (initialState.last()=="选择学校" && targetState.last()=="学校")
-                val incoming=slideInHorizontally(tween(300)){if(forward) it/3 else -it/5}+fadeIn(tween(240))
-                val outgoing=slideOutHorizontally(tween(260)){if(forward) -it/5 else it/3}+fadeOut(tween(210))
+                val incoming=PageMotion.enter(forward)
+                val outgoing=PageMotion.exit(forward)
                 (incoming togetherWith outgoing).using(SizeTransform(clip=true))
             },label="settings page") { stack ->
         val pageSection=stack.last()

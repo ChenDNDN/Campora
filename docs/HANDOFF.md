@@ -1,3 +1,9 @@
+# 1.2.4 / 61
+
+- 分支 `chatgpt/page-motion-1.2.4`，基于 `efaafee`，实现提交 `6702cf2`。[Issue #11](https://github.com/ChenDNDN/campus-assistant/issues/11) 和 [PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12)。
+- [Actions #119](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067041876) 通过，包含班车资源与相机稳定帧回归测试。已对照后勤部常规班次两张原图。本地 SFCompose 扫描一致。复审增加地图原图分块，每块最大 2048 × 2048，最终检查见 PR。
+- ADB 无设备，真机与覆盖升级待按 [TESTING.md](TESTING.md) 验收。班车为离线数据。正式包以合并后 [main 的签名构建](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml?query=branch%3Amain) 为准。
+
 # 1.0.38 Restore native home menu and refine overflow spacing
 
 - Compared the same-size 698x1536 screenshots: Campus Assistant regular icon centers about 116px apart; ChatGPT regular icon centers about 93px apart. Adjust shared menu center pitch from 60dp to 48dp (~20% tighter), end padding 10dp to 8dp, horizontal inset 16dp to 24dp, icon gap 14dp to 16dp. Content-measured width, original labels/brand version, equal center spacing and edge-inclusive pressed backgrounds for classic and in-window settings menus retained.
