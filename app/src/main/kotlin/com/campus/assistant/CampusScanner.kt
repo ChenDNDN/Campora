@@ -66,9 +66,7 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.BarcodeView
 import com.google.zxing.ResultPoint
-import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,7 +151,6 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
         } ?: return null
     }
     try {
-        val found=linkedSetOf<String>()
         for(turn in 0..3) {
             val rotated=if(turn==0) bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
                 Matrix().apply { postRotate(turn*90f) },true)
@@ -161,13 +158,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
                 val pixels=IntArray(rotated.width*rotated.height)
                 rotated.getPixels(pixels,0,rotated.width,0,0,rotated.width,rotated.height)
                 val source=RGBLuminanceSource(rotated.width,rotated.height,pixels)
-                for(luminance in listOf(source,source.invert())) {
-                    val image=BinaryBitmap(HybridBinarizer(luminance))
-                    found.addAll(ScanCodes.read(image).map { it.text })
-                    if(found.isEmpty()) found.addAll(ScanCodes.read(BinaryBitmap(
-                        com.google.zxing.common.GlobalHistogramBinarizer(luminance))).map { it.text })
-                }
-                if(found.isNotEmpty()) return found.take(12)
+                val found=ScanCodes.photo(source)
+                if(found.isNotEmpty()) return found
             } finally { if(rotated!==bitmap) rotated.recycle() }
         }
         return null

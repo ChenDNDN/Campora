@@ -78,7 +78,8 @@ class ReminderPlanTest {
         val source=RGBLuminanceSource(180,180,IntArray(180*180) {
             if(m[it%180,it/180]) 0x686868 else 0x212121
         })
-        assertTrue(ScanCodes.read(BinaryBitmap(HybridBinarizer(source.invert()))).any { it.text=="inverted" })
+        assertTrue(ScanCodes.read(BinaryBitmap(HybridBinarizer(ScanCodes.enhance(source).invert()))).any { it.text=="inverted" })
+        assertTrue("inverted" in ScanCodes.photo(source))
     }
     @Test fun multiCodeImage() {
         val m=List(2) { MultiFormatWriter().encode("test$it",BarcodeFormat.QR_CODE,180,180) }
