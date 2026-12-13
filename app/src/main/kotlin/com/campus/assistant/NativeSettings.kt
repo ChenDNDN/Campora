@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
-private data class SettingEntry(val title:String,val icon:ImageVector,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
+internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val sub:String="",val trailing:String="",val keywords:String="",val checked:Boolean?=null,val action:()->Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
@@ -557,7 +557,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                     }
                 }
                 "权限管理" -> item { PermissionManagement() }
-                "通知" -> item { ReminderSettings(vm) }
+                "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
                 "教务查询" -> item {
                     val verified=identity
                     if(selectedSchool.id!="bupt") {
@@ -834,7 +834,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
     }
 }
 
-@Composable private fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
+@Composable internal fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
         entries.forEachIndexed { i,e ->
             if(i>0) HorizontalDivider(color=outline)
@@ -843,8 +843,10 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
                 indication=LocalIndication.current,onValueChange={e.action()}
             ) else Modifier.campusClickable(onClick=e.action)
             Row(Modifier.fillMaxWidth().settingsRowHeight(large=e.sub.isNotEmpty()).then(actionModifier).padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
-                Icon(e.icon,null,tint=ink,modifier=Modifier.size(24.dp))
-                Spacer(Modifier.width(16.dp))
+                if(e.icon!=null) {
+                    Icon(e.icon,null,tint=ink,modifier=Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(e.title,fontSize=16.sp,color=ink)
                     if(e.sub.isNotEmpty()) Text(e.sub,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
@@ -860,7 +862,7 @@ private data class SettingEntry(val title:String,val icon:ImageVector,val sub:St
 
 
 /** Shared single-choice control for appearance, tab bar and school campus. */
-@Composable private fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
+@Composable internal fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
     panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
     val selectable=enabled && options.isNotEmpty()
     val menu=remember { MutableTransitionState(false) }

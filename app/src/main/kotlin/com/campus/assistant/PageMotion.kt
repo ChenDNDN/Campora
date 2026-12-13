@@ -6,7 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 
 internal object PageMotion {
-    const val distance=.85f
+    const val distance=.15f
     fun offset(width:Int,positive:Boolean)= (width*distance).roundToInt() * if(positive) 1 else -1
     const val exitMs=130
     const val enterMs=190
