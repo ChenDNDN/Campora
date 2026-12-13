@@ -1,6 +1,6 @@
 # 1.2.13 Campus Motion 验收
 
-CampusMotionTest 验证位移、刚度、阻尼及手势进度边界；原位移回归同步更新。真机重复首页快捷卡片→设置/扫一扫→返回至少 20 次，逐帧确认不出现旧卡片；主页/详情/设置子页快速往返、取消返回手势、深浅色及双主题检查。无全屏空白、固定槽位零位移为验收目标而非已测结论。
+CampusMotionTest 验证位移、刚度、阻尼、完整手势进度边界、真实上一目的页映射、双层推入/退出逆向一致性、下层不透明、各标签栈独立及回退；原位移回归同步更新。真机重复首页快捷卡片→设置/扫一扫→返回至少 20 次，逐帧确认不出现旧卡片；主页/详情/设置子页快速往返、从左右边缘拖动并取消/完成返回手势、上一页真实内容和滚动位置、顶栏形变与底栏显隐跟手、快速反向及第三目标排队、深浅色及双主题检查。特别检查登录草稿、切学校时栈与业务隔离、课程面板/键盘优先返回、扫码权限和系统栏恢复。无全屏空白、固定槽位零位移为验收目标而非已测结论。
 
 - debug APK：`adb logcat -s CampusMotion` 查看每 120 帧的本地 JankStats 聚合。
 - 可选 Macrobenchmark：在准备好 QQ SDK 与 SFCompose 资产的工程中执行 `gradlew.bat -PcampusBenchmark=true :macrobenchmark:connectedBenchmarkAndroidTest`；独立 `com.campus.assistant.benchmark` 测试包，使用真机，输出 FrameTimingMetric 和 Perfetto traces（Android Studio / ui.perfetto.dev）。不要将测试包作为正式版本交付。正常 CI 不包含可选模块；模块与设备尚未实际运行。测量需区分 60/120Hz、p50/p95/p99 与 frame overrun，不能把 debug 聚合当作正式性能结论。

@@ -1,8 +1,8 @@
 # 1.2.13 (versionCode 70)
 
-- Campus Motion 2.0：正文位移 10%，刚度 400、阻尼 1.0 的无回弹弹簧，新旧页同帧交叠；进入与退出不再串行。固定顶部按钮、原地形变、标题与缺失槽位透明度采用相同弹簧策略。底栏直接切换、扫码独立淡入淡出保留。
+- Campus Motion 2.0：全局 CampusMotionController 以单个 Animatable 驱动正文双页、固定顶栏形变/透明度、底栏显隐及设置/扫码覆盖层。10% 位移、刚度 400、阻尼 1.0；四个主标签保留独立栈并直接切换，扫码普通进出仍为淡入淡出。
 - 快捷卡片点击扫一扫/设置时立即销毁旧的过渡状态及图标动画，回首页不继续旧收起动画。
-- 缓存空间模糊 RenderEffect；详情及设置支持可取消的返回手势位移预览（并非前一页完整预览）。加入本地 debug JankStats 与可选 Macrobenchmark/Perfetto 真机测量配置。
+- 缓存空间模糊 RenderEffect；详情、设置层级及扫码使用真实上一目的页的双层预览；手势进度 0–1，松开继承估计速度并提交导航，取消同步复位。加入本地 debug JankStats 与可选 Macrobenchmark/Perfetto 真机测量配置。
 - CI、正式签名与实机动画/性能结果见 [Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)。尚无真机性能数据。
 
 # 1.2.12 (versionCode 69)
