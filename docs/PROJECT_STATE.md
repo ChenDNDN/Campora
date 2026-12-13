@@ -1,3 +1,7 @@
+# 1.2.12 / 69
+
+[Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27) 跟踪固定顶部按钮和跨页面 Campus Morph。CI、正式签名和真机验收待确认。上版 1.2.11 main 构建 #139 已通过。
+
 # 1.2.11 / 68
 
 PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真机通过。

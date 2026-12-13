@@ -70,7 +70,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
-    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",onSchoolRemoved:()->Unit
+    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
@@ -214,6 +214,21 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
     }
     BackHandler(enabled=active) { back() }
+    // The root owns the actual button slots. Keep their callbacks current without
+    // publishing a fresh lambda object on every recomposition.
+    val latestHeaderBack by rememberUpdatedState<()->Unit>({back()})
+    val latestHeaderInfo by rememberUpdatedState<()->Unit>({openInfoMenu()})
+    val latestHeaderSection by rememberUpdatedState<(String)->Unit>({openSection(it)})
+    val latestHeaderOpen by rememberUpdatedState(open)
+    val headerBinding=remember(section,infoMenu) {
+        SettingsHeaderBinding(section,infoMenu,{latestHeaderBack()},{latestHeaderInfo()},
+            {latestHeaderSection(it)},{latestHeaderOpen(it)})
+    }
+    SideEffect { if(active) onHeaderBinding(headerBinding) }
+    DisposableEffect(infoMenu) { onDispose { onHeaderBinding(null) } }
+    LaunchedEffect(section,active) {
+        if(!active || section.isNotEmpty()) infoMenu.targetState=false
+    }
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()
     val schoolLoginSucceeded by vm.schoolLoginSucceeded.collectAsStateWithLifecycle()
@@ -716,28 +731,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            Box(Modifier.align(Alignment.TopStart).headerDisc(floatingPanel){back()},contentAlignment=Alignment.Center) {
-                Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
-            }
             if(pageSection!="Campus Assistant Android 版")
-                Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
-            if(pageSection=="统一身份认证") {
-                Box(Modifier.align(Alignment.TopEnd).headerDisc(floatingPanel) { openSection("认证错误码说明") },contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Info,"认证错误码说明",tint=ink,modifier=Modifier.size(25.dp))
-                }
-            }
-            if(pageSection.isEmpty()) Box(Modifier.align(Alignment.TopEnd)) {
-                Box(Modifier.headerDisc(floatingPanel){openInfoMenu()},contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Info,"应用菜单",tint=ink,modifier=Modifier.size(25.dp))
-                }
-                CampusOverflowMenu(infoMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
-                    FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/issues") }
-                    FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) { infoMenu.targetState=false;open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
-                    FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { infoMenu.targetState=false;openSection("使用条款") }
-                    FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { infoMenu.targetState=false;openSection("隐私政策") }
-                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink,last=true) { infoMenu.targetState=false;openSection("开源许可") }
-                }
-            }
+                Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(horizontal=56.dp).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
         }
         if(schoolPicker) {
             val canConfirm=!schoolBusy && (pageSection=="切换学校" || CampusSchools.isSelected(schoolCandidate))

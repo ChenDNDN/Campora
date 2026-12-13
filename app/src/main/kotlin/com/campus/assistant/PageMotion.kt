@@ -27,7 +27,7 @@ internal object PageMotion {
         )
 }
 
-// Each destination owns its header and sampled content so even detail-to-detail
-// pushes move both together. The bottom navigation remains a shared overlay.
+// Each destination owns its sampled content and header backdrop/title only.
+// Shared top button slots and bottom navigation are independent overlays.
 internal typealias PageFrame = @Composable (String, @Composable () -> Unit) -> Unit
 internal val LocalPageFrame=staticCompositionLocalOf<PageFrame> { { _, content -> content() } }
