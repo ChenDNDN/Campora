@@ -1,3 +1,9 @@
+# 1.2.6 / 63
+
+分支 `chatgpt/tab-timetable-1.2.6` 基于 `bd55414`，实现 `62011dd`。[Issue #15 及关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/15) 跟踪标签切换、节次表、圆形控件、班车周表与字母气泡。旧版参考为 NativeTimetable.java 与 academic.css，仅原生 Compose 实现。已复核后勤部四张时刻表。本地 SFCompose 201 个候选一致。待 [Actions](https://github.com/ChenDNDN/campus-assistant/actions/workflows/build-apk.yml) 和设备验收。
+
+上版 [1.2.5 正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49069523583) 通过，API 37 模拟器覆盖安装和扫码预览复测通过。
+
 # 1.2.5 / 62
 
 分支 `chatgpt/preview-fallback-1.2.5`，基于 `bad94ab`，修复提交 `5e82fe2`。[Issue #13 及关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/13) 跟踪低帧率扫码。上版 [Actions #121](https://github.com/ChenDNDN/campus-assistant/actions/runs/49067892283) 通过，模拟器实测摄像头 8–9 fps 时已产生 592 帧仍有遮罩。新版本需验证回归测试、签名构建、原设备覆盖与预览。相机物理性能仍待真机测试。
