@@ -50,7 +50,7 @@ import androidx.compose.ui.platform.LocalContext
             Text(if(profile!=null) "QQ 已授权 · 本机账户" else "未登录",fontSize=15.sp,color=muted)
         }
         if(profile==null) {
-            QqPageButton("QQ 登录",enabled=!state.busy && activity!=null,onClick=::login)
+            AccountActionButton("QQ 登录",enabled=!state.busy && activity!=null,onClick=::login)
             AccountCard(panel,outline) {
                 Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),verticalAlignment=Alignment.CenterVertically) {
                     Text("独立账户登录",Modifier.weight(1f),fontSize=16.sp,color=muted)
@@ -64,8 +64,8 @@ import androidx.compose.ui.platform.LocalContext
                     Text("QQ",fontSize=16.sp,color=muted)
                 }
              }
-            QqPageButton("切换 QQ 账户",!state.busy && activity!=null) { confirmation="switch" }
-            QqPageButton("退出登录",!state.busy,destructive=true) { confirmation="logout" }
+            AccountActionButton("切换 QQ 账户",!state.busy && activity!=null) { confirmation="switch" }
+            AccountActionButton("退出登录",!state.busy,destructive=true) { confirmation="logout" }
         }
         if(state.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
         if(state.message.isNotBlank()) Text(state.message,color=muted,fontSize=14.sp)
@@ -88,7 +88,7 @@ import androidx.compose.ui.platform.LocalContext
             title=when(action) {"switch"->"切换 QQ 账户？";"withdraw"->"撤回 QQ SDK 授权？";else->"退出 QQ 登录？"},
             message=when(action) {"switch"->"将清除本机当前 QQ 会话，再打开 QQ 授权页面。取消新授权后仍为未登录。";"withdraw"->"将退出 QQ 登录，删除本机登录资料并停止调用 QQ SDK。";else->"将清除本机 QQ 登录资料，不影响学校统一身份认证，也不会退出手机 QQ。"},
             confirmLabel=when(action) {"switch"->"切换账户";"withdraw"->"撤回授权";else->"退出登录"},
-            panel=panel,ink=ink,muted=muted,confirmInk=Color(0xFFCC3434),
+            panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
             onDismiss={confirmation=""},onConfirm={
                 confirmation=""
                 if(repo.logout(withdraw=action=="withdraw") && action=="switch") activity?.let(repo::login)
@@ -96,7 +96,10 @@ import androidx.compose.ui.platform.LocalContext
     }
 }
 
-@Composable private fun QqPageButton(label:String,enabled:Boolean,destructive:Boolean=false,onClick:()->Unit) {
+internal val CampusDanger=Color(0xFFBE2424)
+@Composable internal fun AccountActionButton(label:String,enabled:Boolean,destructive:Boolean=false,onClick:()->Unit) {
     Button(interactionSource=rememberCampusPressSource(),onClick=onClick,enabled=enabled,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-        colors=if(destructive) ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()) { Text(label,fontSize=17.sp) }
+        colors=ButtonDefaults.buttonColors(containerColor=if(destructive) CampusDanger else Color(0xFF12B7F5),
+            contentColor=Color.White,disabledContainerColor=if(destructive) CampusDanger else Color(0xFF12B7F5),
+            disabledContentColor=Color.White.copy(alpha=.55f))) { Text(label,fontSize=17.sp) }
 }

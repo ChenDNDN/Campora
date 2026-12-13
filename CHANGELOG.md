@@ -1,3 +1,10 @@
+# 1.2.7 (versionCode 64)
+
+- 进入详情时原页向左偏移屏宽的 85% 并淡出，新页从右侧 85% 处淡入。返回方向相反。主标签直接切换，保留各栈测量结果。日常页课程表标签滑出后可一键把标签栏滚回起点。
+- 断开移动教务、退出认证沿用退出登录按钮，统一警告红和 QQ 蓝。扫码支持多结果、反色及多种二维和一维码，本机识别，手动选择操作。
+- 设置新增「通知」。课程支持课前倒计时、上课进度、短课间切换与结束撤回。优先向 vivo / iQOO 请求原子通知，保留系统通知。考试、作业、班车可单独开启。
+- [Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。实现 `7e07e9c` 的[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过单测、Lint、Debug 构建。追加课间重载、夜间调度及反色测试。[第二轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49091230328) 发现低对比度反色样例漏读，后续增加灰度拉伸与反色全局阈值路径。最终签名构建与模拟器记录见 PR。OriginOS 真机未验证。
+
 # 1.2.6 (versionCode 63)
 
 - 底部标签栏切换只淡出、淡入正文，左右按钮留在原位。详情和设置保留滑动转场。顶部圆形控件和扫码返回共用 48 dp 裁剪和按压范围。

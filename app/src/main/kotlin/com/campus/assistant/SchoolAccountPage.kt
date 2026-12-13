@@ -99,7 +99,6 @@ import androidx.compose.ui.unit.sp
     onForget:()->Unit
 ) {
     var confirmClear by remember { mutableStateOf(false) }
-    val danger=if(MaterialTheme.colorScheme.background==CampusPalette.darkBackground) Color(0xFFFF6969) else Color(0xFFCC3434)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         SchoolIdentityHeader(school,panel,ink,busy)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -110,19 +109,14 @@ import androidx.compose.ui.unit.sp
             }
             Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
         }
-        val shape=RoundedCornerShape(SettingsCapsule.corner)
-        Box(Modifier.fillMaxWidth().settingsRowHeight().clip(shape).background(panel)
-            .border(.5.dp,outline,shape).campusClickable(enabled=!busy,role=Role.Button){confirmClear=true}
-            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),contentAlignment=Alignment.Center) {
-            Text("退出认证",fontSize=16.sp,color=if(busy) muted else danger)
-        }
+        AccountActionButton("退出认证",!busy,destructive=true) { confirmClear=true }
         if(status.isNotBlank() && (status.contains("失败") || sessionState=="会话已过期" || sessionState=="在线状态待确认"))
             Text(status,fontSize=13.sp,color=muted)
     }
     if(confirmClear) SchoolConfirmationCard(
         title="退出学校认证？",
         message="将清除本机保存的学校身份和会话凭据。不会影响 Campus Assistant 独立账户，也不会注销系统浏览器中的学校会话。",
-        confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=danger,
+        confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
         onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }
 
@@ -166,7 +160,7 @@ import androidx.compose.ui.unit.sp
 ) {
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     val destructive=confirmInk!=ink
-    val confirmFill=if(destructive) Color(0xFFBE2424) else if(dark) Color.White else Color.Black
+    val confirmFill=if(destructive) CampusDanger else if(dark) Color.White else Color.Black
     val confirmText=if(destructive || !dark) Color.White else Color.Black
     androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss,
         properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {

@@ -93,6 +93,13 @@ class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
     private fun handleSchoolLink(value:Intent?) {
         value?.data?.let { campusVm.acceptSchoolCallback(it) }
+        if(value?.action==reminderAction) {
+            val route=value.getStringExtra("destination").orEmpty()
+            if(route in setOf("bus","assignments","exams","schedule") || route.startsWith("course/")) {
+                campusVm.reminders.target.value=ReminderTarget(route,value.getBooleanExtra("fromArchive",false))
+            }
+            setIntent(Intent(this,MainActivity::class.java))
+        }
         if(value?.data!=null) setIntent(Intent(this,MainActivity::class.java))
     }
     override fun onNewIntent(intent:Intent) {
@@ -156,6 +163,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         campusVm.schoolForeground(true)
+        campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
     }
     @Deprecated("QQ SDK requires the legacy activity result callback")
@@ -213,6 +221,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val mobile=CampusBusinessPolicy.visibleMobile(business,archive)
     val campus=schoolCampus
     val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
+    val opt by vm.reminders.options.collectAsStateWithLifecycle()
+    val revision by vm.reminders.revision.collectAsStateWithLifecycle()
+    LaunchedEffect(opt,revision,business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus,archive,data) {
+        val options=opt ?: return@LaunchedEffect
+        if(!business.ready) return@LaunchedEffect
+        if(!archive && options.useArchive) {
+            vm.reminders.options.value=options.copy(useArchive=false)
+        } else vm.reminders.sync(options,business,data,archive)
+    }
     val reference=remember(business.school.id,rawReference) { CampusBusinessPolicy.reference(business,rawReference) }
     LaunchedEffect(business.ready,business.scopeKey,business.mobile.connected,business.mobile.busy,campus) {
         if(business.ready && business.provider.supportsMobileAcademic && business.identity!=null)
@@ -322,7 +339,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         keyboard?.hide()
         if(key=="schedule") {
             scheduleNav.popBackStack("schedule",inclusive=false)
-            dailyVisit++
+            dailyPager.requestScrollToPage(0)
         }
         activeTab=key
     }
@@ -366,6 +383,25 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
         }
     }
+    val target by vm.reminders.target.collectAsStateWithLifecycle()
+    LaunchedEffect(target,business.ready,previousScope,hasArchive,archive) {
+        val request=target ?: return@LaunchedEffect
+        if(!business.ready || previousScope==null) return@LaunchedEffect
+        if(request.archive && !archive) {
+            if(hasArchive && business.provider.supportsMobileAcademic) archivePrompt=true
+            else vm.reminders.target.value=null
+            return@LaunchedEffect
+        }
+        vm.reminders.target.value=null
+        settingsOpen=false
+        scannerOpen=false
+        val destination=if(request.route.startsWith("course/")) {
+            val id=Uri.decode(request.route.removePrefix("course/"))
+            if(data.optJSONObject("academicSchedule")?.optJSONArray("courses").objects().any { it.text("id")==id })
+                "course/"+Uri.encode(id) else "schedule"
+        } else request.route
+        goLatest(destination)
+    }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
     CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
@@ -376,7 +412,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             val mainVisibility=PageMotion.visibility(!settingsOpen)
             Box(Modifier.fillMaxSize().graphicsLayer {
                 alpha=mainVisibility.value
-                translationX=-size.width*(1f-alpha)/6f
+                translationX=-size.width*(1f-alpha)*PageMotion.distance
             }) {
             // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
@@ -409,14 +445,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
                     val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
-                // Keep tab hosts alive and animate only the outgoing and selected layers.
+                // All tab hosts stay measured. Place the new root in the same frame, without alpha layers.
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
-                val visibility=tabs.map { PageMotion.visibility(it.first==activeTab) }
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
                     content={
-                        tabs.forEachIndexed { index,(tab,controller) ->
-                            val tabOpacity=visibility[index]
+                        tabs.forEach { (tab,controller) ->
                             key(tab) {
                                 val frame:PageFrame={ destination,body ->
                                     val root=CampusNavigationPolicy.showsMainChrome(tab,destination)
@@ -424,7 +458,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
                                     val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                                     Box(Modifier.fillMaxSize()) {
-                                        Box(Modifier.fillMaxSize().graphicsLayer { alpha=tabOpacity.value }
+                                        Box(Modifier.fillMaxSize()
                                             .spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
                                             bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
                                             CompositionLocalProvider(LocalPageTop provides topSpace,
@@ -433,7 +467,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
                                         if(root && tab==activeTab) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
                                             headerHeight=headerHeight,centerContent={
-                                                if(daily) Box(Modifier.graphicsLayer { alpha=tabOpacity.value }) {
+                                                if(daily) {
                                                     DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
                                                         scope.launch { dailyPager.animateScrollToPage(page) }
                                                     }
@@ -501,11 +535,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val pages=measurables.map { it.measure(constraints) }
                     val selected=tabs.indexOfFirst { it.first==activeTab }.coerceAtLeast(0)
                     layout(constraints.maxWidth,constraints.maxHeight) {
-                        pages.forEachIndexed { index,page ->
-                            val opacity=visibility[index].value
-                            // The shared controls stay fully opaque at their resting coordinates.
-                            if(index==selected || opacity>0f) page.placeRelative(0,0,zIndex=if(index==selected) 1f else 0f)
-                        }
+                        pages[selected].placeRelative(0,0)
                     }
                 }
                     },overlay={
@@ -515,7 +545,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)
-                                else if(key=="schedule") dailyVisit++
+                                else if(key=="schedule") dailyPager.requestScrollToPage(0)
                             }
                         }
                     }
@@ -581,10 +611,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             message="旧版备份无法确认完整所属学号。仅在你确认这是自己的备份后单独查看，不与当前学校在线数据合并。退出查看、切换学校或身份、重新导入后自动关闭。",
             confirmLabel="查看备份",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
-            onDismiss={archivePrompt=false},onConfirm={archivePrompt=false;archiveGranted=true})
+            onDismiss={archivePrompt=false;vm.reminders.target.value=null},onConfirm={archivePrompt=false;archiveGranted=true})
         if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
-            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=Color(0xFFCC3434),
+            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
     } }
 }

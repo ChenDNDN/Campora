@@ -92,8 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
                 if(it) { savedInput="";passwordDialog=true } else repo.forgetPassword()
             }
-            OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick=repo::requestDisconnect,
-                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("断开移动教务") }
+            AccountActionButton("断开移动教务",ready,destructive=true,onClick=repo::requestDisconnect)
         }
         if(state.account==account && state.status.isNotBlank()) Text(state.status,color=muted,fontSize=14.sp)
     }

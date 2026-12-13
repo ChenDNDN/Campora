@@ -18,6 +18,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -65,11 +66,7 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.BarcodeView
 import com.google.zxing.ResultPoint
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,7 +130,7 @@ private fun Context.appPermissionSettings() {
 }
 
 /** Bounded local image decoding: no uploads, no broad storage permission. */
-internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
+internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
     val resolver=context.contentResolver
     val maxSide=2560
     val bitmap=if(Build.VERSION.SDK_INT>=28) {
@@ -154,7 +151,6 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         } ?: return null
     }
     try {
-        val reader=MultiFormatReader()
         for(turn in 0..3) {
             val rotated=if(turn==0) bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
                 Matrix().apply { postRotate(turn*90f) },true)
@@ -162,14 +158,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 val pixels=IntArray(rotated.width*rotated.height)
                 rotated.getPixels(pixels,0,rotated.width,0,0,rotated.width,rotated.height)
                 val source=RGBLuminanceSource(rotated.width,rotated.height,pixels)
-                for(luminance in listOf(source,source.invert())) {
-                    try {
-                        return reader.decode(BinaryBitmap(HybridBinarizer(luminance)),
-                            mapOf(DecodeHintType.TRY_HARDER to true)).text
-                    } catch(_:com.google.zxing.ReaderException) {
-                        reader.reset()
-                    }
-                }
+                val found=ScanCodes.photo(source)
+                if(found.isNotEmpty()) return found
             } finally { if(rotated!==bitmap) rotated.recycle() }
         }
         return null
@@ -188,7 +178,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val granted=remember(current,revision) { context.cameraGranted() }
     val hasCamera=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
-    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    var choices by remember { mutableStateOf(emptyList<String>()) }
+    var result by remember { mutableStateOf<String?>(null) }
     var torch by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -200,7 +191,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 try {
                     val decoded=withContext(Dispatchers.IO) { decodeImageBarcode(context,uri) }
                     if(activeNow) {
-                        result=decoded
+                        choices=decoded.orEmpty()
+                        result=choices.firstOrNull()
                         if(decoded==null) error="未识别到二维码或条形码，请尝试清晰的图片。"
                     }
                 } catch(e:CancellationException) { throw e }
@@ -233,7 +225,11 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
         color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             if(cameraVisible) {
-                val view=remember(context) { BarcodeView(context).apply { setUseTextureView(true) } }
+                val decoder=remember(context) { ScanCodes.Camera() }
+                val view=remember(context) { BarcodeView(context).apply {
+                    setUseTextureView(true)
+                    decoderFactory=com.journeyapps.barcodescanner.DecoderFactory { decoder }
+                } }
                 var resumed by remember(view) { mutableStateOf(false) }
                 var previewReady by remember(view) { mutableStateOf(false) }
                 var earlyResult by remember(view) { mutableStateOf<String?>(null) }
@@ -245,7 +241,10 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                             // Warm up the decoding worker while the camera is still covered.
                             view.decodeContinuous(object:BarcodeCallback {
                                 override fun barcodeResult(value:BarcodeResult) {
-                                    if(activeNow && earlyResult==null) earlyResult=value.text
+                                    if(activeNow && earlyResult==null) {
+                                        choices=(listOf(value.text)+decoder.latest).distinct()
+                                        earlyResult=value.text
+                                    }
                                 }
                                 override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
                             })
@@ -320,7 +319,13 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
                     .padding(start=22.dp,end=22.dp,top=84.dp,bottom=24.dp),
                     verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text("识别结果",style=MaterialTheme.typography.titleLarge)
+                    Text(ScanCodes.label(value),style=MaterialTheme.typography.titleLarge)
+                    if(choices.size>1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        choices.forEachIndexed { i,item ->
+                            FilterChip(selected=item==value,onClick={result=item},label={Text("码 ${i+1}")})
+                        }
+                    }
                     SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
                     OutlinedButton(onClick={
                         val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

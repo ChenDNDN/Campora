@@ -1,5 +1,9 @@
 # 历史项目迁移
 
+## 1.2.7
+
+保留 schemaVersion 1。通知默认关闭，reminders_v1 是独立的应用私有计划，关闭时清除事件。导入旧备份不会自动订阅，先确认查看，再在通知中开启使用当前备份。退出查看后停止使用该来源。
+
 ## 来源
 - 基础工程：`bupt-native-cloud-build.zip`（早期原生基础工程）
 - 历史最终版：0.3.7-native-preview，VersionCode 178，包名 `com.bupt.assistant`，提交 `8f4d2cea8e7ed590f9213a6c8fd3a7d6ea6b3725`

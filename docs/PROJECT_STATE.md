@@ -1,3 +1,7 @@
+# 1.2.7 / 64
+
+[Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。本地课程动态通知、可选考试/作业/班车提醒、扫码和页面交互已实现。[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过。主线发布记录与设备实测见关联 PR。原子通知待厂商准入与真机确认。
+
 # 1.2.4 / 61 候选
 
 [PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与旧备份格式不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。

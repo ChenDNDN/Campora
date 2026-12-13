@@ -27,6 +27,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +79,11 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
     val density=LocalDensity.current
     val fontSize=16.sp
     val underlineGap=with(density){(fontSize.toPx()*DailyHeaderMetrics.underlineGapFraction).toDp()}
+    val scope=rememberCoroutineScope()
+    var firstWidth by remember { mutableIntStateOf(0) }
+    val back by remember(scroll,density) { derivedStateOf {
+        firstWidth>0 && scroll.value>=firstWidth-with(density){8.dp.roundToPx()}
+    } }
     val left=scroll.canScrollBackward
     val right=scroll.canScrollForward
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
@@ -105,7 +116,7 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
                     }
                     // Place the measured label itself at the button center. The underline
                     // does not participate in the vertical centering calculation.
-                    Layout(modifier=Modifier.widthIn(min=minimum).bringIntoViewRequester(requester)
+                    Layout(modifier=Modifier.onSizeChanged { if(index==0) firstWidth=it.width }.widthIn(min=minimum).bringIntoViewRequester(requester)
                         .selectable(selected=active,role=Role.Tab,interactionSource=source,indication=null,onClick={onSelect(index)})
                         .padding(horizontal=8.dp),
                         content={
@@ -129,6 +140,12 @@ internal val LocalDailyPage=staticCompositionLocalOf { false }
                     }
                 }
             }
+        }
+        if(back) Box(Modifier.align(Alignment.CenterStart).size(36.dp)
+            .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+            .campusClickable(role=Role.Button) { scope.launch { scroll.animateScrollTo(0) } },
+            contentAlignment=Alignment.Center) {
+            Icon(Icons.Default.KeyboardArrowLeft,"标签滚动到最左侧",modifier=Modifier.size(24.dp))
         }
     }
 }

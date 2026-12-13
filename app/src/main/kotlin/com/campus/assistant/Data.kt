@@ -130,6 +130,7 @@ class CampusRepository(private val context: Context) {
 }
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
+    internal val reminders=ReminderCoordinator(app,viewModelScope)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
     val data = repo.data

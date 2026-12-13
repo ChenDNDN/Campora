@@ -1,5 +1,11 @@
 # 架构（1.0.0 实际状态）
 
+## 1.2.7 本地提醒
+
+ReminderCoordinator 在业务状态就绪后按学校和身份隔离计划，使用独立的离线授权。ReminderPlan 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 ReminderEvent。ReminderEngine 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。系统负责通知倒计时，课中进度每五分钟计划一次刷新。课程卡使用固定标识，其他提醒按事件去重。
+
+后续方案 C 可复用 ReminderKind、ReminderEvent 和路由，将新来源接到计划层，独立扩展历史列表、订阅和已读状态。本版未实现消息中心或远程推送。
+
 单模块 `:app`，包 `com.campus.assistant`：
 
 - `MainActivity.kt`：入口、主题、导航（Navigation Compose）、各页面与 `CampusViewModel`
