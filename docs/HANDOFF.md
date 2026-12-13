@@ -1,3 +1,7 @@
+# 1.2.12 / 69
+
+分支 `chatgpt/fixed-header-1.2.12` 基于 `0f4585a`。新增 CampusFixedHeader，统一顶部槽位并拆离 NavHost、设置 AnimatedContent、扫码淡入淡出层。设置/扫码通过状态绑定更新目标按钮，保留正文、侧推和玻璃效果。新增几何/槽位单测；CI、签名及真机验收以 [Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27) 关联 PR 为准。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49112750182) 通过，真机未验证。
+
 # 1.2.11 / 68
 
 同一 PR #26 追加 CampusMorph.kt：四组原生路径形变；原生动画与手势进度绑定。新增几何测试，CI 以最新提交为准，真机与 120Hz 实测待验证。

@@ -264,6 +264,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     settingsVisibility.targetState=settingsOpen
     val settingsShowing=settingsOpen
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsHeader by remember { mutableStateOf<SettingsHeaderBinding?>(null) }
+    var scannerCameraVisible by remember { mutableStateOf(false) }
     val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
     scannerVisibility.targetState=scannerOpen
     val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
@@ -479,17 +481,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                                 LocalPageBottom provides (navBottom+if(root) 98.dp else 16.dp)) { body() }
                                         }
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
-                                        if(root && tab==activeTab) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
-                                            headerHeight=headerHeight,drawerProgress={drawerProgress},centerContent={
-                                                if(daily) {
-                                                    DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
-                                                        scope.launch { dailyPager.animateScrollToPage(page) }
-                                                    }
+                                        CampusPageHeaderBackdrop(headerHeight) {
+                                            if(daily && tab==activeTab) {
+                                                DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
+                                                    scope.launch { dailyPager.animateScrollToPage(page) }
                                                 }
-                                            })
-                                        else if(!root) CampusDetailHeader(onBack={
-                                            if(controller.currentDestination?.route==destination) controller.popBackStack()
-                                        })
+                                            }
+                                        }
                                     }
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
@@ -605,15 +603,29 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
                         {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing,initialSection=settingsTarget,
-                        onSchoolRemoved=::returnHomeAfterSchoolRemoval)
+                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})
                 }
             }
                 if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
                 AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
                     enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
                     exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
-                    CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open)
+                    CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,
+                        onHeaderCameraVisible={scannerCameraVisible=it})
                 }
+                val headerScene=CampusHeaderScene.resolve(mainChrome,settingsOpen,
+                    settingsHeader?.section ?: settingsTarget,scannerOpen)
+                CampusFixedHeader(scene=headerScene,settings=settingsHeader,
+                    cameraVisible=scannerOpen && scannerCameraVisible,
+                    drawerProgress={drawerProgress},drawerVisible=drawerVisible && !settingsOpen && !scannerOpen,
+                    onLeft={
+                        when {
+                            scannerOpen -> scannerOpen=false
+                            settingsOpen -> settingsHeader?.back?.invoke() ?: exitSettings()
+                            mainChrome -> settleDrawer(true)
+                            else -> nav.popBackStack()
+                        }
+                    },onGo=goLatest)
         }
         sheetCourseId?.let { id ->
             key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }

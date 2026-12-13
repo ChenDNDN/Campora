@@ -1,3 +1,9 @@
+# 1.2.12 (versionCode 69)
+
+- 顶部左右按钮独立于正文转场，固定屏幕位置；共同槽位图标采用原生连续 Bézier 形变，同图标不变，新增/消失按钮分别淡入/淡出，失效按钮不拦截触控。
+- 覆盖主页、业务详情、设置及其子页、扫码；正文保持 15% 位移与 130/190ms 时序，侧推栏仍按原手势移动。保留 Glasmio 与深浅色配色。
+- 新增槽位映射与几何拓扑回归测试。CI、签名、真机验收见 [Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27)。
+
 # 1.2.11 (versionCode 68)
 
 - 新增 Campus Morph 原生固定配对形变：侧栏菜单与关闭、快捷加减号、设置搜索关闭、选项展开/折叠。基于同拓扑三次 Bézier 插值及 Compose 弹簧；手势/IME 共用原进度。未引入 Morphicons JS 或修改 Glasmio 底栏透镜。

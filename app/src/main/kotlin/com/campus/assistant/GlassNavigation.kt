@@ -137,48 +137,14 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
         .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick)
 }
 
+/** Only the gradient and page-specific center content travel with the destination.
+ * Buttons are rendered exactly once by CampusFixedHeader above the page layers. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusDetailHeader(onBack:()->Unit) {
-    val pill=if(LocalCampusDark.current) CampusPalette.darkControl else MaterialTheme.colorScheme.surfaceVariant
-    Box(Modifier.fillMaxWidth().background(mainHeaderBrush(78.dp))
-        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-        Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onBack),contentAlignment=Alignment.Center) {
-            Icon(Icons.Default.ArrowBack,"返回",modifier=Modifier.size(26.dp))
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit,
-    headerHeight:Dp=78.dp,drawerProgress:()->Float={0f},centerContent:@Composable ()->Unit={}) {
-    val pill=if(LocalCampusDark.current) CampusPalette.darkControl else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
-    val menuState=remember { MutableTransitionState(false) }
-    Box(Modifier.fillMaxWidth().background(mainHeaderBrush(headerHeight)).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
-        // The inner viewport is strictly between the two 48dp buttons, plus 8dp spacing.
+@Composable internal fun CampusPageHeaderBackdrop(height:Dp=78.dp,centerContent:@Composable ()->Unit={}) {
+    Box(Modifier.fillMaxWidth().background(mainHeaderBrush(height))
+        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(height).padding(horizontal=16.dp,vertical=10.dp)) {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=56.dp)
             .heightIn(min=CampusHeaderButtonSize),contentAlignment=Alignment.TopCenter) { centerContent() }
-        Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onMenu)
-            .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
-            val color=MaterialTheme.colorScheme.onSurface
-            CampusMorphIcon(CampusMorphPair.MenuClose,drawerProgress,color,Modifier.size(24.dp))
-        }
-        Box(Modifier.align(Alignment.TopEnd)) {
-            val expanded=menuState.targetState
-            Box(Modifier.headerDisc(pill){menuState.targetState=!expanded}
-                .semantics { contentDescription=if(expanded) "收起快捷操作" else "展开快捷操作" },
-                contentAlignment=Alignment.Center) {
-                val ink=MaterialTheme.colorScheme.onSurface
-                CampusAnimatedMorphIcon(CampusMorphPair.PlusMinus,expanded,ink,Modifier.size(26.dp))
-            }
-            CampusOverflowMenu(menuState,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
-                FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {
-                    menuState.targetState=false;onGo("scanner")
-                }
-                FloatingMenuRow("设置",Icons.Outlined.Settings,MaterialTheme.colorScheme.onSurface,last=true) {
-                    menuState.targetState=false;onGo("settings")
-                }
-            }
-        }
     }
 }
 

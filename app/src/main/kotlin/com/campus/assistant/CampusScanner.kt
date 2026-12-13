@@ -167,7 +167,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit) {
+@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit,onHeaderCameraVisible:(Boolean)->Unit) {
     val context=LocalContext.current
     val activity=LocalActivity.current
     val owner=LocalLifecycleOwner.current
@@ -221,6 +221,8 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
         }
     }
     val cameraVisible=hasCamera && granted && result==null && !processing
+    SideEffect { if(active) onHeaderCameraVisible(cameraVisible) }
+    DisposableEffect(Unit) { onDispose { onHeaderCameraVisible(false) } }
     Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
         color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
@@ -353,9 +355,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
             val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.headerDisc(controls,onBack),contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
-                }
+                Spacer(Modifier.width(CampusHeaderButtonSize))
                 Spacer(Modifier.weight(1f))
                 Text("扫一扫",color=ink,style=MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f));Spacer(Modifier.width(CampusHeaderButtonSize))
