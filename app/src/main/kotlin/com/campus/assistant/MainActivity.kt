@@ -92,6 +92,7 @@ import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
+    private var frameMonitor:androidx.metrics.performance.JankStats?=null
     private fun handleSchoolLink(value:Intent?) {
         value?.data?.let { campusVm.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
@@ -110,6 +111,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Local debug-only aggregate; no frame telemetry or user data leaves the device.
+        if(BuildConfig.DEBUG) {
+            var frames=0
+            var janky=0
+            var maxUiNanos=0L
+            frameMonitor=androidx.metrics.performance.JankStats.createAndTrack(window) { frame ->
+                frames++
+                if(frame.isJank) janky++
+                maxUiNanos=maxOf(maxUiNanos,frame.frameDurationUiNanos)
+                if(frames==120) {
+                    android.util.Log.d("CampusMotion","frames=$frames janky=$janky maxUiMs="+(maxUiNanos/1_000_000.0))
+                    frames=0;janky=0;maxUiNanos=0L
+                }
+            }
+        }
         handleSchoolLink(intent)
         // Hold the first real frame until the saved theme and initial system insets
         // have both arrived. Do not draw a transient default theme/layout.
@@ -163,6 +179,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        frameMonitor?.isTrackingEnabled=true
         campusVm.schoolForeground(true)
         campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
@@ -173,6 +190,7 @@ class MainActivity : ComponentActivity() {
         campusVm.qqAccount.onActivityResult(requestCode,resultCode,data)
     }
     override fun onPause() {
+        frameMonitor?.isTrackingEnabled=false
         campusVm.schoolForeground(false)
         super.onPause()
     }
@@ -426,9 +444,11 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val tapFeedback=rememberCampusTapFeedback()
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             val mainVisibility=PageMotion.visibility(!settingsOpen)
+            val backPreview=remember { androidx.compose.animation.core.Animatable(0f) }
             Box(Modifier.fillMaxSize().graphicsLayer {
-                alpha=mainVisibility.value
-                translationX=-size.width*(1f-alpha)*PageMotion.distance
+                // Keep the backing page opaque throughout the settings cross-layer handoff.
+                alpha=if(settingsOpen && settingsVisibility.isIdle) 0f else 1f
+                translationX=-size.width*(1f-mainVisibility.value)*PageMotion.distance
             }) {
             // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
@@ -473,8 +493,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     val daily=root && tab=="schedule"
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
                                     val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
-                                    Box(Modifier.fillMaxSize()) {
-                                        Box(Modifier.fillMaxSize()
+                                    Box(Modifier.fillMaxSize().graphicsLayer {
+                                        translationX=if(tab==activeTab) size.width*PageMotion.distance*backPreview.value else 0f
+                                    }) {
+                                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                                             .spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
                                             bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
                                             CompositionLocalProvider(LocalPageTop provides topSpace,
@@ -586,9 +608,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     onClick(label="关闭侧栏") { settleLatest(false);true }
                 })
             }
+            CampusBackPreview(!settingsShowing && !scannerShowing && !drawerVisible && nav.previousBackStackEntry!=null,backPreview) { nav.popBackStack() }
             // Register after NavHost, so system back closes the drawer before navigation.
             // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible) {
+            BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible && nav.previousBackStackEntry==null) {
                 if(nav.previousBackStackEntry!=null) nav.popBackStack()
                 else CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
             }

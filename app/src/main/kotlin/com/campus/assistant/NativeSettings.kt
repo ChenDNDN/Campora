@@ -213,7 +213,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             onBack()
         }
     }
-    BackHandler(enabled=active) { back() }
+    val backPreview=remember { androidx.compose.animation.core.Animatable(0f) }
+    CampusBackPreview(active && !searching && !infoMenu.targetState,backPreview) { back() }
+    BackHandler(enabled=active && (searching || infoMenu.targetState)) { back() }
     // The root owns the actual button slots. Keep their callbacks current without
     // publishing a fresh lambda object on every recomposition.
     val latestHeaderBack by rememberUpdatedState<()->Unit>({back()})
@@ -323,13 +325,15 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         else -> openProgress
     }.coerceIn(0f,1f)
     Box(Modifier.fillMaxSize().background(bg)) {
-        AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
+        AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize().graphicsLayer {
+            translationX=size.width*PageMotion.distance*backPreview.value
+        },
             transitionSpec={
                 val forward=targetState.size>initialState.size ||
                     (initialState.last()=="选择学校" && targetState.last()=="学校")
                 val incoming=PageMotion.enter(forward)
                 val outgoing=PageMotion.exit(forward)
-                (incoming togetherWith outgoing).using(SizeTransform(clip=true))
+                (incoming togetherWith outgoing).apply { targetContentZIndex=if(forward) 1f else -1f }.using(SizeTransform(clip=true))
             },label="settings page") { stack ->
         val pageSection=stack.last()
         val schoolPicker=pageSection=="选择学校" || pageSection=="切换学校"

@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
@@ -95,18 +96,37 @@ private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,head
 
 internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true,topHeight:Dp=MainChromeMetrics.topBlurDp.dp):Modifier {
     if(progress<0.001f || Build.VERSION.SDK_INT<31 || (top && Build.VERSION.SDK_INT<33)) return this
-    return graphicsLayer {
-        if(size.width>1f && size.height>1f) {
-            val r=(if(top) 15.dp else 34.dp).toPx()*progress
-            val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
-                spatialEffect(size.width,size.height,progress,1.dp.toPx(),top,topHeight.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
-            }.getOrElse {
-                // Do not blur the entire page if the regional shader is unavailable.
-                if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
-            } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
-            renderEffect=effect?.asComposeRenderEffect()
+    return composed {
+        // One cache per measured layer. Changing size/density/blur inputs
+        // invalidates the cache; animation frames with unchanged inputs reuse it.
+        val cache=remember { SpatialEffectCache() }
+        graphicsLayer {
+            if(size.width>1f && size.height>1f) {
+                val density=1.dp.toPx()
+                val key=SpatialEffectKey(size.width,size.height,progress,density,top,
+                    topHeight.toPx(),bottomHeight.toPx(),bottomSolid.toPx(),bottomEnabled)
+                if(cache.key!=key) {
+                    val r=(if(top) 15.dp else 34.dp).toPx()*progress
+                    val effect=if(Build.VERSION.SDK_INT>=33) runCatching {
+                        spatialEffect(key.width,key.height,key.progress,key.density,key.top,
+                            key.header,key.bottomHeight,key.bottomSolid,key.bottomEnabled)
+                    }.getOrElse {
+                        if(top) null else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+                    } else NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
+                    cache.effect=effect?.asComposeRenderEffect()
+                    cache.key=key
+                }
+                renderEffect=cache.effect
+            } else renderEffect=null
         }
     }
+}
+
+private data class SpatialEffectKey(val width:Float,val height:Float,val progress:Float,val density:Float,
+    val top:Boolean,val header:Float,val bottomHeight:Float,val bottomSolid:Float,val bottomEnabled:Boolean)
+private class SpatialEffectCache {
+    var key:SpatialEffectKey?=null
+    var effect:androidx.compose.ui.graphics.RenderEffect?=null
 }
 
 /** A sibling placed ABOVE sampled content and BELOW actual navigation controls.

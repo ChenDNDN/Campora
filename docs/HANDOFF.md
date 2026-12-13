@@ -1,3 +1,7 @@
+# 1.2.13 / 70
+
+分支 `chatgpt/campus-motion-1.2.13` 基于 `295404a`，关联 [Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)。PageMotion 使用 10%/400/1.0 无回弹弹簧、双层交叠；固定顶栏采用同规格，快捷菜单按 root visit 与 generation 重建，不保留未完成关闭状态。SpatialEffectCache 按尺寸/密度/输入缓存原生效果。详情/设置返回手势预览可取消但不显示前页完整内容。可选 Macrobenchmark 模块与 debug JankStats 仅本地测量，尚未实测；签名与 CI 以最新 PR/Actions 为准。上版正式构建 [#141](https://github.com/ChenDNDN/campus-assistant/actions/runs/49115811962) 通过。
+
 # 1.2.12 / 69
 
 分支 `chatgpt/fixed-header-1.2.12` 基于 `0f4585a`。新增 CampusFixedHeader，统一顶部槽位并拆离 NavHost、设置 AnimatedContent、扫码淡入淡出层。设置/扫码通过状态绑定更新目标按钮，保留正文、侧推和玻璃效果。新增几何/槽位单测；CI、签名及真机验收以 [Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27) 关联 PR 为准。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49112750182) 通过，真机未验证。

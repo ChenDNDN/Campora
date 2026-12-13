@@ -1,3 +1,7 @@
+# 1.2.13 / 70
+
+[Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)：Campus Motion 2.0 和快捷卡片生命周期修复。上版 1.2.12 main CI #141 成功。本版等待最新 CI、签名及实机验收。当前正文与顶栏共享弹簧规格而非单个跨 NavHost 的时钟；返回手势仅当前页面可逆位移预览，完整前页跟手预览待进一步架构验证。
+
 # 1.2.12 / 69
 
 [Issue #27](https://github.com/ChenDNDN/campus-assistant/issues/27) 跟踪固定顶部按钮和跨页面 Campus Morph。CI、正式签名和真机验收待确认。上版 1.2.11 main 构建 #139 已通过。
