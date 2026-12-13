@@ -1,6 +1,7 @@
 package com.campus.assistant
 
 import android.os.Build
+import androidx.compose.ui.graphics.luminance
 import android.graphics.RuntimeShader
 import android.graphics.BlendMode
 import android.graphics.RenderEffect as NativeEffect
@@ -55,7 +56,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
 internal val CampusHeaderButtonSize=48.dp
-internal val CampusHeaderCorner=24.dp
 internal val LocalPageTop=staticCompositionLocalOf { 12.dp }
 internal val LocalPageBottom=staticCompositionLocalOf { 12.dp }
 
@@ -126,14 +126,23 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     return Brush.verticalGradient(0f to bg,solid to bg,
         (solid+(1f-solid)*.42f) to bg.copy(alpha=.64f),1f to Color.Transparent)
 }
+/** Use one clipped disc for fill and pressed state, including camera controls.
+ * No inset IconButton ripple or outer shadow can alter the apparent diameter. */
+@Composable internal fun Modifier.headerDisc(fill:Color,onClick:()->Unit):Modifier {
+    val source=rememberCampusPressSource()
+    val pressed by source.collectIsPressedAsState()
+    val overlay=if(fill.luminance()<.45f) Color.White else Color.Black
+    return size(CampusHeaderButtonSize).clip(CircleShape).background(fill)
+        .background(overlay.copy(alpha=if(pressed) .12f else 0f))
+        .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDetailHeader(onBack:()->Unit) {
     val pill=MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.fillMaxWidth().background(mainHeaderBrush(78.dp))
         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(78.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-        Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize)
-            .campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
-            .campusClickable(role=Role.Button,onClick=onBack),contentAlignment=Alignment.Center) {
+        Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onBack),contentAlignment=Alignment.Center) {
             Icon(Icons.Default.ArrowBack,"返回",modifier=Modifier.size(26.dp))
         }
     }
@@ -148,8 +157,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
         // The inner viewport is strictly between the two 48dp buttons, plus 8dp spacing.
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal=56.dp)
             .heightIn(min=CampusHeaderButtonSize),contentAlignment=Alignment.TopCenter) { centerContent() }
-        Box(Modifier.align(Alignment.TopStart).size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape)
-            .background(pill).campusClickable(role=Role.Button,onClick=onMenu)
+        Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
             val color=MaterialTheme.colorScheme.onSurface
             Canvas(Modifier.size(24.dp)) {
@@ -159,8 +167,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
         }
         Box(Modifier.align(Alignment.TopEnd)) {
             val expanded=menuState.targetState
-            Box(Modifier.size(CampusHeaderButtonSize).campusShadow(CampusElevation.Floating,CampusHeaderCorner).clip(CircleShape).background(pill)
-                .campusClickable(role=Role.Button){menuState.targetState=!expanded}
+            Box(Modifier.headerDisc(pill){menuState.targetState=!expanded}
                 .semantics { contentDescription=if(expanded) "收起快捷操作" else "展开快捷操作" },
                 contentAlignment=Alignment.Center) {
                 val ink=MaterialTheme.colorScheme.onSurface

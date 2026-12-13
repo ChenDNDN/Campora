@@ -348,13 +348,12 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):String? {
             val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Surface(shape=RoundedCornerShape(24.dp),color=controls,
-                    modifier=Modifier.campusShadow(CampusElevation.Floating,24.dp)) {
-                    IconButton(onClick=onBack,interactionSource=rememberCampusPressSource()) { Icon(Icons.Default.ArrowBack,"返回",tint=ink) }
+                Box(Modifier.headerDisc(controls,onBack),contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.ArrowBack,"返回",tint=ink,modifier=Modifier.size(26.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Text("扫一扫",color=ink,style=MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.weight(1f));Spacer(Modifier.width(48.dp))
+                Spacer(Modifier.weight(1f));Spacer(Modifier.width(CampusHeaderButtonSize))
             }
             if(result==null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp),

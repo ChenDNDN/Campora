@@ -415,7 +415,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
                     content={
-                        tabs.forEach { (tab,controller) ->
+                        tabs.forEachIndexed { index,(tab,controller) ->
+                            val tabOpacity=visibility[index]
                             key(tab) {
                                 val frame:PageFrame={ destination,body ->
                                     val root=CampusNavigationPolicy.showsMainChrome(tab,destination)
@@ -423,26 +424,29 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
                                     val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                                     Box(Modifier.fillMaxSize()) {
-                                        Box(Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
+                                        Box(Modifier.fillMaxSize().graphicsLayer { alpha=tabOpacity.value }
+                                            .spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
                                             bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
                                             CompositionLocalProvider(LocalPageTop provides topSpace,
                                                 LocalPageBottom provides (navBottom+if(root) 98.dp else 16.dp)) { body() }
                                         }
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
-                                        if(root) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
+                                        if(root && tab==activeTab) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
                                             headerHeight=headerHeight,centerContent={
-                                                if(daily) DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { index ->
-                                                    scope.launch { dailyPager.animateScrollToPage(index) }
+                                                if(daily) Box(Modifier.graphicsLayer { alpha=tabOpacity.value }) {
+                                                    DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
+                                                        scope.launch { dailyPager.animateScrollToPage(page) }
+                                                    }
                                                 }
                                             })
-                                        else CampusDetailHeader(onBack={
+                                        else if(!root) CampusDetailHeader(onBack={
                                             if(controller.currentDestination?.route==destination) controller.popBackStack()
                                         })
                                     }
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
                                     NavHost(navController=controller,startDestination=tab,
-                                        modifier=Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                                        modifier=Modifier.fillMaxSize(),
                                         enterTransition={PageMotion.enter()},exitTransition={PageMotion.exit()},
                                         popEnterTransition={PageMotion.enter(false)},popExitTransition={PageMotion.exit(false)}) {
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
@@ -499,10 +503,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     layout(constraints.maxWidth,constraints.maxHeight) {
                         pages.forEachIndexed { index,page ->
                             val opacity=visibility[index].value
-                            if(index==selected || opacity>0f) page.placeRelativeWithLayer(0,0) {
-                                alpha=opacity
-                                translationX=size.width*(1f-opacity)*(if(index==selected) .25f else -1f/6f)
-                            }
+                            // The shared controls stay fully opaque at their resting coordinates.
+                            if(index==selected || opacity>0f) page.placeRelative(0,0,zIndex=if(index==selected) 1f else 0f)
                         }
                     }
                 }
@@ -651,22 +653,29 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     var day by rememberSaveable { mutableIntStateOf(now.dayOfWeek.value) }
     val (courses,ruleCount)=visibleCourses(data,activeWeek)
     Page {
-        item { Heading("课程表",s?.text("termId").orEmpty()) }
-        if(s==null) item { CacheNotice(null,"schedule",open) }
+        if(s==null) item { Heading("课程表"); CacheNotice(null,"schedule",open) }
         else {
             item {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    IconButton(interactionSource=rememberCampusPressSource(),onClick={week=activeWeek-1},enabled=activeWeek>1) { Icon(Icons.Default.KeyboardArrowLeft,"上一周") }
-                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text("第 $activeWeek 周",fontWeight=FontWeight.SemiBold,fontSize=18.sp)
-                        start?.let { Text(AcademicLogic.courseDate(it,activeWeek,1).toString()+" 至 "+AcademicLogic.courseDate(it,activeWeek,7),fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                    IconButton(onClick={week=activeWeek-1},enabled=activeWeek>1,interactionSource=rememberCampusPressSource()) {
+                        Icon(Icons.Default.KeyboardArrowLeft,"上一周")
                     }
-                    IconButton(interactionSource=rememberCampusPressSource(),onClick={week=activeWeek+1},enabled=activeWeek<total) { Icon(Icons.Default.KeyboardArrowRight,"下一周") }
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    FilterChip(selected=!daily,onClick={daily=false},label={Text("按周")},interactionSource=rememberCampusPressSource())
-                    Spacer(Modifier.width(8.dp))
-                    FilterChip(selected=daily,onClick={daily=true},label={Text("按日")},interactionSource=rememberCampusPressSource())
+                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text("第 ${activeWeek} 周",fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=20.sp)
+                        start?.let {
+                            val monday=AcademicLogic.courseDate(it,activeWeek,1)
+                            val sunday=monday.plusDays(6)
+                            Text("${monday.monthValue}/${monday.dayOfMonth} – ${sunday.monthValue}/${sunday.dayOfMonth}",
+                                fontSize=11.sp,lineHeight=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    IconButton(onClick={week=activeWeek+1},enabled=activeWeek<total,interactionSource=rememberCampusPressSource()) {
+                        Icon(Icons.Default.KeyboardArrowRight,"下一周")
+                    }
+                    TextButton(onClick={daily=!daily},interactionSource=rememberCampusPressSource()) {
+                        Text(if(daily) "按周" else "按日")
+                    }
                     TextButton(interactionSource=rememberCampusPressSource(),onClick={
                         start?.let { AcademicLogic.week(it,now.toLocalDate(),total) }?.let { week=it }
                         day=now.dayOfWeek.value
@@ -680,6 +689,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 AcademicTimetable(courses,start,activeWeek,daily,day,now,onCourse={ go("course/"+Uri.encode(it)) })
             }
             item {
+                if(s.text("termId").isNotBlank()) Text(s.text("termId"),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(ruleCount>0) Text("已读取当前学期的 ${ruleCount} 条旧版课程隐藏规则。",fontSize=13.sp)
                 CacheNotice(s,"schedule",open)
             }
@@ -801,47 +811,27 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 }
 
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) {
-    var day by rememberSaveable { mutableIntStateOf(today().dayOfWeek.value) }
+    var early by rememberSaveable { mutableStateOf(false) }
     val schedule=ref.optJSONObject("busSchedule")
-    val first=if(campus=="shahe") "shahe" else "xitucheng"
     Page {
         item {
-            Heading("校际班车","2026 年秋季学期 · 9 月 7 日起常规班次")
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                weekdays.forEachIndexed { index,label ->
-                    val selected=day==index+1
-                    val colors=MaterialTheme.colorScheme
-                    Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if(selected) colors.primaryContainer else Color.Transparent)
-                        .selectable(selected=selected,role=Role.Tab,onClick={day=index+1}),
-                        contentAlignment=Alignment.Center) {
-                        Text("周$label",fontSize=14.sp,color=if(selected) colors.onPrimaryContainer else colors.onSurface)
-                    }
-                }
+            Heading("校际班车","2026 年秋季学期 · 后勤部 8 月 19 日通知")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected=!early,onClick={early=false},label={Text("9 月 7 日起")})
+                FilterChip(selected=early,onClick={early=true},label={Text("8 月 27 日至 9 月 4 日")})
             }
         }
-        listOf(first,if(first=="shahe") "xitucheng" else "shahe").forEach { from ->
+        // Keep the order and the seven columns of the two original notice tables.
+        listOf("xitucheng","shahe").forEach { from ->
             val to=if(from=="shahe") "xitucheng" else "shahe"
-            val trips=busTrips(schedule?.optJSONArray(from),day)
-            item {
-                Panel {
-                    Text(campusName(from)+" → "+campusName(to),fontWeight=FontWeight.SemiBold,fontSize=17.sp)
-                    Text("上车地点 · "+if(from=="shahe") "学生活动中心南侧" else "教三楼西侧",
-                        color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=14.sp)
-                    HorizontalDivider(Modifier.padding(vertical=4.dp))
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text("周"+weekdays[day-1]+"发车时间",fontSize=13.sp)
-                        Text("共 ${trips.size} 班 · ${trips.sumOf { it.second }} 辆大巴",fontSize=13.sp)
-                    }
-                    if(trips.isEmpty()) Text("暂无常规班次记录，请核对原通知")
-                    trips.forEach { (time,count) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical=3.dp),
-                            horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                            Text(time,fontWeight=FontWeight.Medium,fontSize=19.sp)
-                            Text("$count 辆",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
+            item(key="bus/$from") {
+                Text(campusName(from)+" → "+campusName(to),fontWeight=FontWeight.SemiBold,fontSize=17.sp)
+                Text("发车地点 · "+(if(from=="shahe") "学生活动中心南侧" else "教三楼西侧")+
+                    (if(from==campus) "（常用校区）" else ""),
+                    color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
+                Spacer(Modifier.height(8.dp))
+                val trips=remember(schedule,from,early) { noticeRows(schedule?.optJSONArray(from),from,early) }
+                BusWeekTable(trips,if(early) null else today().dayOfWeek.value)
             }
         }
         item {

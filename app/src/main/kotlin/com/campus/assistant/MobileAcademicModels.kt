@@ -10,7 +10,7 @@ import java.security.MessageDigest
 /** Convert only known business fields; never persist or render arbitrary response payloads. */
 internal object MobileAcademicModels {
     private val zone=ZoneId.of("Asia/Shanghai")
-    private val slots=listOf("08:00" to "08:45","08:50" to "09:35","09:50" to "10:35","10:40" to "11:25",
+    internal val slots=listOf("08:00" to "08:45","08:50" to "09:35","09:50" to "10:35","10:40" to "11:25",
         "11:30" to "12:15","13:00" to "13:45","13:50" to "14:35","14:45" to "15:30",
         "15:40" to "16:25","16:35" to "17:20","17:25" to "18:10","18:30" to "19:15","19:20" to "20:05","20:10" to "20:55")
     private fun rows(value:Any):List<JSONObject> = when(value) {

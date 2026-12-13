@@ -20,6 +20,31 @@ class DailyServicesTest {
         assertTrue(busTrips(west,0).isEmpty())
     }
 
+    @Test fun noticeTablesCoverBothPeriodsAndEveryWeekday() {
+        val schedule=JSONObject(File("src/main/assets/campus_reference.json").readText()).getJSONObject("busSchedule")
+        fun matrix(origin:String)=noticeRows(schedule.getJSONArray(origin),origin,false)
+            .map { it.time+" "+it.counts.joinToString("") }
+        assertEquals(listOf("06:50 2222100","07:50 1111100","08:30 1111111","12:00 2222300",
+            "13:30 2222100","16:50 1111000","19:30 1111100"),matrix("xitucheng"))
+        assertEquals(listOf("06:30 1111100","09:50 1111100","11:40 2222100","13:00 1111100",
+            "15:45 2222200","17:30 1111111","18:25 1111100","21:10 1111000"),matrix("shahe"))
+        val firstWest=noticeRows(null,"xitucheng",true)
+        val firstNorth=noticeRows(null,"shahe",true)
+        assertEquals(listOf("06:30","08:30","12:00","13:30","14:00","19:00"),firstWest.map { it.time })
+        assertEquals(listOf("06:30","09:00","11:00","13:30","15:50","18:50"),firstNorth.map { it.time })
+        assertTrue((firstWest+firstNorth).all { it.counts==List(7) { 1 } })
+    }
+
+    @Test fun pointerUsesLessonRowsAndCompressesBreaks() {
+        assertNull(TimetableLayout.pointerRow(479))
+        assertEquals(0f,TimetableLayout.pointerRow(480))
+        assertEquals(1f,TimetableLayout.pointerRow(526))
+        assertEquals(5f,TimetableLayout.pointerRow(750))
+        assertEquals(5f,TimetableLayout.pointerRow(780))
+        assertEquals(14f,TimetableLayout.pointerRow(1255))
+        assertNull(TimetableLayout.pointerRow(1256))
+    }
+
     @Test fun cameraRestartsSampleWindowAfterHitch() {
         val gate=PreviewStability(maximumGapMs=110)
         repeat(5) { assertFalse(gate.observe(it+1L,it*33L)) }
