@@ -34,7 +34,7 @@ internal data class BottomDestination(val route:String,val label:String)
 internal val destinations = listOf(
     BottomDestination("home","首页"),
     BottomDestination("schedule","日常"),
-    BottomDestination("services","更多"),
+    BottomDestination("services","功能"),
     BottomDestination("my","我的")
 )
 

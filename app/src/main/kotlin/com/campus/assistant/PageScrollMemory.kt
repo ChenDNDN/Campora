@@ -34,9 +34,8 @@ internal val LocalScrollScope=staticCompositionLocalOf { "" }
 }
 internal fun NavGraphBuilder.campusPage(route:String,content:@Composable (NavBackStackEntry)->Unit) {
     composable(route) { entry ->
-        val pageKey=if(route=="course/{courseId}") "course/"+entry.arguments?.getString("courseId").orEmpty() else route
         val scope=LocalScrollScope.current
-        CompositionLocalProvider(LocalScrollRoute provides (if(scope.isBlank()) pageKey else "$scope/$pageKey")) {
+        CompositionLocalProvider(LocalScrollRoute provides (if(scope.isBlank()) route else "$scope/$route")) {
             LocalPageFrame.current(route) { content(entry) }
         }
     }

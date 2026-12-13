@@ -1,3 +1,7 @@
+# 1.2.9 / 66
+
+分支 `chatgpt/course-sheet-1.2.9` 基于 `6ea4cf5`。课程使用原有 course/ 路由标识，入口统一交给当前业务作用域内的底部面板，权限由既有业务规则判断。提交、CI 与实测结果见 [#21 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/21)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49094197338) 通过。真机未验证。
+
 # 1.2.8 / 65
 
 分支 `chatgpt/page-offset-1.2.8` 基于 `69fdfee`，首个提交 `8f86f34` 调整转场位移与回归测试，后续统一通知设置的深浅色样式。提交与最终构建信息见 [PR #20](https://github.com/ChenDNDN/campus-assistant/pull/20)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49092171925) 通过。API 37 模拟器覆盖 1.2.6 后测试课表保留，系统实时通知可进入课程详情，关闭后通知和闹钟撤销，相册双码可选择。16 次底栏点击录屏 135 帧未见纯色内容区。原子通知仍待 iQOO 真机验证。

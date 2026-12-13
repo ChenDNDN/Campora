@@ -4,7 +4,7 @@ internal data class BusinessDestination(val route:String,val title:String,val ke
 internal data class BusinessGroup(val route:String,val title:String,val entries:List<BusinessDestination>)
 
 internal object BusinessNavigation {
-    val tabs=listOf(BusinessDestination("home","主页","首页"),BusinessDestination("schedule","日常","课表 课程表"),BusinessDestination("services","更多","全部功能"),BusinessDestination("my","我的","账户 个人"))
+    val tabs=listOf(BusinessDestination("home","主页","首页"),BusinessDestination("schedule","日常","课表 课程表"),BusinessDestination("services","功能","全部功能"),BusinessDestination("my","我的","账户 个人"))
     val groups=listOf(
         BusinessGroup("learning","教务学习",listOf(
             BusinessDestination("schedule","课程表","课表"),BusinessDestination("grades","成绩查询","绩点 GPA"),BusinessDestination("exams","考试安排","考试"),BusinessDestination("assignments","学校作业","待办 作业"),

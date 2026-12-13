@@ -65,6 +65,7 @@ internal object TimetableLayout {
 }
 private val dayLabels=listOf("一","二","三","四","五","六","日")
 private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58043),Color(0xFF9876C8),Color(0xFFC76583),Color(0xFF458C9D))
+internal fun courseColor(name:String)=classColors[(name.hashCode() and Int.MAX_VALUE)%classColors.size]
 @Composable internal fun AcademicTimetable(courses:List<JSONObject>,termStart:LocalDate?,week:Int,daily:Boolean,day:Int,now:ZonedDateTime,onCourse:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val line=scheme.outlineVariant.copy(alpha=.65f)
@@ -121,7 +122,7 @@ private val classColors=listOf(Color(0xFF588BD1),Color(0xFF43A087),Color(0xFFB58
                                 intervals.forEach { block ->
                                     val c=dayCourses.first { it.text("id")==block.id }
                                     val width=colWidth/block.lanes
-                                    val color=classColors[(c.text("name").hashCode() and Int.MAX_VALUE)%classColors.size]
+                                    val color=courseColor(c.text("name"))
                                     Box(Modifier.offset(x=width*block.lane+1.5.dp,y=rowHeight*block.start+1.5.dp)
                                         .width((width-3.dp).coerceAtLeast(1.dp)).height(rowHeight*(block.end-block.start)-3.dp)
                                         .clip(RoundedCornerShape(6.dp)).background(color.copy(alpha=.17f)).border(.7.dp,color.copy(alpha=.55f),RoundedCornerShape(6.dp))
