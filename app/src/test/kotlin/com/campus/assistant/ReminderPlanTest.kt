@@ -58,9 +58,11 @@ class ReminderPlanTest {
         assertNull(ReminderPlan.parseDateTime("2026-12-07"))
         assertEquals(monday,ReminderPlan.parseDateTime("2026年12月7日 08:00-09:00"))
     }
-    @Test fun movement() {
-        assertEquals(918,PageMotion.offset(1080,true))
-        assertEquals(-918,PageMotion.offset(1080,false))
+    @Test fun pageTravelIsFifteenPercentOfViewport() {
+        assertEquals(162,PageMotion.offset(1080,true))
+        assertEquals(-162,PageMotion.offset(1080,false))
+        assertEquals(216,PageMotion.offset(1440,true))
+        assertEquals(-62,PageMotion.offset(411,false))
     }
     @Test fun barcodeRoundTrips() {
         for(format in listOf(BarcodeFormat.QR_CODE,BarcodeFormat.AZTEC,BarcodeFormat.DATA_MATRIX,

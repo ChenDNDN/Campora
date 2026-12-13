@@ -1,3 +1,7 @@
+# 1.2.8 / 65
+
+分支 `chatgpt/page-offset-1.2.8` 基于 `69fdfee`，只调整转场位移、回归测试和版本文档。提交与最终构建信息见 [#19 关联 PR](https://github.com/ChenDNDN/campus-assistant/issues/19)。[上版正式构建](https://github.com/ChenDNDN/campus-assistant/actions/runs/49092171925) 通过。API 37 模拟器覆盖 1.2.6 后测试课表保留，系统实时通知可进入课程详情，关闭后通知和闹钟撤销，相册双码可选择。16 次底栏点击录屏 135 帧未见纯色内容区。原子通知仍待 iQOO 真机验证。
+
 # 1.2.7 / 64
 
 [Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。分支 `chatgpt/notifications-1.2.7` 基于 `a4deae9`，功能提交 `7e07e9c` 的[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过。后续修正课间重新同步、系统权限变更和夜间调度。签名及覆盖验证结果追加在 PR。仅允许 main 发布，保留固定证书。真机需测原子通知场景授权、后台限制、相机识码与高刷切换。详见 [验收](TESTING.md) 和 [架构](ARCHITECTURE.md)。

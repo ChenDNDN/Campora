@@ -1,3 +1,7 @@
+# 1.2.8 / 65
+
+[Issue #19](https://github.com/ChenDNDN/campus-assistant/issues/19) 修正页面位移为 15%。1.2.7 已合并并完成签名和模拟器覆盖验收。
+
 # 1.2.7 / 64
 
 [Issue #17](https://github.com/ChenDNDN/campus-assistant/issues/17) · [PR #18](https://github.com/ChenDNDN/campus-assistant/pull/18)。本地课程动态通知、可选考试/作业/班车提醒、扫码和页面交互已实现。[首轮 CI](https://github.com/ChenDNDN/campus-assistant/actions/runs/49090510850)通过。主线发布记录与设备实测见关联 PR。原子通知待厂商准入与真机确认。
