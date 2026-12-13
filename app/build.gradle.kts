@@ -9,8 +9,8 @@ android {
         applicationId = "com.campus.assistant"
         minSdk = 31
         targetSdk = 36
-        versionCode = 69
-        versionName = "1.2.12"
+        versionCode = 70
+        versionName = "1.2.13"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -41,12 +41,23 @@ android {
             if (!System.getenv("CAMPUS_KEYSTORE_PATH").isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }
+    // Optional local benchmark variant; never part of the signed release pipeline.
+    if(providers.gradleProperty("campusBenchmark").orNull=="true") {
+        buildTypes.create("benchmark") {
+            initWith(buildTypes.getByName("release"))
+            isDebuggable=false
+            signingConfig=signingConfigs.getByName("debug")
+            applicationIdSuffix=".benchmark"
+            matchingFallbacks += listOf("release")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.metrics:metrics-performance:1.0.0")
     implementation("androidx.compose.ui:ui")
     implementation("io.github.neoruaa.glasmio:glasmio-scaffold:0.1.6")
     implementation("androidx.compose.foundation:foundation")

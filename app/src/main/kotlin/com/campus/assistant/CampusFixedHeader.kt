@@ -1,12 +1,9 @@
 package com.campus.assistant
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,7 +50,7 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
     }
 }
 
-internal class SettingsHeaderBinding(val section:String,val menu:MutableTransitionState<Boolean>,
+internal class SettingsHeaderBinding(val section:String,val menu:MutableTransitionState<Boolean>,val canPreviewBack:Boolean,
     val back:()->Unit,val showInfo:()->Unit,val openSection:(String)->Unit,val open:(String)->Unit)
 
 internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info }
@@ -133,60 +130,61 @@ internal object CampusHeaderGeometry {
 /** One shared screen-space layer; no NavHost/AnimatedContent/page alpha ancestor.
  * Drawer translation is deliberately retained for the separate push gesture. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun CampusFixedHeader(scene:CampusHeaderScene,settings:SettingsHeaderBinding?,
+@Composable internal fun CampusFixedHeader(scene:CampusHeaderScene,motion:CampusMotionController,settings:SettingsHeaderBinding?,
     cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,onLeft:()->Unit,onGo:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val dark=LocalCampusDark.current
-    val settingsScene=scene==CampusHeaderScene.SettingsRoot || scene==CampusHeaderScene.SettingsAuth ||
-        scene==CampusHeaderScene.SettingsDetail
-    val fill by animateColorAsState(when {
-        scene==CampusHeaderScene.Scanner && cameraVisible -> Color(0xFF303030)
+    fun fillFor(s:CampusHeaderScene)=when {
+        s==CampusHeaderScene.Scanner && cameraVisible -> Color(0xFF303030)
         dark -> CampusPalette.darkControl
-        settingsScene -> Color(0xFFF3F3F3)
+        s==CampusHeaderScene.SettingsRoot || s==CampusHeaderScene.SettingsAuth ||
+            s==CampusHeaderScene.SettingsDetail -> Color(0xFFF3F3F3)
         else -> scheme.surfaceVariant
-    },tween(PageMotion.enterMs),label="header fill")
-    val ink by animateColorAsState(if(scene==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface,
-        tween(PageMotion.enterMs),label="header ink")
-    val back=animateFloatAsState(if(scene.back) 1f else 0f,tween(PageMotion.exitMs+PageMotion.enterMs),label="header back morph")
-    val quickMenu=remember { MutableTransitionState(false) }
+    }
+    fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface
+    val source=motion.from.header
+    val destination=motion.to.header
+    val fill=androidx.compose.ui.graphics.lerp(fillFor(source),fillFor(destination),motion.fraction)
+    val ink=androidx.compose.ui.graphics.lerp(inkFor(source),inkFor(destination),motion.fraction)
     val right=scene.right
-    LaunchedEffect(right,drawerVisible) {
-        if(right!=HeaderRight.Plus || drawerVisible) quickMenu.targetState=false
+    val showRight=source.right!=null || destination.right!=null
+    fun rightOpacity()=motion.value { if(it.header.right!=null) 1f else 0f }
+    fun infoProgress():Float {
+        // An appearing/disappearing slot fades its own glyph without morphing to an unrelated one.
+        val a=source.right ?: destination.right
+        val b=destination.right ?: source.right
+        return CampusHeaderGeometry.blend(if(a==HeaderRight.Info || a==HeaderRight.AuthInfo) 1f else 0f,
+            if(b==HeaderRight.Info || b==HeaderRight.AuthInfo) 1f else 0f,motion.fraction)
     }
-    val opacity=animateFloatAsState(if(right!=null) 1f else 0f,
-        if(right!=null) tween(PageMotion.enterMs,delayMillis=PageMotion.exitMs) else tween(PageMotion.exitMs),
-        label="header right visibility")
-    // No icon-to-icon morph when a slot is appearing/disappearing.
-    // Animatable preserves the in-flight geometry on rapid route reversals.
-    val info=remember { Animatable(if(right==null || right==HeaderRight.Plus) 0f else 1f) }
-    var previousRight by remember { mutableStateOf(right) }
-    LaunchedEffect(right) {
-        val previous=previousRight
-        previousRight=right
-        if(right!=null) {
-            val target=if(right==HeaderRight.Plus) 0f else 1f
-            if(previous==null) info.snapTo(target)
-            else info.animateTo(target,tween(PageMotion.exitMs+PageMotion.enterMs))
-        }
+    // Popup state belongs only to a settled, interactive root visit.
+    var menuGeneration by remember { mutableIntStateOf(0) }
+    val menuEligible=scene==CampusHeaderScene.Root && !drawerVisible && !motion.busy
+    val quickMenu=remember(menuEligible,menuGeneration) { MutableTransitionState(false) }
+    val minus=key(menuGeneration,menuEligible) {
+        animateFloatAsState(if(quickMenu.targetState) 1f else 0f,
+            spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=700f),label="header plus morph")
     }
-    val minus=animateFloatAsState(if(quickMenu.targetState) 1f else 0f,
-        spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=700f),label="header plus morph")
+    fun navigateFromMenu(destination:String) {
+        quickMenu.targetState=false
+        menuGeneration++
+        onGo(destination)
+    }
     Box(Modifier.fillMaxWidth().graphicsLayer {
         translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,!drawerVisible,if(scene.back) "返回" else "打开导航",onLeft,
+        FixedHeaderDisc(fill,!drawerVisible && !motion.gesturing,if(scene.back) "返回" else "打开导航",onLeft,
             Modifier.align(Alignment.TopStart)) {
-            HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{back.value},ink)
+            HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{motion.value { if(it.header.back) 1f else 0f }},ink)
         }
-        if(right!=null || opacity.value>0f) Box(Modifier.align(Alignment.TopEnd)) {
+        if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
             val label=when(right) {
                 HeaderRight.Plus -> if(quickMenu.targetState) "收起快捷操作" else "展开快捷操作"
                 HeaderRight.Info -> "应用菜单"
                 HeaderRight.AuthInfo -> "认证错误码说明"
                 null -> ""
             }
-            FixedHeaderDisc(fill,right!=null && opacity.value>.90f && !drawerVisible &&
+            FixedHeaderDisc(fill,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible &&
                 (right==HeaderRight.Plus || settings!=null),label,{
                     when(right) {
                         HeaderRight.Plus -> quickMenu.targetState=!quickMenu.targetState
@@ -194,19 +192,19 @@ internal object CampusHeaderGeometry {
                         HeaderRight.AuthInfo -> settings?.openSection?.invoke("认证错误码说明")
                         null -> Unit
                     }
-                },Modifier.graphicsLayer { alpha=opacity.value }) {
-                HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{minus.value},{info.value},ink)
+                },Modifier.graphicsLayer { alpha=rightOpacity() }) {
+                HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{minus.value},{infoProgress()},ink)
             }
-            if(right==HeaderRight.Plus) {
-                CampusOverflowMenu(quickMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
+            if(right==HeaderRight.Plus && menuEligible) {
+                key(menuGeneration) { CampusOverflowMenu(quickMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
                     FloatingMenuRow("扫一扫",scanGlyph,ink,first=true) {
-                        quickMenu.targetState=false;onGo("scanner")
+                        navigateFromMenu("scanner")
                     }
                     FloatingMenuRow("设置",Icons.Outlined.Settings,ink,last=true) {
-                        quickMenu.targetState=false;onGo("settings")
+                        navigateFromMenu("settings")
                     }
-                }
-            } else if(right==HeaderRight.Info && settings!=null) {
+                } }
+            } else if(right==HeaderRight.Info && settings!=null && !motion.busy) {
                 CampusOverflowMenu(settings.menu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) {
                         settings.menu.targetState=false;settings.open("https://github.com/ChenDNDN/campus-assistant/issues")

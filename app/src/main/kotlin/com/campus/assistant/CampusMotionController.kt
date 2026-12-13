@@ -1,0 +1,229 @@
+package com.campus.assistant
+
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
+
+/** Immutable screen identity; the actual stack is committed only after a
+ * predictive back gesture completes. The same leg drives every visual slot. */
+internal data class CampusMainPage(val route:String,val depth:Int)
+internal data class CampusMotionScene(val tab:String,val page:CampusMainPage,
+    val settings:List<String>?=null,val scanner:Boolean=false) {
+    val depth:Int get()=page.depth+(settings?.size ?: 0)+(if(scanner) 1 else 0)
+    val mainRoot:Boolean get()=CampusNavigationPolicy.showsMainChrome(tab,page.route)
+    val bottom:Boolean get()=mainRoot && settings==null && !scanner
+    val header:CampusHeaderScene get()=CampusHeaderScene.resolve(mainRoot,settings!=null,settings?.lastOrNull().orEmpty(),scanner)
+    fun back(previousMain:CampusMainPage?):CampusMotionScene?=when {
+        scanner -> copy(scanner=false)
+        settings!=null -> copy(settings=settings.dropLast(1).takeIf { it.isNotEmpty() })
+        previousMain!=null -> copy(page=previousMain)
+        else -> null
+    }
+}
+internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMotionScene) {
+    val forward:Boolean get()=to.depth>=from.depth && !(from.settings?.lastOrNull()=="切换学校" && to.settings?.lastOrNull()=="学校")
+    val scannerFade:Boolean get()=from.scanner!=to.scanner
+    fun fractionFor(fromValue:Float,toValue:Float,p:Float)=fromValue+(toValue-fromValue)*p.coerceIn(0f,1f)
+    fun pageOffset(upper:Boolean,p:Float):Float = if(upper) (if(forward) 1f-p else p) else (if(forward) -p else p-1f)
+    fun pageAlpha(upper:Boolean,p:Float):Float = if(!upper) 1f else if(forward) p else 1f-p
+}
+internal class CampusMotionController(initial:CampusMotionScene) {
+    var settled by mutableStateOf(initial)
+        private set
+    var leg by mutableStateOf<CampusMotionLeg?>(null)
+        private set
+    val progress=Animatable(0f)
+    var gesturing by mutableStateOf(false)
+        private set
+    val busy:Boolean get()=leg!=null
+    val from:CampusMotionScene get()=leg?.from ?: settled
+    val to:CampusMotionScene get()=leg?.to ?: settled
+    val fraction:Float get()=if(leg==null) 1f else progress.value.coerceIn(0f,1f)
+    fun value(project:(CampusMotionScene)->Float):Float {
+        val a=project(from);val b=project(to)
+        return a+(b-a)*fraction
+    }
+    fun settingsOffset():Float {
+        val a=from.settings!=null; val b=to.settings!=null
+        return if(a==b) 0f else if(b) 1f-fraction else fraction
+    }
+    fun mainOffset():Float = -value { if(it.settings!=null) 1f else 0f }
+    private var generation=0
+    private var lastVelocity=0f
+    private suspend fun springTo(target:Float,initialVelocity:Float=lastVelocity) {
+        progress.animateTo(target,PageMotion.scalar(),initialVelocity=initialVelocity.coerceIn(-4f,4f)) {
+            lastVelocity=velocity
+        }
+    }
+
+    private suspend fun finish(target:CampusMotionScene) {
+        settled=target
+        leg=null
+        lastVelocity=0f
+        progress.snapTo(0f)
+    }
+
+    suspend fun moveTo(target:CampusMotionScene) {
+        val token=++generation
+        gesturing=false
+        val current=leg
+        if(current!=null) {
+            if(target==current.from) {
+                springTo(0f)
+                if(generation==token) finish(target)
+                return
+            }
+            // A third destination waits for the in-flight pair to reach its
+            // endpoint; do not discard visible layers mid-frame.
+            springTo(1f)
+            if(generation!=token) return
+            finish(current.to)
+        }
+        if(settled==target) return
+        if(settled.tab!=target.tab && settled.settings==null && target.settings==null &&
+            !settled.scanner && !target.scanner) {
+            finish(target)
+            return
+        }
+        progress.snapTo(0f)
+        leg=CampusMotionLeg(settled,target)
+        if(leg?.scannerFade==true) progress.animateTo(1f,PageMotion.scannerSpec()) { lastVelocity=velocity }
+        else springTo(1f,0f)
+        if(generation==token) finish(target)
+    }
+
+    suspend fun beginPreview(target:CampusMotionScene):Int? {
+        if(busy || settled==target) return null
+        val token=++generation
+        progress.snapTo(0f)
+        leg=CampusMotionLeg(settled,target)
+        gesturing=true
+        return token
+    }
+    suspend fun seek(token:Int,fraction:Float) {
+        if(token==generation && gesturing) progress.snapTo(fraction.coerceIn(0f,1f))
+    }
+    suspend fun complete(token:Int,velocity:Float,commit:()->Unit) {
+        if(token!=generation) return
+        val destination=leg?.to ?: return
+        gesturing=false
+        springTo(1f,velocity)
+        if(token==generation) {
+            finish(destination)
+            commit()
+        }
+    }
+    suspend fun cancel(token:Int,velocity:Float) {
+        if(token!=generation) return
+        val source=leg?.from ?: return
+        gesturing=false
+        springTo(0f,velocity)
+        if(token==generation) finish(source)
+    }
+}
+
+@OptIn(androidx.activity.ExperimentalActivityApi::class)
+@Composable internal fun CampusPredictiveBack(enabled:Boolean,motion:CampusMotionController,
+    target:CampusMotionScene?,commit:()->Unit) {
+    val latestTarget by rememberUpdatedState(target)
+    val latestCommit by rememberUpdatedState(commit)
+    PredictiveBackHandler(enabled=enabled) { events ->
+        val destination=latestTarget ?: return@PredictiveBackHandler
+        val token=motion.beginPreview(destination) ?: return@PredictiveBackHandler
+        var previous=0f
+        var previousTime=0L
+        var velocity=0f
+        try {
+            events.collect { event ->
+                val now=System.nanoTime()
+                if(previousTime>0L && now>previousTime) {
+                    velocity=((event.progress-previous)*1_000_000_000f/(now-previousTime)).coerceIn(-4f,4f)
+                }
+                previous=event.progress;previousTime=now
+                motion.seek(token,PageMotion.previewFraction(event.progress))
+            }
+            if(System.nanoTime()-previousTime>120_000_000L) velocity=0f
+            motion.complete(token,velocity) { latestCommit() }
+        } catch(cancelled:CancellationException) {
+            withContext(NonCancellable) { motion.cancel(token,velocity) }
+            throw cancelled
+        }
+    }
+}
+
+/** The two real destination compositions share one progress. Stable keys
+ * preserve the current screen on reversal; only one opaque lower page is drawn. */
+@Composable internal fun <T:Any> CampusMotionLayers(motion:CampusMotionController,
+    current:T,source:T?,destination:T?,modifier:Modifier=Modifier,content:@Composable (T)->Unit) {
+    val stateHolder=rememberSaveableStateHolder()
+    val a=source ?: destination ?: current
+    val b=destination ?: source ?: current
+    val moving=motion.leg!=null && a!=b
+    val forward=motion.leg?.forward ?: true
+    val pages=if(moving) listOf(a,b) else listOf(a)
+    Box(modifier.fillMaxSize()) {
+        pages.forEach { page ->
+            key(page) {
+                val upper=moving && (if(forward) page==b else page==a)
+                Box(Modifier.fillMaxSize().zIndex(if(upper) 1f else 0f)
+                    .graphicsLayer {
+                        val p=motion.fraction
+                        translationX=if(!moving) 0f else size.width*PageMotion.distance*(motion.leg?.pageOffset(upper,p) ?: 0f)
+                        alpha=if(!moving) 1f else motion.leg?.pageAlpha(upper,p) ?: 1f
+                    }.then(if(moving && page!=current) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    stateHolder.SaveableStateProvider(page.toString()) { content(page) }
+                }
+            }
+        }
+    }
+}
+
+internal class CampusRouteStack(initial:List<String>) {
+    var routes by mutableStateOf(initial)
+        private set
+    val page:CampusMainPage get()=CampusMainPage(routes.last(),routes.size)
+    val previous:CampusMainPage? get()=routes.getOrNull(routes.lastIndex-1)?.let { CampusMainPage(it,routes.size-1) }
+    fun navigate(route:String) { if(route!=routes.last()) routes=routes+route }
+    fun popBackStack():Boolean {
+        if(routes.size<=1) return false
+        routes=routes.dropLast(1)
+        return true
+    }
+    fun reset(root:String) { routes=listOf(root) }
+}
+@Composable internal fun rememberCampusRouteStack(root:String):CampusRouteStack =
+    rememberSaveable(root,saver=Saver<CampusRouteStack,ArrayList<String>>(save={ArrayList(it.routes)},restore={CampusRouteStack(it)})) {
+        CampusRouteStack(listOf(root))
+    }
+
+internal class CampusRouteGraph {
+    val pages=linkedMapOf<String, @Composable () -> Unit>()
+    fun campusPage(route:String,content:@Composable ()->Unit) { pages[route]=content }
+}
+
+@Composable internal fun CampusRouteHost(tab:String,stack:CampusRouteStack,motion:CampusMotionController,
+    graph:CampusRouteGraph.()->Unit) {
+    val pages=CampusRouteGraph().apply(graph).pages
+    val source=motion.from.takeIf { it.tab==tab }?.page
+    val destination=motion.to.takeIf { it.tab==tab }?.page
+    CampusMotionLayers(motion,stack.page,source,destination) { page ->
+        val body=pages[page.route] ?: pages.getValue(tab)
+        val scope=LocalScrollScope.current
+        CompositionLocalProvider(LocalScrollRoute provides "$scope/${page.route}") {
+            LocalPageFrame.current(page.route) { body() }
+        }
+    }
+}

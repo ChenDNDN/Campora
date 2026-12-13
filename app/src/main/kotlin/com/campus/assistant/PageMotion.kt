@@ -1,33 +1,20 @@
 package com.campus.assistant
 
-import androidx.compose.animation.*
-import kotlin.math.roundToInt
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
+import kotlin.math.roundToInt
 
+/** Shared timing policy; CampusMotionController owns the only route-progress animation. */
 internal object PageMotion {
-    const val distance=.15f
+    const val distance=.10f
+    const val stiffness=400f
+    const val damping=1f
+    const val settleThreshold=.01f
     fun offset(width:Int,positive:Boolean)= (width*distance).roundToInt() * if(positive) 1 else -1
-    const val exitMs=130
-    const val enterMs=190
-
-    fun enter(forward:Boolean=true) =
-        slideInHorizontally(tween(enterMs,delayMillis=exitMs)) { offset(it,forward) } +
-            fadeIn(tween(enterMs,delayMillis=exitMs))
-
-    fun exit(forward:Boolean=true) =
-        slideOutHorizontally(tween(exitMs)) { offset(it,!forward) } +
-            fadeOut(tween(exitMs))
-
-    @Composable fun visibility(visible:Boolean):State<Float> =
-        androidx.compose.animation.core.animateFloatAsState(
-            targetValue=if(visible) 1f else 0f,
-            animationSpec=if(visible) tween(enterMs,delayMillis=exitMs) else tween(exitMs),
-            label="page visibility"
-        )
+    fun scalar()=spring<Float>(dampingRatio=damping,stiffness=stiffness,visibilityThreshold=settleThreshold)
+    fun scannerSpec()=tween<Float>(220,easing=FastOutSlowInEasing)
+    fun previewFraction(progress:Float)=progress.coerceIn(0f,1f)
 }
 
-// Each destination owns its sampled content and header backdrop/title only.
-// Shared top button slots and bottom navigation are independent overlays.
 internal typealias PageFrame = @Composable (String, @Composable () -> Unit) -> Unit
 internal val LocalPageFrame=staticCompositionLocalOf<PageFrame> { { _, content -> content() } }

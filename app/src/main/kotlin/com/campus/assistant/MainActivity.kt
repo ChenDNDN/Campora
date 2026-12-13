@@ -31,7 +31,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.animation.core.animate
@@ -83,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.*
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -92,6 +90,7 @@ import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
+    private var frameMonitor:androidx.metrics.performance.JankStats?=null
     private fun handleSchoolLink(value:Intent?) {
         value?.data?.let { campusVm.acceptSchoolCallback(it) }
         if(value?.action==reminderAction) {
@@ -110,6 +109,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Local debug-only aggregate; no frame telemetry or user data leaves the device.
+        if(BuildConfig.DEBUG) {
+            var frames=0
+            var janky=0
+            var maxUiNanos=0L
+            frameMonitor=androidx.metrics.performance.JankStats.createAndTrack(window) { frame ->
+                frames++
+                if(frame.isJank) janky++
+                maxUiNanos=maxOf(maxUiNanos,frame.frameDurationUiNanos)
+                if(frames==120) {
+                    android.util.Log.d("CampusMotion","frames=$frames janky=$janky maxUiMs="+(maxUiNanos/1_000_000.0))
+                    frames=0;janky=0;maxUiNanos=0L
+                }
+            }
+        }
         handleSchoolLink(intent)
         // Hold the first real frame until the saved theme and initial system insets
         // have both arrived. Do not draw a transient default theme/layout.
@@ -163,6 +177,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        frameMonitor?.isTrackingEnabled=true
         campusVm.schoolForeground(true)
         campusVm.reminders.refresh()
         campusVm.qqAccount.foreground()
@@ -173,6 +188,7 @@ class MainActivity : ComponentActivity() {
         campusVm.qqAccount.onActivityResult(requestCode,resultCode,data)
     }
     override fun onPause() {
+        frameMonitor?.isTrackingEnabled=false
         campusVm.schoolForeground(false)
         super.onPause()
     }
@@ -242,13 +258,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
-    val homeNav=rememberNavController()
-    val scheduleNav=rememberNavController()
-    val moreNav=rememberNavController()
-    val myNav=rememberNavController()
+    val homeNav=rememberCampusRouteStack("home")
+    val scheduleNav=rememberCampusRouteStack("schedule")
+    val moreNav=rememberCampusRouteStack("services")
+    val myNav=rememberCampusRouteStack("my")
     val nav=when(activeTab) { "schedule"->scheduleNav; "services"->moreNav; "my"->myNav; else->homeNav }
-    val entry=key(activeTab) { nav.currentBackStackEntryAsState().value }
-    val route=entry?.destination?.route ?: activeTab
+    val route=nav.page.route
     val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
     val dailyPager=key(dailyVisit) { rememberPagerState(initialPage=0,pageCount={dailyDestinations.size}) }
@@ -260,15 +275,15 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var drawerProgress by remember { mutableFloatStateOf(if(drawerOpen) 1f else 0f) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsTarget by rememberSaveable { mutableStateOf("") }
-    val settingsVisibility=remember { MutableTransitionState(settingsOpen) }
-    settingsVisibility.targetState=settingsOpen
-    val settingsShowing=settingsOpen
+    var settingsStack by rememberSaveable { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(settingsTarget))) }
     var scannerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsHeader by remember { mutableStateOf<SettingsHeaderBinding?>(null) }
     var scannerCameraVisible by remember { mutableStateOf(false) }
-    val scannerVisibility=remember { MutableTransitionState(scannerOpen) }
-    scannerVisibility.targetState=scannerOpen
-    val scannerShowing=scannerOpen || scannerVisibility.currentState || !scannerVisibility.isIdle
+    val scene=CampusMotionScene(activeTab,nav.page,settingsStack.toList().takeIf { settingsOpen },scannerOpen)
+    val motion=remember { CampusMotionController(scene) }
+    LaunchedEffect(scene) { motion.moveTo(scene) }
+    val settingsShowing=motion.from.settings!=null || motion.to.settings!=null
+    val scannerShowing=motion.from.scanner || motion.to.scanner
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
     fun settleDrawer(open:Boolean) {
         if(!open && !drawerOpen && drawerProgress==0f) return
@@ -328,6 +343,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         if(managementSection!=null) {
             settleDrawer(false)
             settingsTarget=managementSection
+            settingsStack=ArrayList(PersonalManagementNavigation.initialStack(managementSection))
             focusManager.clearFocus()
             keyboard?.hide()
             settingsOpen=true
@@ -353,7 +369,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         focusManager.clearFocus(force=true)
         keyboard?.hide()
         if(key=="schedule") {
-            scheduleNav.popBackStack("schedule",inclusive=false)
+            scheduleNav.reset("schedule")
             dailyPager.requestScrollToPage(0)
         }
         activeTab=key
@@ -365,10 +381,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
     var scopeGeneration by remember { mutableIntStateOf(0) }
     fun resetBusinessStacks() {
-        homeNav.popBackStack("home",inclusive=false)
-        scheduleNav.popBackStack("schedule",inclusive=false)
-        moreNav.popBackStack("services",inclusive=false)
-        myNav.popBackStack("my",inclusive=false)
+        homeNav.reset("home")
+        scheduleNav.reset("schedule")
+        moreNav.reset("services")
+        myNav.reset("my")
         vm.pageScrollMemory.clear()
         scopeGeneration++
         dailyVisit++
@@ -425,10 +441,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
         val tapFeedback=rememberCampusTapFeedback()
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
-            val mainVisibility=PageMotion.visibility(!settingsOpen)
             Box(Modifier.fillMaxSize().graphicsLayer {
-                alpha=mainVisibility.value
-                translationX=-size.width*(1f-alpha)*PageMotion.distance
+                alpha=if(motion.from.settings!=null && motion.to.settings!=null) 0f else 1f
+                translationX=size.width*PageMotion.distance*motion.mainOffset()
             }) {
             // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
@@ -457,7 +472,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     val statusTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                     val topGuard=statusTop+MainChromeMetrics.topSolidExtraDp.dp
                     val navBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                    val classicRoot=mainChrome && !glassMode
+                    val bottomShowing=motion.from.bottom || motion.to.bottom
+                    val classicRoot=bottomShowing && !glassMode
                     val bottomBlur=navBottom+MainChromeMetrics.classicBottomBlurDp.dp
                     val bottomGuard=navBottom+MainChromeMetrics.classicBottomSolidDp.dp
                     CampusPageLayers(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),glassNavigation=glassMode,sampled={
@@ -467,14 +483,14 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     modifier=Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
                     content={
                         tabs.forEach { (tab,controller) ->
-                            key(tab) {
+                            key(tab,scopeGeneration) {
                                 val frame:PageFrame={ destination,body ->
                                     val root=CampusNavigationPolicy.showsMainChrome(tab,destination)
                                     val daily=root && tab=="schedule"
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
                                     val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                                     Box(Modifier.fillMaxSize()) {
-                                        Box(Modifier.fillMaxSize()
+                                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                                             .spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
                                             bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
                                             CompositionLocalProvider(LocalPageTop provides topSpace,
@@ -491,10 +507,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     }
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
-                                    NavHost(navController=controller,startDestination=tab,
-                                        modifier=Modifier.fillMaxSize(),
-                                        enterTransition={PageMotion.enter()},exitTransition={PageMotion.exit()},
-                                        popEnterTransition={PageMotion.enter(false)},popExitTransition={PageMotion.exit(false)}) {
+                                    CampusRouteHost(tab,controller,motion) {
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
                     campusPage("schedule") {
                         key(dailyVisit) {
@@ -546,10 +559,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                 }
                     },overlay={
-                    if(classicRoot) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    if(classicRoot && !motion.busy) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .imePadding().height(bottomGuard).blockChromeTouches())
-                    if(mainChrome) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    if(bottomShowing) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
+                            alpha=motion.value { if(it.bottom) 1f else 0f }
+                            translationX=-size.width*PageMotion.distance*motion.mainOffset()
+                        }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)
                                 else if(key=="schedule") dailyPager.requestScrollToPage(0)
@@ -586,46 +602,54 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     onClick(label="关闭侧栏") { settleLatest(false);true }
                 })
             }
-            // Register after NavHost, so system back closes the drawer before navigation.
-            // Inactive hosts stay composed but must never handle system back.
-            BackHandler(enabled=!settingsShowing && !scannerShowing && !drawerVisible) {
-                if(nav.previousBackStackEntry!=null) nav.popBackStack()
-                else CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
+            fun commitBack() {
+                when {
+                    scannerOpen -> scannerOpen=false
+                    settingsOpen -> settingsHeader?.back?.invoke() ?: exitSettings()
+                    nav.previous!=null -> nav.popBackStack()
+                    else -> CampusNavigationPolicy.backTab(activeTab)?.let { switchTab(it) } ?: activity?.moveTaskToBack(true)
+                }
             }
-            BackHandler(enabled=drawerVisible && !settingsShowing && !scannerShowing) { settleDrawer(false) }
-            BackHandler(enabled=scannerShowing) { scannerOpen=false }
-            AnimatedVisibility(visibleState=settingsVisibility,modifier=Modifier.fillMaxSize(),
-                enter=PageMotion.enter(),exit=PageMotion.exit(false)) {
-                // The opaque backing must never be inset by an animating IME.
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
+            val previousScene=scene.back(nav.previous)
+            val canPreview=previousScene!=null && !drawerVisible && (!motion.busy || motion.gesturing) &&
+                (!settingsOpen || scannerOpen || settingsHeader?.canPreviewBack==true)
+            BackHandler(enabled=!drawerVisible && !canPreview && !motion.gesturing) { commitBack() }
+            BackHandler(enabled=drawerVisible && !settingsOpen && !scannerOpen) { settleDrawer(false) }
+            CampusPredictiveBack(canPreview,motion,previousScene) { commitBack() }
+            if(settingsShowing) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha=motion.value { if(it.settings!=null) 1f else 0f }
+                    translationX=size.width*PageMotion.distance*motion.settingsOffset()
+                }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
                     NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,active=settingsOpen && !scannerShowing,initialSection=settingsTarget,
+                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,
+                        active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
+                        sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
                         onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})
                 }
             }
-                if(scannerShowing) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
-                AnimatedVisibility(visibleState=scannerVisibility,modifier=Modifier.fillMaxSize(),
-                    enter=fadeIn(tween(220,easing=FastOutSlowInEasing)),
-                    exit=fadeOut(tween(220,easing=FastOutSlowInEasing))) {
+            if(scannerShowing) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha=motion.value { if(it.scanner) 1f else 0f }
+                }) {
                     CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,
                         onHeaderCameraVisible={scannerCameraVisible=it})
                 }
-                val headerScene=CampusHeaderScene.resolve(mainChrome,settingsOpen,
-                    settingsHeader?.section ?: settingsTarget,scannerOpen)
-                CampusFixedHeader(scene=headerScene,settings=settingsHeader,
-                    cameraVisible=scannerOpen && scannerCameraVisible,
-                    drawerProgress={drawerProgress},drawerVisible=drawerVisible && !settingsOpen && !scannerOpen,
-                    onLeft={
-                        when {
-                            scannerOpen -> scannerOpen=false
-                            settingsOpen -> settingsHeader?.back?.invoke() ?: exitSettings()
-                            mainChrome -> settleDrawer(true)
-                            else -> nav.popBackStack()
-                        }
-                    },onGo=goLatest)
+            }
+            // The real previous page is visible but cannot receive touches during a preview.
+            if(motion.busy || motion.settled!=scene) Box(Modifier.fillMaxSize().blockChromeTouches().clearAndSetSemantics { })
+            CampusFixedHeader(scene=scene.header,motion=motion,settings=settingsHeader,
+                cameraVisible=scannerCameraVisible,
+                drawerProgress={drawerProgress},drawerVisible=drawerVisible && !settingsOpen && !scannerOpen,
+                onLeft={
+                    if(!motion.gesturing) {
+                        if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
+                        else commitBack()
+                    }
+                },onGo=goLatest)
         }
         sheetCourseId?.let { id ->
             key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }

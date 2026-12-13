@@ -1,19 +1,12 @@
 package com.campus.assistant
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.onFocusChanged
@@ -70,30 +63,31 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
-    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
+    importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
+    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
     val currentlyActive by rememberUpdatedState(active)
     val latestSchoolRemoved by rememberUpdatedState(onSchoolRemoved)
-    var sectionStack by rememberSaveable(initialSection) { mutableStateOf(ArrayList(PersonalManagementNavigation.initialStack(initialSection))) }
+    val changeStack by rememberUpdatedState(onSectionStackChange)
     // Older saved navigation state may still refer to the removed campus subpage.
     LaunchedEffect(Unit) {
         if(sectionStack.any { it=="学校统一身份认证" || it=="实时教务查询" }) {
             val migrated=sectionStack.map { when(it) { "学校统一身份认证"->"统一身份认证"; "实时教务查询"->"教务查询";else->it } }
-            sectionStack=ArrayList(if(migrated.getOrNull(1)=="统一身份认证") listOf("","学校")+migrated.drop(1) else migrated)
+            changeStack(if(migrated.getOrNull(1)=="统一身份认证") listOf("","学校")+migrated.drop(1) else migrated)
         }
-        if(sectionStack.any { it=="隐私说明" }) sectionStack=ArrayList(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
-        if(sectionStack.lastOrNull()=="常用校区") sectionStack=ArrayList(sectionStack.dropLast(1).ifEmpty { listOf("学校") })
+        if(sectionStack.any { it=="隐私说明" }) changeStack(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
+        if(sectionStack.lastOrNull()=="常用校区") changeStack(sectionStack.dropLast(1).ifEmpty { listOf("学校") })
         if(schoolFlow) {
             val restored=sectionStack.filter(PersonalManagementNavigation::isSchoolPage)
-            sectionStack=ArrayList(restored.ifEmpty { PersonalManagementNavigation.initialStack(initialSection) })
+            changeStack(restored.ifEmpty { PersonalManagementNavigation.initialStack(initialSection) })
         } else if(initialSection=="账户") {
             // The personal header opens a standalone account flow and returns to My.
-            sectionStack=ArrayList(sectionStack.filter { it=="账户" || it=="隐私政策" }.ifEmpty { listOf("账户") })
+            changeStack(sectionStack.filter { it=="账户" || it=="隐私政策" }.ifEmpty { listOf("账户") })
         } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
             // A restored legacy Settings stack must not expose the removed school entry.
-            sectionStack=arrayListOf("")
+            changeStack(listOf(""))
         }
     }
     val section=sectionStack.last()
@@ -125,7 +119,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         val waitForIme=imeMovingOrVisible || searching
         focusManager.clearFocus(force=true)
         keyboard?.hide()
-        if(waitForIme) pendingStack=value else sectionStack=ArrayList(value)
+        if(waitForIme) pendingStack=value else changeStack(value)
     }
     fun openSection(value:String) {
         if(section!=value) requestStack(sectionStack+value)
@@ -173,7 +167,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             // Wait through a settled frame so the outgoing page is not resized mid-transition.
             withFrameNanos { }
             if(searching) finishSearchClose()
-            pendingStack?.let { sectionStack=ArrayList(it) }
+            pendingStack?.let { changeStack(it) }
             pendingStack=null
             if(pendingInfoMenu) infoMenu.targetState=true
             pendingInfoMenu=false
@@ -205,7 +199,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             focusManager.clearFocus(force=true)
             keyboard?.hide()
             if(searching) finishSearchClose()
-            sectionStack=ArrayList(sectionStack.dropLast(1))
+            changeStack(sectionStack.dropLast(1))
         } else {
             focusManager.clearFocus(force=true)
             keyboard?.hide()
@@ -213,15 +207,16 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             onBack()
         }
     }
-    BackHandler(enabled=active) { back() }
+    val canPreviewBack=!searching && !infoMenu.targetState && !imeMovingOrVisible && pendingStack==null && !pendingInfoMenu
+    BackHandler(enabled=active && !canPreviewBack && !motion.gesturing) { back() }
     // The root owns the actual button slots. Keep their callbacks current without
     // publishing a fresh lambda object on every recomposition.
     val latestHeaderBack by rememberUpdatedState<()->Unit>({back()})
     val latestHeaderInfo by rememberUpdatedState<()->Unit>({openInfoMenu()})
     val latestHeaderSection by rememberUpdatedState<(String)->Unit>({openSection(it)})
     val latestHeaderOpen by rememberUpdatedState(open)
-    val headerBinding=remember(section,infoMenu) {
-        SettingsHeaderBinding(section,infoMenu,{latestHeaderBack()},{latestHeaderInfo()},
+    val headerBinding=remember(section,infoMenu,canPreviewBack) {
+        SettingsHeaderBinding(section,infoMenu,canPreviewBack,{latestHeaderBack()},{latestHeaderInfo()},
             {latestHeaderSection(it)},{latestHeaderOpen(it)})
     }
     SideEffect { if(active) onHeaderBinding(headerBinding) }
@@ -274,7 +269,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         })
     }
     val campusLabel=if(!hasSchool) "请先选择学校" else availableCampuses.firstOrNull { it.first==schoolCampus }?.second ?: "未选择"
-    // Keep drafts above AnimatedContent, only in this settings composition.
+    // Keep drafts above the shared motion layers, only in this settings composition.
     // Each school's credentials are isolated; never use rememberSaveable for passwords.
     val loginDrafts=remember { mutableMapOf<String,SchoolLoginDraft>() }
     val loginDraft=remember(selectedSchool.id) { loginDrafts.getOrPut(selectedSchool.id) { SchoolLoginDraft() } }
@@ -323,14 +318,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         else -> openProgress
     }.coerceIn(0f,1f)
     Box(Modifier.fillMaxSize().background(bg)) {
-        AnimatedContent(targetState=sectionStack.toList(),modifier=Modifier.fillMaxSize(),
-            transitionSpec={
-                val forward=targetState.size>initialState.size ||
-                    (initialState.last()=="选择学校" && targetState.last()=="学校")
-                val incoming=PageMotion.enter(forward)
-                val outgoing=PageMotion.exit(forward)
-                (incoming togetherWith outgoing).using(SizeTransform(clip=true))
-            },label="settings page") { stack ->
+        CampusMotionLayers(motion,sectionStack.toList(),motion.from.settings,motion.to.settings) { stack ->
         val pageSection=stack.last()
         val schoolPicker=pageSection=="选择学校" || pageSection=="切换学校"
         val errorPicker=pageSection=="认证错误码说明"
