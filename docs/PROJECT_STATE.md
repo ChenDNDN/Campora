@@ -1,3 +1,7 @@
+# 1.2.4 / 61 候选
+
+[PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与旧备份格式不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。
+
 # 1.0.33 Glasmio theme migration candidate
 
 - Actual Glasmio 0.1.6 upstream, source reference 8cd9a9416a3a57dad41dc43f5d4c4137d9006e13. Replaces custom Haze/AGSL bottom bar, deletes GlassMotion/GlassAgslLens/LiquidGlassBottomNav and their tests. Classic UI remains selectable. Theme labels: 经典 / Liquid Glass. Appearance (system/light/dark) remains independent.

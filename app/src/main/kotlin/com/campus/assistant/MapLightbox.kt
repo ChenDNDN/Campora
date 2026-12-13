@@ -38,16 +38,16 @@ private data class MapRegion(val bounds:Rect,val image:ImageBitmap)
         var viewport by remember { mutableStateOf(IntSize.Zero) }
         var dimensions by remember(asset) { mutableStateOf(IntSize.Zero) }
         var overview by remember(asset) { mutableStateOf<ImageBitmap?>(null) }
-        var detail by remember(asset) { mutableStateOf<MapRegion?>(null) }
+        var details by remember(asset) { mutableStateOf(emptyList<MapRegion>()) }
         var failed by remember(asset) { mutableStateOf(false) }
         var zoom by remember(asset) { mutableFloatStateOf(1f) }
         var pan by remember(asset) { mutableStateOf(Offset.Zero) }
         val fit=if(dimensions.width==0 || viewport.width==0 || viewport.height==0) 1f else
             minOf(viewport.width.toFloat()/dimensions.width,viewport.height.toFloat()/dimensions.height)
-        val center=Offset(viewport.width/2f,viewport.height/2f)
+        val viewportCenter=Offset(viewport.width/2f,viewport.height/2f)
         fun transform(focus:Offset,delta:Offset,factor:Float) {
             val next=(zoom*factor).coerceIn(1f,maxOf(6f,2f/fit))
-            val position=focus-center+(pan+center-focus)*(next/zoom)+delta
+            val position=focus-viewportCenter+(pan+viewportCenter-focus)*(next/zoom)+delta
             val x=((dimensions.width*fit*next-viewport.width)/2).coerceAtLeast(0f)
             val y=((dimensions.height*fit*next-viewport.height)/2).coerceAtLeast(0f)
             pan=Offset(position.x.coerceIn(-x,x),position.y.coerceIn(-y,y))
@@ -70,7 +70,7 @@ private data class MapRegion(val bounds:Rect,val image:ImageBitmap)
                     snapshotFlow { Triple(viewport,zoom,pan) }.collectLatest { (screen,magnification,offset) ->
                         if(screen.width==0 || screen.height==0) return@collectLatest
                         val scale=minOf(screen.width.toFloat()/w,screen.height.toFloat()/h)*magnification
-                        if(scale<=.5f) { detail=null; return@collectLatest }
+                        if(scale<=.5f) { details=emptyList(); return@collectLatest }
                         delay(65)
                         val cx=w/2f-offset.x/scale
                         val cy=h/2f-offset.y/scale
@@ -78,10 +78,20 @@ private data class MapRegion(val bounds:Rect,val image:ImageBitmap)
                         val dy=screen.height/(2*scale)
                         val bounds=Rect((cx-dx).toInt().coerceAtLeast(0),(cy-dy).toInt().coerceAtLeast(0),
                             ceil(cx+dx).toInt().coerceAtMost(w),ceil(cy+dy).toInt().coerceAtMost(h))
-                        val bitmap=withContext(Dispatchers.IO) {
-                            requireNotNull(decoder.decodeRegion(bounds,null)).asImageBitmap()
+                        // Split large viewports too. A 4128 px asset can exceed a
+                        // device's texture limit even when only its visible area is decoded.
+                        details=withContext(Dispatchers.IO) {
+                            buildList {
+                                for(y in bounds.top until bounds.bottom step 2048) {
+                                    for(x in bounds.left until bounds.right step 2048) {
+                                        ensureActive()
+                                        val region=Rect(x,y,minOf(x+2048,bounds.right),minOf(y+2048,bounds.bottom))
+                                        val pixels=requireNotNull(decoder.decodeRegion(region,null))
+                                        add(MapRegion(region,pixels.asImageBitmap()))
+                                    }
+                                }
+                            }
                         }
-                        detail=MapRegion(bounds,bitmap)
                     }
                 } finally { decoder.recycle() }
             } catch(e:CancellationException) { throw e }
@@ -94,18 +104,18 @@ private data class MapRegion(val bounds:Rect,val image:ImageBitmap)
                 }.pointerInput(dimensions,viewport) {
                     detectTapGestures(onDoubleTap={ transform(it,Offset.Zero,if(zoom>1f) 1f/zoom else maxOf(2f,1f/fit)) },
                         onTap={ point ->
-                            val relative=point-center-pan
+                            val relative=point-viewportCenter-pan
                             if(kotlin.math.abs(relative.x)>dimensions.width*fit*zoom/2 ||
                                 kotlin.math.abs(relative.y)>dimensions.height*fit*zoom/2) close()
                         })
                 }) {
                 val scale=fit*zoom
                 withTransform({
-                    translate(center.x+pan.x-dimensions.width*scale/2,center.y+pan.y-dimensions.height*scale/2)
+                    translate(viewportCenter.x+pan.x-dimensions.width*scale/2,viewportCenter.y+pan.y-dimensions.height*scale/2)
                     scale(scale,scale,Offset.Zero)
                 }) {
                     overview?.let { drawImage(it,dstSize=dimensions) }
-                    detail?.let { drawImage(it.image,Offset(it.bounds.left.toFloat(),it.bounds.top.toFloat())) }
+                    details.forEach { drawImage(it.image,Offset(it.bounds.left.toFloat(),it.bounds.top.toFloat())) }
                 }
             }
             if(failed) Text("地图加载失败",Modifier.align(Alignment.Center),color=Color.White)
