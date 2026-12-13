@@ -150,7 +150,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFloatingHeader(onMenu:()->Unit,onGo:(String)->Unit,
-    headerHeight:Dp=78.dp,centerContent:@Composable ()->Unit={}) {
+    headerHeight:Dp=78.dp,drawerProgress:()->Float={0f},centerContent:@Composable ()->Unit={}) {
     val pill=if(LocalCampusDark.current) CampusPalette.darkControl else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=1f)
     val menuState=remember { MutableTransitionState(false) }
     Box(Modifier.fillMaxWidth().background(mainHeaderBrush(headerHeight)).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(headerHeight).padding(horizontal=16.dp,vertical=10.dp)) {
@@ -160,10 +160,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
         Box(Modifier.align(Alignment.TopStart).headerDisc(pill,onMenu)
             .semantics{contentDescription="打开导航"},contentAlignment=Alignment.Center) {
             val color=MaterialTheme.colorScheme.onSurface
-            Canvas(Modifier.size(24.dp)) {
-                drawLine(color,Offset(size.width*0.14f,size.height*0.32f),Offset(size.width*0.86f,size.height*0.32f),2.dp.toPx(),StrokeCap.Round)
-                drawLine(color,Offset(size.width*0.14f,size.height*0.65f),Offset(size.width*0.59f,size.height*0.65f),2.dp.toPx(),StrokeCap.Round)
-            }
+            CampusMorphIcon(CampusMorphPair.MenuClose,drawerProgress,color,Modifier.size(24.dp))
         }
         Box(Modifier.align(Alignment.TopEnd)) {
             val expanded=menuState.targetState
@@ -171,13 +168,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
                 .semantics { contentDescription=if(expanded) "收起快捷操作" else "展开快捷操作" },
                 contentAlignment=Alignment.Center) {
                 val ink=MaterialTheme.colorScheme.onSurface
-                val vertical by androidx.compose.animation.core.animateFloatAsState(
-                    if(expanded) 0f else 1f,tween(150),label="quick actions toggle")
-                Canvas(Modifier.size(26.dp)) {
-                    val arm=size.width*7f/24f
-                    drawLine(ink,center-Offset(arm,0f),center+Offset(arm,0f),2.dp.toPx())
-                    if(vertical>0f) drawLine(ink,center-Offset(0f,arm*vertical),center+Offset(0f,arm*vertical),2.dp.toPx())
-                }
+                CampusAnimatedMorphIcon(CampusMorphPair.PlusMinus,expanded,ink,Modifier.size(26.dp))
             }
             CampusOverflowMenu(menuState,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
                 FloatingMenuRow("扫一扫",scanGlyph,MaterialTheme.colorScheme.onSurface,first=true) {

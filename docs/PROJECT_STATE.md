@@ -1,5 +1,7 @@
 # 1.2.11 / 68
 
+PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真机通过。
+
 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25) 跟踪深色 Liquid Glass 底栏 accent 提亮。CI、签名及真机验收待确认。
 
 # 1.2.10 / 67

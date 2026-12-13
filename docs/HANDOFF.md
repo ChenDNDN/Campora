@@ -1,5 +1,7 @@
 # 1.2.11 / 68
 
+同一 PR #26 追加 CampusMorph.kt：四组原生路径形变；原生动画与手势进度绑定。新增几何测试，CI 以最新提交为准，真机与 120Hz 实测待验证。
+
 分支 `chatgpt/glass-accent-1.2.11` 基于 `a43b846`。独立底栏玻璃 accent，深色纯白、浅色纯黑；其他图标及文本不改。CI 及正式签名以 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25) 关联 PR 与 Actions 为准，真机未验证。
 
 # 1.2.10 / 67

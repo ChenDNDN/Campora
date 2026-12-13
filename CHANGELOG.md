@@ -1,5 +1,7 @@
 # 1.2.11 (versionCode 68)
 
+- 新增 Campus Morph 原生固定配对形变：侧栏菜单与关闭、快捷加减号、设置搜索关闭、选项展开/折叠。基于同拓扑三次 Bézier 插值及 Compose 弹簧；手势/IME 共用原进度。未引入 Morphicons JS 或修改 Glasmio 底栏透镜。
+
 - 深色 Liquid Glass 底栏透镜 accent 提亮为 #FFFFFF，未选中仍为 #A8A8A8；浅色、经典及日常子标签保持原色。保留透镜采样与动画。
 - 新增配色隔离回归测试。CI、正式签名与真机验收见 [Issue #25](https://github.com/ChenDNDN/campus-assistant/issues/25)。
 

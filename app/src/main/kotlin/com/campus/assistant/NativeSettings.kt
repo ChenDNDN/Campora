@@ -797,7 +797,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         scaleY=0.85f+0.15f*searchExpansion
                     }.clip(CircleShape).background(floatingPanel).border(1.dp,outline,CircleShape)
                     .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Close,"收起键盘",tint=ink,modifier=Modifier.size(28.dp))
+                    CampusMorphIcon(CampusMorphPair.SearchClose,{searchExpansion},ink,Modifier.size(28.dp),"收起键盘")
                 }
             }
         }
@@ -868,8 +868,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val selectable=enabled && options.isNotEmpty()
     val menu=remember { MutableTransitionState(false) }
     LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
-    val angle by animateFloatAsState(if(menu.targetState) 180f else 0f,
-        animationSpec=tween(180,easing=FastOutSlowInEasing),label="choice chevron")
     val triggerSource=rememberCampusPressSource()
     val triggerPressed by triggerSource.collectIsPressedAsState()
     val shade=(if(LocalCampusDark.current) Color.White else Color.Black).copy(alpha=.10f)
@@ -883,8 +881,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             Text(options.firstOrNull { it.first==selected }?.second ?: emptyLabel,
                 fontSize=14.sp,color=muted)
             Spacer(Modifier.width(7.dp))
-            Icon(Icons.Default.KeyboardArrowDown,if(menu.targetState) "收起" else "展开",
-                tint=muted,modifier=Modifier.size(20.dp).graphicsLayer { rotationZ=angle })
+            CampusAnimatedMorphIcon(CampusMorphPair.ChevronFlip,menu.targetState,muted,Modifier.size(20.dp),
+                if(menu.targetState) "收起" else "展开")
         }
         CampusOverflowMenu(menu,belowTrigger=true,menuWidth=196.dp) {
             Column(Modifier.fillMaxWidth()) {
