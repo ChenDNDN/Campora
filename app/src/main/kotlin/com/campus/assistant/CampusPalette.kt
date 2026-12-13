@@ -14,6 +14,8 @@ internal object CampusPalette {
     val darkInactiveGlyph=Color(0xFFBFBFBF)
     val darkOutline=Color(0xFF363636)
     val lightSelected=Color(0xFFF4F4F4)
+    // Bottom glass lens accent is independent of general text and daily tabs.
+    fun glassNavigationAccent(dark:Boolean):Color = if(dark) Color.White else Color.Black
     fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
         if(glass) {
             if(selected) (if(dark) darkInk else Color.Black)

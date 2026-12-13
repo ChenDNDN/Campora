@@ -480,7 +480,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         }
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
                                         if(root && tab==activeTab) CampusFloatingHeader(onMenu={settleDrawer(true)},onGo=goLatest,
-                                            headerHeight=headerHeight,centerContent={
+                                            headerHeight=headerHeight,drawerProgress={drawerProgress},centerContent={
                                                 if(daily) {
                                                     DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
                                                         scope.launch { dailyPager.animateScrollToPage(page) }

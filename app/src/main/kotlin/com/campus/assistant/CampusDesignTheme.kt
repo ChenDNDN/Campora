@@ -82,7 +82,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     // collapse accent to content or recolor a glyph based on route.
     val navigationColors=colors.copy(
         content=CampusPalette.tabInk(colors.isDark,false,true,MaterialTheme.colorScheme.onSurface),
-        accent=CampusPalette.tabInk(colors.isDark,true,true,MaterialTheme.colorScheme.onSurface)
+        accent=CampusPalette.glassNavigationAccent(colors.isDark)
     )
     // The scanner hides system bars. Keep the home glass controls anchored during its fade.
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(horizontal=20.dp,vertical=8.dp),

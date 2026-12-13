@@ -6,6 +6,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CampusPaletteTest {
+    @Test fun glassNavigationAccentIsIndependent() {
+        val p=CampusPalette
+        assertEquals(Color.White,p.glassNavigationAccent(true))
+        assertEquals(Color.Black,p.glassNavigationAccent(false))
+        assertEquals(Color(0xFFA8A8A8),p.tabInk(true,false,true,p.darkInk))
+        assertEquals(Color(0xFF66666B),p.tabInk(false,false,true,Color.Black))
+        assertEquals(p.darkInk,p.tabInk(true,true,true,p.darkInk))
+        assertEquals(p.darkInk,p.tabInk(true,true,false,p.darkInk))
+        assertEquals(p.darkInactiveGlyph,p.tabInk(true,false,false,p.darkInk))
+    }
     @Test fun graphiteRolesAndSelection() {
         val p=CampusPalette
         assertEquals(Color(0xFF181818),p.darkBackground)
