@@ -13,13 +13,13 @@
 在 Android Studio 自带 JBR 的 PowerShell 中运行。请将密钥保存在安全位置，密码只由所有者保管：
 
 ```powershell
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -storetype JKS -alias Campora -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500 -dname "CN=Campora, OU=Development, O=Campora, L=Beijing, ST=Beijing, C=CN"
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -storetype JKS -alias campora -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500 -dname "CN=Campora, OU=Development, O=Campora, L=Beijing, ST=Beijing, C=CN"
 ```
 
 检查证书：
 
 ```powershell
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -alias Campora
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -alias campora
 ```
 
 从输出中记录 SHA-256 与 MD5 指纹。不要把 JKS、私钥或密码上传到聊天、仓库或 Issue。
@@ -27,7 +27,7 @@
 ## 已生成的 Campora 证书（公开指纹）
 
 - 文件：`campora-release.jks`
-- Alias：`Campora`；Entry type：`PrivateKeyEntry`
+- Alias：`campora`；Entry type：`PrivateKeyEntry`
 - MD5：`8E778710CE00A4D606AC87D13274001D`
 - SHA-256：`25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`
 - RSA 4096 / SHA256withRSA；CN=Campora、O=Campora。
@@ -39,7 +39,7 @@
 
 - CAMPUS_KEYSTORE_BASE64：新 JKS 的 Base64 内容
 - CAMPUS_KEYSTORE_PASSWORD：密钥库密码
-- CAMPUS_KEY_ALIAS：Campora
+- CAMPUS_KEY_ALIAS：campora
 - CAMPUS_KEY_PASSWORD：私钥密码
 - CAMPUS_SIGNING_CERT_SHA256：新证书 SHA-256
 - CAMPUS_SIGNING_CERT_MD5：新证书 MD5（供 QQ 互联指纹校验）
