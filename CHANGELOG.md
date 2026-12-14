@@ -1,3 +1,8 @@
+# 1.2.17 (versionCode 74)
+
+- 按旧版图标主体的视觉面积校准桌面图标：深色、浅色及单色 Adaptive Icon 前景统一按中心等比放大约 8.4%，设置页图标预览同步调整；保留原始路径、颜色、中心位置与图形比例，并控制在 Android Adaptive Icon 安全显示区域内。
+- 版本号递增至 1.2.17 / versionCode 74；应用包名、固定签名与其他功能保持不变。
+
 # 1.2.16 (versionCode 73)
 
 - Campora 身份彻底统一：Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包均为 `cn.campora.app`，所有 Kotlin 文件迁移至 `cn/campora/app` 目录；工程名、桌面显示名、关于页和法律文案同步更名。
