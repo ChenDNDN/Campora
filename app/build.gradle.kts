@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.campus.assistant"
+    namespace = "cn.campora.app"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "cn.campora.app"

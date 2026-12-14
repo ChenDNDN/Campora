@@ -2,7 +2,7 @@ plugins {
     id("com.android.test") version "9.4.1"
 }
 android {
-    namespace="com.campus.assistant.benchmark.tests"
+    namespace="cn.campora.app.benchmark.tests"
     compileSdk { version=release(37) { minorApiLevel=1 } }
     defaultConfig {
         minSdk=31

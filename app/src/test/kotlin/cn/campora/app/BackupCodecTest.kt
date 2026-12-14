@@ -3,23 +3,26 @@ package cn.campora.app
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class BackupCodecTest {
-    @Test fun acceptsCamporaAndLegacyPackageIds() {
-        val appIds = listOf(
-            "cn.campora.app",
-            "cn.campora.app",
-            "cn.bupt.assistant",
-            "com.bupt.assistant",
-            "cn.bupt.assistant.nativepreview"
-        )
-        appIds.forEach { appId ->
-            val backup = JSONObject()
-                .put("app", appId)
-                .put("schemaVersion", 1)
-                .put("data", JSONObject())
-            assertNotNull(BackupCodec.decode(backup.toString().toByteArray(Charsets.UTF_8)))
+    private fun backup(appId: String) = JSONObject()
+        .put("app", appId)
+        .put("schemaVersion", 1)
+        .put("data", JSONObject())
+        .toString()
+        .toByteArray(Charsets.UTF_8)
+
+    @Test fun acceptsOnlyCurrentCamporaApplicationId() {
+        assertNotNull(BackupCodec.decode(backup("cn.campora.app")))
+    }
+
+    @Test fun rejectsBackupsFromOtherApplicationIds() {
+        listOf("", "org.example.other", "cn.campora.legacy").forEach { appId ->
+            assertThrows(IllegalArgumentException::class.java) {
+                BackupCodec.decode(backup(appId))
+            }
         }
     }
 

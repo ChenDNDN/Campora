@@ -22,7 +22,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-internal val LEGACY_BACKUP_APPS = setOf("cn.campora.app", "cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "cn.campora.app")
+private const val CURRENT_BACKUP_APP_ID = "cn.campora.app"
 
 private val Context.settings by preferencesDataStore("campus_settings")
 private const val LIMIT = 2 * 1024 * 1024
@@ -31,11 +31,11 @@ fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until l
 fun JSONObject.text(key: String): String = optString(key, "").takeUnless { it == "null" }.orEmpty()
 
 object BackupCodec {
-    // Structural subset of legacy validation. Preserve unknown fields rather than silently deleting them.
+    // Validate the current Campora backup identity and schema; preserve unknown fields.
     fun decode(bytes: ByteArray): JSONObject {
         require(bytes.size <= LIMIT) { "备份超过 2 MB" }
         val root = JSONObject(bytes.toString(Charsets.UTF_8))
-        require(root.optString("app") in LEGACY_BACKUP_APPS && root.optInt("schemaVersion") == 1) { "不支持的备份格式" }
+        require(root.optString("app") == CURRENT_BACKUP_APP_ID && root.optInt("schemaVersion") == 1) { "不支持的备份格式" }
         val data = root.getJSONObject("data")
         fun array(parent: JSONObject, key: String, max: Int): JSONArray {
             if (parent.isNull(key)) return JSONArray()

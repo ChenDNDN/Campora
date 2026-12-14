@@ -299,7 +299,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val displayed=if(query.isBlank()) groups else {
         val found=groups.map { g -> g.filter { (it.title+" "+it.sub+" "+it.trailing+" "+it.keywords).contains(query.trim(),true) } }.filter{it.isNotEmpty()}
         val extra=buildList {
-            if("导入旧版备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入旧版备份",SettingsGlyphs.download,action=importBackup))
+            if("导入备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导入备份",SettingsGlyphs.download,action=importBackup))
             if("导出本机备份 数据管理".contains(query.trim(),true)) add(SettingEntry("导出本机备份",SettingsGlyphs.upload,action=exportBackup))
         }
         found+listOf(extra).filter{it.isNotEmpty()}
@@ -583,7 +583,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "数据管理" -> item {
                     SettingsGroup(listOf(
-                        SettingEntry("导入旧版备份",SettingsGlyphs.download,"支持 schemaVersion 1",action=importBackup),
+                        SettingEntry("导入备份",SettingsGlyphs.download,"支持 schemaVersion 1",action=importBackup),
                         SettingEntry("导出本机备份",SettingsGlyphs.upload,"包含个人数据，请妥善保存",action=exportBackup)
                     ),panel,outline,ink,muted)
                 }
