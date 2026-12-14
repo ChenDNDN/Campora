@@ -1,9 +1,9 @@
 # Campora 1.2.16 / 73 交接状态
 
 - Android 品牌名与桌面显示名：Campora；Android Application ID：`cn.campora.app`。未来 iOS Bundle ID 规划 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，两个原生工程未建立。
-- Gradle namespace / Kotlin 内部源码包仍为 `com.campus.assistant`，相对 Manifest 组件名及 `AppIcon` activity-alias 继续依赖此 namespace；不要为了对外包名更改而盲目移动所有 Kotlin 文件。
+- Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试包统一为 `cn.campora.app`；源码目录统一迁移至 `cn/campora/app`，Manifest 相对组件名与 AppIcon activity-alias 均按新 namespace 解析。
 - 已接入所有者上传的原版品牌矢量图标：浅色/深色 Adaptive Icon、单色图层、设置页预览；深浅色应用图标切换逻辑保留。iOS AppIcon.appiconset 与 Web 图标仍保留在所有者原始 `campus-assistant-brand.zip`，待对应工程创建时导入/适配。
-- Android applicationId 迁移后，备份导出 app 标识使用 `cn.campora.app`，导入仍兼容旧 `com.campus.assistant` 与历史北邮包名；新旧应用私有沙盒不自动迁移，用户需在旧版导出，再在 Campora「设置 → 导入旧版备份」导入 schemaVersion 1。QQ callback scheme（APP ID 1906666851）保留；QQ 互联控制台需由所有者把包名改为 `cn.campora.app`、MD5 改为 `8E778710CE00A4D606AC87D13274001D`，更新后再做真机登录验收。CAS App Links 如获批域名上线，assetlinks 使用新包名和 SHA-256 `25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`。
+- 备份只接受 `app=cn.campora.app` 的当前 Campora 文件（schemaVersion 1），不兼容其他应用身份。应用身份变化后不迁移旧沙盒、QQ 会话或学校认证状态。QQ callback scheme（APP ID 1906666851）保留；QQ 互联控制台需由所有者把包名改为 `cn.campora.app`、MD5 改为 `8E778710CE00A4D606AC87D13274001D`，更新后再做真机登录验收。CAS App Links 如获批域名上线，assetlinks 使用新包名和 SHA-256 `25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`。
 - Release APK 固定 V2 + V3：V1=false、V2=true、V3=true、V4=false。JKS `campora-release.jks`，Alias `Campora`，RSA 4096 / SHA256withRSA；指纹见 `docs/SIGNING.md`。JKS/密码不进入仓库。
 - GitHub Actions 需要所有者更新六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS=Campora`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。在 Secrets 与 QQ 控制台完成前，不合并 main，避免 main 发布任务用旧凭据失败。
 - PR #36 分支 `chatgpt/campora-signing-v2-v3`；上一提交 `ba02ccd` 的 CI #149 Debug 测试/Lint/Debug APK 成功，Release 步骤在 PR 中跳过。本次品牌与包名修改提交后需等待新 CI。未构建正式 Release APK，未做 iQOO 13 真机验证。
@@ -280,7 +280,7 @@ PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 doe
 - 基于 2c5f0a4d297eb568f63a836ea6d86882cd26f8fb；历史构建 https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170。
 - 修正 Scaffold padding，保留自定义 Edge-to-Edge 安全间距；恢复阻断式 Lint、使用 Gradle Wrapper 并加入 PR 构建。
 - 统一 AGENTS.md / CLAUDE.md；更新历史构建真实记录。新提交的测试结果需查看 PR 和 Actions；未做真机测试。
-- 后续：确认 CI 全绿；确认稳定签名与上传 APK 的签名/哈希；等待所有者选定新图标；继续恢复真实校园功能。不要擅自更改包名、版本号或旧版备份兼容。
+- 后续：确认 CI 全绿；确认稳定签名与上传 APK 的签名/哈希；等待所有者选定新图标；继续恢复真实校园功能。不要擅自更改包名、版本号或当前备份协议。
 - 本次不修改应用图标、不迁移新功能、不改变版本号。若 CI 阻塞，记录日志并修复后再合并。
 
 - 修复上一轮 Lint 48357668010 发现的 API 27 主题属性与 minSdk 26 冲突；应用运行时系统栏仍由 WindowCompat 控制。业务入口保留来源返回路径，侧栏主入口与底栏才切换独立标签栈。待新 CI 验证。

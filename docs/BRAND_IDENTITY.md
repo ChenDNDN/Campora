@@ -8,7 +8,7 @@
 | iOS | Bundle Identifier | `cn.campora.app` | 已规划，待 iOS 工程创建及 Apple 后台登记 |
 | HarmonyOS | `bundleName` | `cn.campora.harmony` | 暂定，正式上架前核验平台规则与可用性 |
 
-Android Gradle `namespace` 与 Kotlin 内部源码包暂保留 `com.campus.assistant`。它是代码生成与相对 Manifest 类名的内部命名空间，不是设备上安装的 Application ID。
+Android `applicationId`、Gradle `namespace` 与 Kotlin 源码包统一为 `cn.campora.app`；所有 Kotlin 文件位于 `cn/campora/app` 目录。
 
 ## 图标资产
 

@@ -1,6 +1,6 @@
 # 1.2.16 / 73（Campora 品牌与 Android 身份迁移候选）
 
-[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35) / [PR #36](https://github.com/ChenDNDN/campus-assistant/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace / Kotlin 源码包保留 `com.campus.assistant` 作为内部命名空间。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。PR #36 前一提交 CI #149 Debug tests/Lint/Debug APK 成功，Release 步骤按 PR 规则跳过；本次新增提交需重新跑 CI。新 JKS 已由所有者生成，Alias `Campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导出标识已切换为 `cn.campora.app`，导入继续兼容旧 `com.campus.assistant` 与历史北邮包名，新增单测；旧应用私有数据不自动迁移，需手动导出/导入。**GitHub Actions 六项签名 Secrets 与 QQ 互联控制台仍待所有者更新，完成前不合并 main、不发布正式 APK。**
+[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35) / [PR #36](https://github.com/ChenDNDN/campus-assistant/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace、全部 Kotlin 源码与测试包已统一迁移为 `cn.campora.app`。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。PR #36 前一提交 CI #149 Debug tests/Lint/Debug APK 成功，Release 步骤按 PR 规则跳过；本次新增提交需重新跑 CI。新 JKS 已由所有者生成，Alias `Campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导入与导出均严格限定 `cn.campora.app`，拒绝其他应用标识，不提供旧版备份迁移。**GitHub Actions 六项签名 Secrets 与 QQ 互联控制台仍待所有者更新，完成前不合并 main、不发布正式 APK。**
 
 # 1.2.15 / 72
 
@@ -42,7 +42,7 @@ PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真�
 
 # 1.2.4 / 61 候选
 
-[PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与旧备份格式不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。
+[PR #12](https://github.com/ChenDNDN/campus-assistant/pull/12) 调整转场、课表、日常页、首页、班车、地图和相机预览。包名、签名配置、业务接口与当前备份协议不变。设备验收见 [TESTING.md](TESTING.md)，尚无真机结果。
 
 # 1.0.33 Glasmio theme migration candidate
 
@@ -55,7 +55,7 @@ PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真�
 
 # 项目状态
 
-基准：1.0.0 / VersionCode 1，包名 com.campus.assistant。主开发者 ChatGPT，辅助开发者 Claude。
+当前基准：Campora 1.2.16 / VersionCode 73，包名与 namespace `cn.campora.app`。主开发者 ChatGPT，辅助开发者 Claude。
 历史验证基准：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`，[Actions 48246103170](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170)。
 - 单元测试通过；Debug APK 构建、签名、包名和版本、ZIP 完整性验证通过；[Artifact](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170/artifacts/16256004717)。
 - 实际 Lint 失败：MainActivity.kt 的 Scaffold content padding 未使用。历史 workflow 设置非阻断，故总体绿色不等于全部检查通过。
@@ -94,7 +94,7 @@ PR #4 已合并（21f7ccbb8b0e8e42dd497d8649d6f6d884fe6b74），其 PR CI 482560
 - 删除 10 个已替换且不再引用的旧自适应前景 PNG；保留现用预览、monochrome、密度回退与地图等业务资产。不启用全量 R8 混淆。
 - 业务菜单树仅设计提案，等待所有者确认后实施。CI、真机逐帧动画和冷启动未验证。
 
-- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、旧版备份、固定签名及现有视觉动画。
+- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、当前备份协议、固定签名及现有视觉动画。
 - 仅一个已导入课表学期可用，不伪造学期切换或实时数据；当前 CI 和设备导航状态恢复测试待验证。
 
 ## 1.0.7
@@ -129,7 +129,7 @@ PR #4 已合并（21f7ccbb8b0e8e42dd497d8649d6f6d884fe6b74），其 PR CI 482560
 - 1.0.11 / 12，基于 1.0.10 CI 48487672261 成功；固定签名不变，新 CI 和真机待验证。
 
 ## 1.0.12
-- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入旧版备份。设置认证页、账户及首页姓名联动。
+- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入本机备份。设置认证页、账户及首页姓名联动。
 - 未获得 Campus Assistant 专属注册 service/属性授权及 HTTPS 域名，默认禁用自动身份绑定；官方教学云入口可使用。身份缓存不等于有效在线会话；重新认证利用浏览器已有 SSO（是否有效由学校决定）。退出仅清本机记录。
 - 基于 1.0.11 CI 48490187341 成功；新增 CAS XML 解析测试，CI、学校授权及真实账号端到端验证待完成。固定签名保持不变。
 

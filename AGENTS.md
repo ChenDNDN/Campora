@@ -13,7 +13,7 @@
 
 ## 固定参数
 - 应用名 Campora（校园助手），工程名 Campora
-- Application ID：`cn.campora.app`（所有者已确认，正式发布固定）。Gradle namespace / Kotlin 源码包暂保留 `com.campus.assistant`，作为内部实现命名空间；不要把两者混为一谈。
+- Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试包统一为 `cn.campora.app`；源码目录必须为 `cn/campora/app`。禁止重新引入旧命名空间或保留旧版备份兼容。
 - 版本从 1.0.0 / VersionCode 1 开始，按下方版本规范递增
 - APK 文件名 `Campora-<versionName>.apk`
 - 使用所有者提供的 Campora 品牌图标：浅色背景 `#F6F4EF`、标志 `#0E4F43` / `#299D7C`；深色背景 `#101917`、标志 `#2EC492` / `#F4F1E8`。图标不得改用北邮蓝；既有 UI 主题语义色不因图标配色而自动重配。学校真实标识继续保留。
@@ -37,20 +37,20 @@
 ## 多高校架构
 - 通用模块与学校专属模块解耦，通过 `UniversityProvider` 类适配器接入学校
 - 当前仅北京邮电大学（BUPT）真实可用，不得虚构其他学校
-- 不得无差别删除 BUPT / 北邮标识：真实接口域名、校园地图、校区资料、认证协议、旧备份格式标识必须保留
+- 不得无差别删除 BUPT / 北邮标识：真实接口域名、校园地图、校区资料、认证协议及官方业务来源字段必须保留；但不保留旧应用身份或旧备份兼容。
 
 ## 诚信与安全
 - 明确区分：已实现 / 部分实现 / 离线展示 / 未迁移 / 未验证；不得虚构接口、数据或无作用的按钮
 - 编译成功 ≠ 真机测试成功；无法执行的测试如实标注“未测试”，禁止伪造结果
 - 禁止提交 Keystore、密码、Token、Cookie、真实用户数据；密钥只放 GitHub Actions Secrets
 - 禁止绕过认证、权限或访问控制
-- 旧版备份（schemaVersion 1）导入兼容必须保留
+- 备份仅接受 `cn.campora.app` 导出的当前 Campora 文件（schemaVersion 1）；其他应用标识一律拒绝，不做旧版迁移兼容。
 
 ## 版本与覆盖安装（所有者强制要求）
 - 每一批交付给用户的实际修改默认递增补丁版本，1.0.0 → 1.0.1 → … → 1.0.9 → 1.0.10；补丁号是整数，不按小数或十进制进位。只有所有者明确要求才切换主/次版本。
 - 每个新交付版本的 versionCode 在上一个已合并版本基础上 +1，不得重复使用或回退；同一版本修复 CI 的重试不重复递增。维护文档/CI 而不交付新 APK 时可保持版本。
 - 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campora-<versionName>.apk。
-- 当前 Campora applicationId 为 cn.campora.app；Gradle namespace 与 Kotlin 内部源码包保留 com.campus.assistant。所有正式 APK 使用所有者的固定 Campora JKS（Alias `Campora`），正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证 scheme 状态及证书 SHA-256、QQ MD5。
+- 当前 Campora `applicationId` / Gradle `namespace` / Kotlin 包统一为 `cn.campora.app`。所有正式 APK 使用所有者的固定 Campora JKS（Alias `Campora`），正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证 scheme 状态及证书 SHA-256、QQ MD5。
 - 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。Campora 新密钥与 QQ 互联控制台配置未由所有者完成前，不得合并会触发正式签名发布的迁移提交。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 

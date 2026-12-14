@@ -2,7 +2,7 @@
 
 - 所有者确认品牌名为 Campora，Android Application ID 固定为 `cn.campora.app`。
 - 未来 iOS Bundle Identifier 采用 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，正式上架前核验可用性与平台规则。
-- Gradle namespace / Kotlin 内部源码包暂保留 `com.campus.assistant`，避免无必要地迁移所有源码与测试；Android 对外应用身份由 applicationId 决定。
+- Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包统一为 `cn.campora.app`；不保留双命名空间。
 - 所有者提供的品牌图标资源用于 Android：深浅色两套 Adaptive Icon、单色图层与设置页预览。浅色 `#F6F4EF` / `#0E4F43` / `#299D7C`；深色 `#101917` / `#2EC492` / `#F4F1E8`。iOS AppIcon 资源待 iOS 工程建立时导入；鸿蒙图标待原生工程建立时适配。
 - 正式 APK 使用 V2 + V3，关闭 V1/V4；签名身份固定为所有者生成的 Campora JKS，Alias `Campora`。新证书 MD5 与 SHA-256 已记录于 `docs/SIGNING.md`。GitHub Secrets 与 QQ 互联控制台更新完成前不合并触发正式发布。
 
@@ -34,7 +34,7 @@
 # 已确认决策
 
 - 2026-12-09：所有者确定 ChatGPT 主导、Claude 辅助，GitHub 为唯一共享开发状态中心。
-- 应用名 Campus Assistant，包名 com.campus.assistant，基准 1.0.0 / 1；保持 Kotlin / Compose 原生开发。
+- 应用名 Campora，包名与 namespace `cn.campora.app`；保持 Kotlin / Compose 原生开发。
 - 新图标不以北邮蓝为设计基础；最终标志和配色未确定。现有 UI 不擅自重配色；真实学校标识保留。
 - 主分支通过 PR 与 CI 审查后合并；不隐藏失败检查。稳定发布签名尚待配置。
 
