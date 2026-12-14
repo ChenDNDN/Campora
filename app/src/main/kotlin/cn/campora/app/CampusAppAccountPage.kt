@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background

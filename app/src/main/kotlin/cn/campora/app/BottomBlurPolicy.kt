@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 /** Settings bottom blur belongs to the root search bar only.
  *  Nested settings pages never use it, regardless of keyboard visibility. */

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 internal data class BusinessDestination(val route:String,val title:String,val keywords:String="",val url:String?=null)
 internal data class BusinessGroup(val route:String,val title:String,val entries:List<BusinessDestination>)

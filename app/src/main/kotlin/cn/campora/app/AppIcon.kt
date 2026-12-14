@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.content.ComponentName
 import android.content.Context
@@ -18,13 +18,13 @@ enum class AppIconOption(
     DARK(
         id = "dark",
         label = "深色",
-        aliasClassName = "com.campus.assistant.LauncherDark",
+        aliasClassName = "cn.campora.app.LauncherDark",
         previewRes = R.drawable.icon_preview_dark
     ),
     LIGHT(
         id = "light",
         label = "浅色",
-        aliasClassName = "com.campus.assistant.LauncherLight",
+        aliasClassName = "cn.campora.app.LauncherLight",
         previewRes = R.drawable.icon_preview_light
     );
 

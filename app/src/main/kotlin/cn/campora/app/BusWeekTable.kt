@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import java.time.DayOfWeek
 import java.time.LocalDate

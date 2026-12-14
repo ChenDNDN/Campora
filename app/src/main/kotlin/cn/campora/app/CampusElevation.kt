@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
