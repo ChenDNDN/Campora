@@ -55,5 +55,6 @@
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 
 ## 文档与版本
-- 维护 README.md、CHANGELOG.md、docs/ARCHITECTURE.md、DESIGN_SYSTEM.md、API.md、MIGRATION.md、TESTING.md、KNOWN_ISSUES.md，并与真实代码一致
+- 维护 README.md、CHANGELOG.md、docs/ARCHITECTURE.md、RESOURCES.md、DESIGN_SYSTEM.md、API.md、MIGRATION.md、TESTING.md、KNOWN_ISSUES.md，并与真实代码一致
+- `app/src/main/res/` 严格遵循 [docs/RESOURCES.md](docs/RESOURCES.md) 的 6 域目录结构与命名前缀（`brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/`），禁止在 `res/` 根下直接新建扁平 `drawable/` / `values/` / `xml/`
 - CHANGELOG 记录新增/修复/界面/性能/已知问题/实际测试结果/Commit/Actions 构建结果，未验证内容标注“未验证”

@@ -24,7 +24,7 @@ BUPT / 北邮相关域名、校区地图、学校认证协议、教学云接口�
 
 ## 应用图标与签名
 
-Android 桌面别名（`.LauncherDark` 默认、`.LauncherLight`）使用 Campora 深浅色 Adaptive Icon 与 `monochrome` 图层；应用级包图标使用原始深色矢量 `@drawable/icon_preview_dark`，标准通知/关于页/菜单使用透明底 `@drawable/campora_mark`，OriginOS SuperX 读取当前启用的深浅色原图。正式 Release APK 固定使用所有者的 JKS、Alias 小写 `campora`，V2 + V3 签名；V1/V4 关闭。证书指纹与六项 CI Secrets 见 [SIGNING.md](SIGNING.md)。
+Android 资源按 `res/{brand,launcher,notification,school,theme,system}` 6 域存放（见 [RESOURCES.md](RESOURCES.md)）。`<application>` 与 `.LauncherDark` 共用 `@mipmap/ic_launcher`（Campora 深色 Adaptive Icon + `monochrome`），`.LauncherLight` 使用 `@mipmap/ic_launcher_light`；原生状态栏与通知中心 `setSmallIcon` 使用独立 `24dp` 的 `ic_stat_campora.xml`（`768×768` 居中视口）；关于页与菜单使用 `brand_mark_mono.xml`；OriginOS SuperX 读取当前启用的深浅色 `brand_artwork_*`。正式 Release APK 固定使用所有者的 JKS、Alias 小写 `campora`，V2 + V3 签名；V1/V4 关闭。证书指纹与六项 CI Secrets 见 [SIGNING.md](SIGNING.md)。
 
 ## 发布前验证
 

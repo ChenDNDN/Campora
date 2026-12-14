@@ -1,3 +1,9 @@
+# 1.2.24 (versionCode 81)
+
+- 统一原生状态栏、通知中心、桌面图标与 APK 图标四处视觉占比：`<application android:icon / roundIcon>` 恢复与 `.LauncherDark` 共用同一套 `@mipmap/ic_launcher`（`<adaptive-icon>`），确保 APK 安装包与默认桌面图标 1:1 同源同大；新增原生通知专用 `24dp` 纯白透明底矢量 `ic_stat_campora.xml`（`768×768` 视口，将 `512` 品牌路径精确平移 `+128` 居于 `(384, 384)`，四边留白 `16.6667%`，标志占画布比与 `108dp` Adaptive Icon 全画布 1:1 相等，零误差 180° 中心对称），`ReminderEngine` 切换至 `R.drawable.ic_stat_campora`。原 `brand_mark_mono`（原 `campora_mark`）继续供桌面 `<monochrome>`、关于页与菜单使用，暂不改动 `VivoReminder` 厂商原子通知槽位。
+- 优化 `app/src/main/res/` 资源存储规则：通过 Gradle `sourceSets.named("main").res.setSrcDirs(...)` 将资源按职责拆分为 `brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/` 6 个域目录，统一 `brand_*` / `launcher_*` / `ic_launcher*` / `ic_stat_*` / `school_*` 命名前缀，品牌色值集中抽离至 `res/brand/values/brand_colors.xml`，新增规范文档 `docs/RESOURCES.md` 与 `AppIconTest` 目录/前缀/对称自动化门禁。
+- 真机状态栏、通知中心、桌面与 APK 安装器实测及覆盖升级待设备验收。
+
 # 1.2.23 (versionCode 80)
 
 - OriginOS 真机的状态栏和通知中心都显示彩色图标。应用级普通及圆形图标直接使用原始深色矢量，SuperX 根据当前桌面样式使用深浅色原图。桌面别名保留自适应图层，标准小图标保留透明底同路径轮廓。系统应用信息等读取包图标的位置也可能变化。

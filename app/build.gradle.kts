@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 80
-        versionName = "1.2.23"
+        versionCode = 81
+        versionName = "1.2.24"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -54,6 +54,20 @@ android {
             signingConfig=signingConfigs.getByName("debug")
             applicationIdSuffix=".benchmark"
             matchingFallbacks += listOf("release")
+        }
+    }
+    sourceSets {
+        named("main") {
+            res.setSrcDirs(
+                listOf(
+                    "src/main/res/brand",
+                    "src/main/res/launcher",
+                    "src/main/res/notification",
+                    "src/main/res/school",
+                    "src/main/res/theme",
+                    "src/main/res/system"
+                )
+            )
         }
     }
     buildFeatures { compose = true; buildConfig = true }

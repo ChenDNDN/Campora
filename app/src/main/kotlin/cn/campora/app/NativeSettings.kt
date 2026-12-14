@@ -610,7 +610,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 "Campora Android 版" -> item {
                     Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=52.dp,bottom=28.dp),
                         horizontalAlignment=Alignment.CenterHorizontally) {
-                        Icon(painterResource(R.drawable.campora_mark),
+                        Icon(painterResource(R.drawable.brand_mark_mono),
                             contentDescription="Campora 品牌标识",tint=ink,
                             modifier=Modifier.size(96.dp))
                         Spacer(Modifier.height(22.dp))
