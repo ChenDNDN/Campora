@@ -9,7 +9,7 @@
 
 ---
 
-# 当前候选状态（Campora 1.2.25 / VersionCode 82）
+# 当前主线状态（Campora 1.2.24 / VersionCode 81）
 
 - **仓库与分支**：`https://github.com/ChenDNDN/campora`；仅保留 `main` 主分支。
 - **基准与工具链**：应用名 **Campora**，`applicationId` / `namespace` / Kotlin 包统一为 `cn.campora.app`；`versionName = "1.2.24"`、`versionCode = 81`；`minSdk = 31`、`targetSdk = 36`、`compileSdk = 37.1`、AGP 9.4.1 / Gradle 9.6 / JDK 21；`third_party/glasmio` 固定在 `v0.1.6`。

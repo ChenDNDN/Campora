@@ -970,7 +970,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     val selected=CampusSchools.isSelected(school.id)
     val verified=selected && identity?.schoolId==school.id
     val campusName=school.campuses.firstOrNull { it.first==campus }?.second.orEmpty()
-    val success=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val success=CampusPalette.accent(dark)
     val muted=scheme.onSurfaceVariant
     val avatarModel=remember(context,profile?.avatar) {
         profile?.avatar?.let { url ->
