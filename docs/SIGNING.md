@@ -6,7 +6,7 @@
 - 当前项目实际 minSdk = 31。所有受支持的 Android 版本均支持 V2 和 V3；无需为 Android 6 及以下保留 V1。
 - V3 提供签名密钥轮换证明能力，但启用 V3 不代表已经执行密钥轮换。V4 用于增量安装配套的签名文件，本项目普通 APK 分发暂不启用。
 - 仅启用 V2/V3 不会改变证书、公钥或 SHA-256/MD5 指纹。换用新 JKS 会产生新的签名身份，需要重新登记 QQ 互联签名，并更新依赖证书指纹的 App Links 等配置。
-- CI 使用 apksigner verify --verbose 强制断言 V1=false、V2=true、V3=true、V4=false，并分别校验 SHA-256 与 QQ 互联使用的 MD5。
+- CI 将 Release APK 先以未签名方式构建，再使用 apksigner sign 显式设置 V1=false、V2=true、V3=true、V4=false；随后使用 apksigner verify --verbose 强制断言四种 scheme，并分别校验 SHA-256 与 QQ 互联使用的 MD5。
 
 ## Campora 新密钥生成（所有者本机执行）
 
