@@ -1131,7 +1131,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 }
 @Composable private fun Weather(data:JSONObject,campus:String) { val s=data.optJSONArray("weatherSnapshots").objects().find{it.text("campus")==campus}; Page { item { Heading("天气缓存",campusName(campus)); Panel { if(s==null) Text("备份未提供天气记录") else { Text("${s.text("temperature")} ℃",fontSize=32.sp); Text("湿度 ${s.text("humidity")}% · ${s.text("windText")}"); Text("观测时间：${s.text("observedAt")}") }; Text("仅展示历史备份，不提供实时天气。") } } } }
 @Composable private fun PersonalRecords(data:JSONObject,record:String)=Page {
-    item { Heading(routes.getValue(record),"个人中心 · 旧版离线记录，仅可阅读和备份") }
+    item { Heading(routes.getValue(record),"个人中心 · 离线记录，仅可阅读和备份") }
     val rows=data.optJSONArray(record).objects()
     if(rows.isEmpty()) item { Text("暂无记录",color=MaterialTheme.colorScheme.onSurfaceVariant) }
     items(rows) { r -> Panel {
