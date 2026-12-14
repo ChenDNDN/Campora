@@ -14,46 +14,57 @@ class AppIconTest {
     private fun xml(path: String): Element = DocumentBuilderFactory.newInstance()
         .newDocumentBuilder().parse(File("src/main/$path")).documentElement
 
-    @Test fun notificationArtIsCenteredAndUsesEightyPercentOfTheOriginalScale() {
-        fun vector(name: String, side: Int): List<Element> {
+    @Test fun allMarksUseTheSameVisibleCanvasAndPaths() {
+        fun logo(name: String, background: Boolean): List<String> {
             val root = xml("res/drawable/$name.xml")
-            assertEquals(side.toString(), root.getAttribute("android:viewportWidth"))
-            assertEquals(side.toString(), root.getAttribute("android:viewportHeight"))
-            if (side > 512) {
-                val group = root.getElementsByTagName("group").item(0) as Element
-                val margin = ((side - 512) / 2).toString()
-                assertEquals(margin, group.getAttribute("android:translateX"))
-                assertEquals(margin, group.getAttribute("android:translateY"))
-            }
+            assertEquals("512", root.getAttribute("android:viewportWidth"))
+            assertEquals("512", root.getAttribute("android:viewportHeight"))
+            assertEquals(0, root.getElementsByTagName("group").length)
             val paths = root.getElementsByTagName("path")
-            return List(paths.length) { paths.item(it) as Element }
+            assertEquals(if (background) 3 else 2, paths.length)
+            return List(paths.length) { i ->
+                val path = paths.item(i) as Element
+                if (!background) assertEquals("#FFFFFFFF", path.getAttribute("android:fillColor"))
+                path.getAttribute("android:pathData")
+            }.drop(if (background) 1 else 0)
         }
-        // 512 / 640 = 0.8. The central two thirds of 960 are the same 640 units.
-        val mask = vector("ic_reminder", 640)
-        val color = vector("ic_campora_system_foreground", 960)
-        val dark = vector("icon_preview_dark", 512).drop(1)
-        val light = vector("icon_preview_light", 512).drop(1)
-        assertEquals(2, mask.size)
-        assertTrue(mask.all { it.getAttribute("android:fillColor") == "#FFFFFFFF" })
-        assertEquals(dark.map { it.getAttribute("android:fillColor") },
-            color.map { it.getAttribute("android:fillColor") })
-        for (logo in listOf(dark, light, color)) {
-            assertEquals(logo.map { it.getAttribute("android:pathData") },
-                mask.map { it.getAttribute("android:pathData") })
+        val dark = logo("icon_preview_dark", true)
+        assertEquals(dark, logo("icon_preview_light", true))
+        assertEquals(dark, logo("campora_mark", false))
+    }
+
+    @Test fun adaptiveLayersUseTheSameInsetExactlyOnce() {
+        fun checkLayer(style: String, artwork: String) {
+            val layer = xml("res/drawable/campora_launcher_foreground_$style.xml")
+            assertEquals("inset", layer.tagName)
+            assertEquals("16.6667%", layer.getAttribute("android:inset"))
+            assertEquals("@drawable/$artwork", layer.getAttribute("android:drawable"))
+        }
+        checkLayer("mono", "campora_mark")
+        for ((style, name) in listOf("dark" to "ic_launcher", "light" to "ic_launcher_light")) {
+            val icon = xml("res/mipmap-anydpi-v26/$name.xml")
+            fun layer(tag: String) = (icon.getElementsByTagName(tag).item(0) as Element)
+                .getAttribute("android:drawable")
+            assertEquals("@color/ic_launcher_${style}_bg", layer("background"))
+            assertEquals("@drawable/campora_launcher_foreground_$style", layer("foreground"))
+            assertEquals("@drawable/campora_launcher_foreground_mono", layer("monochrome"))
+            checkLayer(style, "icon_preview_$style")
         }
     }
 
-    @Test fun systemIconIsIndependentOfLauncherAliases() {
+    @Test fun packageAndRoundIconsReuseLauncherResources() {
+        fun checkIcons(node: Element, resource: String) {
+            assertEquals("@mipmap/$resource", node.getAttribute("android:icon"))
+            assertEquals("@mipmap/$resource", node.getAttribute("android:roundIcon"))
+        }
         val app = xml("AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
-        assertEquals("@mipmap/ic_campora_system", app.getAttribute("android:icon"))
-        assertEquals("@mipmap/ic_campora_system", app.getAttribute("android:roundIcon"))
+        checkIcons(app, "ic_launcher")
         val aliases = app.getElementsByTagName("activity-alias")
-        assertEquals(2, aliases.length)
+        val expected = mapOf(".LauncherDark" to "ic_launcher", ".LauncherLight" to "ic_launcher_light")
+        assertEquals(expected.size, aliases.length)
         for (i in 0 until aliases.length) {
             val alias = aliases.item(i) as Element
-            val suffix = if (alias.getAttribute("android:name") == ".LauncherLight") "_light" else ""
-            assertEquals("@mipmap/ic_launcher$suffix", alias.getAttribute("android:icon"))
-            assertEquals("@mipmap/ic_launcher${suffix}_round", alias.getAttribute("android:roundIcon"))
+            checkIcons(alias, expected.getValue(alias.getAttribute("android:name")))
         }
     }
 

@@ -15,8 +15,8 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <application
         android:label="Campora"
-        android:icon="@mipmap/ic_campora_system"
-        android:roundIcon="@mipmap/ic_campora_system"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
@@ -67,7 +67,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:roundIcon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -80,7 +80,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light"
-            android:roundIcon="@mipmap/ic_launcher_light_round"
+            android:roundIcon="@mipmap/ic_launcher_light"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -322,7 +322,7 @@ internal class CampusOverflowSelection {
         .clickable(enabled=interactive,interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
         .padding(top=top,bottom=bottom)
         .padding(horizontal=CampusOverflowMetrics.horizontal),verticalAlignment=Alignment.CenterVertically) {
-        if(brandLogo) Icon(androidx.compose.ui.res.painterResource(R.drawable.campora_launcher_monochrome),null,
+        if(brandLogo) Icon(androidx.compose.ui.res.painterResource(R.drawable.campora_mark),null,
             tint=ink,modifier=Modifier.size(CampusOverflowMetrics.iconSize))
         else Icon(icon,null,tint=ink,modifier=Modifier.size(CampusOverflowMetrics.iconSize))
         Spacer(Modifier.width(CampusOverflowMetrics.iconGap))
