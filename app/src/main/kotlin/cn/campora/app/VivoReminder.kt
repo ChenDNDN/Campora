@@ -13,7 +13,9 @@ internal object VivoReminder {
     }
     fun extras(ctx:Context,title:String,detail:String,phase:String,clock:String,seconds:Int,
                tap:PendingIntent,operation:Int,privateLock:Boolean):Bundle {
-        val icon=Icon.createWithResource(ctx,R.drawable.ic_reminder)
+        // SuperX has its own app icon slots, separate from Android's tinted small icon.
+        val style = runCatching { AppIconSwitcher.currentActive(ctx) }.getOrDefault(AppIconOption.DARK)
+        val icon = Icon.createWithResource(ctx, style.launcherRes)
         val duration=seconds.coerceIn(1,1800)
         return Bundle().apply {
             putInt("notification.superx.operation",operation)

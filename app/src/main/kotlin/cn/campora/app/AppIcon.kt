@@ -13,19 +13,22 @@ enum class AppIconOption(
     val id: String,
     val label: String,
     val aliasClassName: String,
-    @DrawableRes val previewRes: Int
+    @DrawableRes val previewRes: Int,
+    @DrawableRes val launcherRes: Int
 ) {
     DARK(
         id = "dark",
         label = "深色",
         aliasClassName = "cn.campora.app.LauncherDark",
-        previewRes = R.drawable.icon_preview_dark
+        previewRes = R.drawable.icon_preview_dark,
+        launcherRes = R.mipmap.ic_launcher
     ),
     LIGHT(
         id = "light",
         label = "浅色",
         aliasClassName = "cn.campora.app.LauncherLight",
-        previewRes = R.drawable.icon_preview_light
+        previewRes = R.drawable.icon_preview_light,
+        launcherRes = R.mipmap.ic_launcher_light
     );
 
     companion object {

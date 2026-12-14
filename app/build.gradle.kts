@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 76
-        versionName = "1.2.19"
+        versionCode = 77
+        versionName = "1.2.20"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost

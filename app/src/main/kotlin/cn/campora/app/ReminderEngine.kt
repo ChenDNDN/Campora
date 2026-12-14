@@ -70,7 +70,7 @@ internal object ReminderEngine {
         render(c)
         list.count { it.end>now }
     }
-    suspend fun tick(c:Context)=lock.withLock { render(c) }
+    suspend fun tick(c:Context,packageReplaced:Boolean)=lock.withLock { render(c,packageReplaced) }
 
     private fun clear(c:Context) {
         val manager=c.getSystemService(NotificationManager::class.java)
@@ -105,7 +105,7 @@ internal object ReminderEngine {
     }
 
     @SuppressLint("MissingPermission")
-    private fun render(c:Context) {
+    private fun render(c:Context,packageReplaced:Boolean=false) {
         val alarm=c.getSystemService(AlarmManager::class.java)
         val pending=timer(c)
         alarm.cancel(pending)
@@ -132,7 +132,8 @@ internal object ReminderEngine {
                 else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,pending)
             } catch(_:SecurityException) { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,pending) }
         }
-        val previous=manager.activeNotifications.firstOrNull { it.id==courseId && it.tag==tag }
+        val notifications=manager.activeNotifications
+        val previous=notifications.firstOrNull { it.id==courseId && it.tag==tag }
         if(card==null) {
             if(previous!=null) manager.cancel(tag,courseId)
         } else {
@@ -172,7 +173,9 @@ internal object ReminderEngine {
             .forEach { event ->
                 val key=event.kind.name+":"+event.start+":"+event.title.hashCode()
                 active.add(key)
-                if(!quiet && sent.add(key)) {
+                // Refresh only still-visible reminders on upgrade. Never revive a dismissed card.
+                val refresh=packageReplaced && notifications.any { it.id==12703 && it.tag==key }
+                if(!quiet && (sent.add(key) || refresh)) {
                     val text=event.startClock()+" · "+event.room+if(event.kind==ReminderKind.BUS) " · 常规班次，请核对假期安排" else ""
                     manager.notify(key,12703,base(c,opt,tap(c,event.kind.route,archive && event.kind!=ReminderKind.BUS))
                         .setContentTitle(event.kind.label+" · "+event.title).setContentText(text)
@@ -189,7 +192,7 @@ class ReminderReceiver:BroadcastReceiver() {
     override fun onReceive(context:Context,intent:Intent) {
         val pending=goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            try { ReminderEngine.tick(context.applicationContext) }
+            try { ReminderEngine.tick(context.applicationContext,intent.action==Intent.ACTION_MY_PACKAGE_REPLACED) }
             catch(e:CancellationException) { throw e }
             catch(_:Exception) { android.util.Log.w("ReminderReceiver","Unable to refresh local reminders") }
             finally { pending.finish() }
