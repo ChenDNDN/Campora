@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 internal object PushDrawerMotion {
     const val fraction=.8f

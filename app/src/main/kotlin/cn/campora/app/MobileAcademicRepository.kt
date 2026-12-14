@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState

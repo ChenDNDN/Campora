@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 internal sealed interface SchoolSelectionDestination {
     data object Home:SchoolSelectionDestination

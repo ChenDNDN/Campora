@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 /** Reveal only after several distinct, regularly arriving camera frames. */
 internal class PreviewStability(
