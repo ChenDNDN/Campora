@@ -1,3 +1,13 @@
+# Campora 1.2.16 / 73 交接状态
+
+- Android 品牌名与桌面显示名：Campora；Android Application ID：`cn.campora.app`。未来 iOS Bundle ID 规划 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，两个原生工程未建立。
+- Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试包统一为 `cn.campora.app`；58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部迁移至新目录与包声明。Manifest 相对组件名、AppIcon activity-alias、R 与 BuildConfig 均按新 namespace 解析。当前仓库树中的代码、配置和文档均已扫描，未发现旧命名空间字符串或旧源码目录。
+- 已接入所有者上传的原版品牌矢量图标：浅色/深色 Adaptive Icon、单色图层、设置页预览；深浅色应用图标切换逻辑保留。iOS AppIcon.appiconset 与 Web 图标仍保留在所有者原始 `campus-assistant-brand.zip`，待对应工程创建时导入/适配。
+- 备份只接受 `app=cn.campora.app` 的当前 Campora 文件（schemaVersion 1），不兼容其他应用身份或旧版本备份；导入后作为离线归档独立查看，不与实时教务数据混合。应用身份变化后不迁移旧沙盒、QQ 会话或学校认证状态。QQ callback scheme（APP ID 1906666851）保留；QQ 互联控制台需由所有者把包名改为 `cn.campora.app`、MD5 改为 `8E778710CE00A4D606AC87D13274001D`，更新后再做真机登录验收。CAS App Links 如获批域名上线，assetlinks 使用新包名和 SHA-256 `25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`。
+- Release APK 固定 V2 + V3：V1=false、V2=true、V3=true、V4=false。JKS `campora-release.jks`，Alias `campora`，RSA 4096 / SHA256withRSA；指纹见 `docs/SIGNING.md`。JKS/密码不进入仓库。
+- GitHub Actions 需要所有者更新六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS=campora`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。在 Secrets 与 QQ 控制台完成前，不合并 main，避免 main 发布任务用旧凭据失败。
+- PR #36 分支 `chatgpt/campora-signing-v2-v3`；GitHub Actions CI [#165](https://github.com/ChenDNDN/campora/actions/runs/49249527896) 已通过单元测试、Lint、Debug APK、SFCompose 资源校验与许可证清单。所有者已确认六项签名 Secrets 已配置、Alias 为小写 `campora`，QQ 互联 Android 包名与 MD5 已更新。PR 中正式 Release 构建按工作流规则跳过，固定签名 Release 尚未实测；iQOO 13 真机验收待进行。
+
 # 1.2.15 / 72
 
 分支 `chatgpt/mirrored-motion-1.2.15` 基于 `f030452`，[Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)。PageMotion 从原 400/1.0 弹簧获取规范时间曲线，反向使用 1-f(1-t)，保持同一时长；CampusMotionLeg 统一方向、42%/58% 交接，页内和跨层透明度与位移镜像，手势使用相同视觉函数，打断/手势收尾沿用弹簧。扫码覆盖层 220ms 原位淡变、底页不透明，手势也不位移；顶栏固定与卡片收回机制未改。101 点单测覆盖镜像、预测与扫码。新版 CI 和实机尚未验证；上版正式构建 [#146](https://github.com/ChenDNDN/campus-assistant/actions/runs/49205470777) 通过。Auto-merge 仓库开关已启用，PR 仍须满足 CI。
@@ -148,7 +158,7 @@ PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 doe
 # 最新交接 1.0.12
 
 基于 951e2fd748912b987af70f6d30c261b21999d48b
-- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入旧版备份。设置认证页、账户及首页姓名联动。
+- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入离线备份。设置认证页、账户及首页姓名联动。
 - 未获得 Campus Assistant 专属注册 service/属性授权及 HTTPS 域名，默认禁用自动身份绑定；官方教学云入口可使用。身份缓存不等于有效在线会话；重新认证利用浏览器已有 SSO（是否有效由学校决定）。退出仅清本机记录。
 - 基于 1.0.11 CI 48490187341 成功；新增 CAS XML 解析测试，CI、学校授权及真实账号端到端验证待完成。固定签名保持不变。
 
@@ -206,7 +216,7 @@ PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 doe
 - 搜索 X 仅请求 IME 收起，宽度、叉号透明度/缩放/位置跟随真实 IME Insets 同一进度；无软键盘时回退到 260ms。
 - 首帧等待持久化主题和初始 insets；系统窗口采用中性深色启动背景、禁用旧启动预览，API 31+ 同步应用级夜间模式。
 - 删除 10 个已替换且不再引用的旧自适应前景 PNG；保留现用预览、monochrome、密度回退与地图等业务资产。不启用全量 R8 混淆。
-- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、旧版备份、固定签名及现有视觉动画。
+- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、当前 Campora 离线备份、固定签名及现有视觉动画。
 - 仅一个已导入课表学期可用，不伪造学期切换或实时数据；当前 CI 和设备导航状态恢复测试待验证。
 
 # 最新交接 1.0.5
@@ -270,7 +280,7 @@ PR #10 run 48704803045 failed at compileDebugKotlin: published Glasmio 0.1.6 doe
 - 基于 2c5f0a4d297eb568f63a836ea6d86882cd26f8fb；历史构建 https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170。
 - 修正 Scaffold padding，保留自定义 Edge-to-Edge 安全间距；恢复阻断式 Lint、使用 Gradle Wrapper 并加入 PR 构建。
 - 统一 AGENTS.md / CLAUDE.md；更新历史构建真实记录。新提交的测试结果需查看 PR 和 Actions；未做真机测试。
-- 后续：确认 CI 全绿；确认稳定签名与上传 APK 的签名/哈希；等待所有者选定新图标；继续恢复真实校园功能。不要擅自更改包名、版本号或旧版备份兼容。
+- 后续：确认 CI 全绿；确认稳定签名与上传 APK 的签名/哈希；等待所有者选定新图标；继续恢复真实校园功能。不要擅自更改包名、版本号或当前备份协议。
 - 本次不修改应用图标、不迁移新功能、不改变版本号。若 CI 阻塞，记录日志并修复后再合并。
 
 - 修复上一轮 Lint 48357668010 发现的 API 27 主题属性与 minSdk 26 冲突；应用运行时系统栏仍由 WindowCompat 控制。业务入口保留来源返回路径，侧栏主入口与底栏才切换独立标签栈。待新 CI 验证。

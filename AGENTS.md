@@ -1,4 +1,4 @@
-# Campus Assistant — 共享长期开发指令
+# Campora — 共享长期开发指令
 
 项目所有者即产品负责人。开发者直接修改代码、构建、测试并交付 APK，不只给教程或方案。
 
@@ -12,13 +12,13 @@
 - 代码优先于过时文档；发现矛盾先核验再修正文档。
 
 ## 固定参数
-- 应用名 Campus Assistant（校园助手），工程名 CampusAssistant
-- Application ID / Namespace / 根包名：`com.campus.assistant`（永久固定，未经所有者明确要求不得修改）
+- 应用名 Campora（校园助手），工程名 Campora
+- Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试包统一为 `cn.campora.app`；源码目录必须为 `cn/campora/app`。禁止重新引入旧命名空间或保留旧版备份兼容。
 - 版本从 1.0.0 / VersionCode 1 开始，按下方版本规范递增
-- APK 文件名 `Campus-Assistant-<versionName>.apk`
-- 新应用图标不得采用北邮蓝 `#003399` 作为设计基础；独立品牌图标及新全局配色由所有者确认。暂保留已有 UI 主题与学校专属真实标识，勿将现有颜色误作新品牌决策。
-- compileSdk 36 / targetSdk 36 / minSdk 26；主要测试设备 iQOO 13（Android 16、OriginOS）
-- CI：GitHub Actions，Ubuntu 24.04、JDK 17、Gradle 8.13（使用仓库 Gradle Wrapper）、Android SDK 36
+- APK 文件名 `Campora-<versionName>.apk`
+- 使用所有者提供的 Campora 品牌图标：浅色背景 `#F6F4EF`、标志 `#0E4F43` / `#299D7C`；深色背景 `#101917`、标志 `#2EC492` / `#F4F1E8`。图标不得改用北邮蓝；既有 UI 主题语义色不因图标配色而自动重配。学校真实标识继续保留。
+- compileSdk 37.1 / targetSdk 36 / minSdk 31；AGP 9.4.1 / Gradle 9.6 / JDK 21；主要测试设备 iQOO 13（Android 16、OriginOS）
+- CI：GitHub Actions，Ubuntu 24.04、JDK 21、Gradle 9.6（使用仓库 Gradle Wrapper）、Android SDK 37.1
 
 ## 技术约束
 - Kotlin + Jetpack Compose + Material 3 + Navigation Compose，MVVM / Repository / StateFlow / Coroutines；按实际需要使用 Retrofit、OkHttp、DataStore、Room、Coil
@@ -37,21 +37,21 @@
 ## 多高校架构
 - 通用模块与学校专属模块解耦，通过 `UniversityProvider` 类适配器接入学校
 - 当前仅北京邮电大学（BUPT）真实可用，不得虚构其他学校
-- 不得无差别删除 BUPT / 北邮标识：真实接口域名、校园地图、校区资料、认证协议、旧备份格式标识必须保留
+- 不得无差别删除 BUPT / 北邮标识：真实接口域名、校园地图、校区资料、认证协议及官方业务来源字段必须保留；但不保留旧应用身份或旧备份兼容。
 
 ## 诚信与安全
 - 明确区分：已实现 / 部分实现 / 离线展示 / 未迁移 / 未验证；不得虚构接口、数据或无作用的按钮
 - 编译成功 ≠ 真机测试成功；无法执行的测试如实标注“未测试”，禁止伪造结果
 - 禁止提交 Keystore、密码、Token、Cookie、真实用户数据；密钥只放 GitHub Actions Secrets
 - 禁止绕过认证、权限或访问控制
-- 旧版备份（schemaVersion 1）导入兼容必须保留
+- 备份仅接受 `cn.campora.app` 导出的当前 Campora 文件（schemaVersion 1）；其他应用标识一律拒绝，不做旧版迁移兼容。
 
 ## 版本与覆盖安装（所有者强制要求）
 - 每一批交付给用户的实际修改默认递增补丁版本，1.0.0 → 1.0.1 → … → 1.0.9 → 1.0.10；补丁号是整数，不按小数或十进制进位。只有所有者明确要求才切换主/次版本。
 - 每个新交付版本的 versionCode 在上一个已合并版本基础上 +1，不得重复使用或回退；同一版本修复 CI 的重试不重复递增。维护文档/CI 而不交付新 APK 时可保持版本。
-- 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campus-Assistant-<versionName>.apk。
-- applicationId 固定为 com.campus.assistant，所有正式交付 APK 使用同一份持久签名密钥。签名证书 SHA-256 必须与已固定基准一致，不能自动生成或替换签名。
-- 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
+- 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campora-<versionName>.apk。
+- 当前 Campora `applicationId` / Gradle `namespace` / Kotlin 包统一为 `cn.campora.app`。所有正式 APK 使用所有者的固定 Campora JKS（Alias `Campora`），正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证 scheme 状态及证书 SHA-256、QQ MD5。
+- 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。Campora 新密钥与 QQ 互联控制台配置未由所有者完成前，不得合并会触发正式签名发布的迁移提交。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 
 ## 文档与版本

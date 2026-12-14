@@ -1,4 +1,4 @@
-# Campus Assistant Elevation Design System
+# Campora Elevation Design System
 ## 参考
 - Android Compose： https://developer.android.com/develop/ui/compose/graphics/draw/shadows
 - Material 3： https://developer.android.com/develop/ui/compose/designsystems/material3

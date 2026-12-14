@@ -1,22 +1,63 @@
-# 固定签名与版本发布
+# Campora 固定签名与版本发布
 
-默认补丁版本递增：1.0.9 → 1.0.10；versionCode 每次交付 +1。当前待发布版本 1.0.1 / 2。
+## 已确认的 APK 签名方案
 
-签名由所有者一次性配置。若能取得已安装 APK 的原始私钥，应优先复用；否则建立新的专用长期密钥。APK 证书或 SHA-256 不包含私钥，不能逆推出原密钥。旧版 CI 48246103170 与 48254911533 签名不同，不能承诺旧随机 Debug APK 直接升级为新固定签名 APK。迁移前使用应用内备份导出并检查备份；若签名不同且原私钥不可获得，需要一次性卸载旧版后安装固定签名版，再恢复支持的备份数据。不能保证所有本地数据都在备份内。
+- 正式 Release APK 固定使用 V2 + V3：V1=false、V2=true、V3=true、V4=false。
+- 当前项目实际 minSdk = 31。所有受支持的 Android 版本均支持 V2 和 V3；无需为 Android 6 及以下保留 V1。
+- V3 提供签名密钥轮换证明能力，但启用 V3 不代表已经执行密钥轮换。V4 用于增量安装配套的签名文件，本项目普通 APK 分发暂不启用。
+- 仅启用 V2/V3 不会改变证书、公钥或 SHA-256/MD5 指纹。换用新 JKS 会产生新的签名身份，需要重新登记 QQ 互联签名，并更新依赖证书指纹的 App Links 等配置。
+- CI 使用 apksigner verify --verbose 强制断言 V1=false、V2=true、V3=true、V4=false，并分别校验 SHA-256 与 QQ 互联使用的 MD5。
 
-在安全的本地环境（JDK 17）生成专用密钥，仅由所有者保管：
+## Campora 新密钥生成（所有者本机执行）
+
+在 Android Studio 自带 JBR 的 PowerShell 中运行。请将密钥保存在安全位置，密码只由所有者保管：
+
 ```powershell
-keytool -genkeypair -v -keystore campus-release.jks -storetype PKCS12 -alias campus -keyalg RSA -keysize 3072 -validity 36500
-keytool -list -v -keystore campus-release.jks -alias campus
-[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\campus-release.jks).Path)) | Set-Clipboard
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -storetype JKS -alias campora -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500 -dname "CN=Campora, OU=Development, O=Campora, L=Beijing, ST=Beijing, C=CN"
 ```
-在 GitHub Settings > Secrets and variables > Actions > New repository secret 配置：
-- CAMPUS_KEYSTORE_BASE64：上一步 Base64 内容（保密）
+
+检查证书：
+
+```powershell
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore "$env:USERPROFILE\Desktop\campora-release.jks" -alias campora
+```
+
+从输出中记录 SHA-256 与 MD5 指纹。不要把 JKS、私钥或密码上传到聊天、仓库或 Issue。
+
+## 已生成的 Campora 证书（公开指纹）
+
+- 文件：`campora-release.jks`
+- Alias：`campora`；Entry type：`PrivateKeyEntry`
+- MD5：`8E778710CE00A4D606AC87D13274001D`
+- SHA-256：`25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`
+- RSA 4096 / SHA256withRSA；CN=Campora、O=Campora。
+- 证书指纹是公开校验值，不是私钥。JKS 与两种密码由所有者离线保管。
+
+## GitHub Actions Secrets
+
+生成新密钥并确定永久包名后，由所有者在仓库 Settings → Secrets and variables → Actions 更新：
+
+- CAMPUS_KEYSTORE_BASE64：新 JKS 的 Base64 内容
 - CAMPUS_KEYSTORE_PASSWORD：密钥库密码
-- CAMPUS_KEY_ALIAS：campus（或原密钥别名）
-- CAMPUS_KEY_PASSWORD：私钥密码（PKCS12 通常与密钥库密码一致）
-- CAMPUS_SIGNING_CERT_SHA256：keytool 的证书 SHA256 指纹（允许冒号）
+- CAMPUS_KEY_ALIAS：campora
+- CAMPUS_KEY_PASSWORD：私钥密码
+- CAMPUS_SIGNING_CERT_SHA256：新证书 SHA-256
+- CAMPUS_SIGNING_CERT_MD5：新证书 MD5（供 QQ 互联指纹校验）
 
-妥善备份私钥及密码，切勿提交或分享。签名步骤仅在可信 main 的 push / workflow_dispatch 执行；PR 仅验证 Debug 编译、测试、Lint 与版本递增。缺失 Secrets 或证书不匹配，发布失败且不上传 APK。固定证书一经建立不得擅自变更；合并前审查所有能读取签名秘密的 CI/Gradle 修改。首次成功后记录公开证书指纹与构建链接，不记录秘密。
+Base64 可在本机通过以下命令复制到剪贴板：
 
-真机验收：先安装固定签名版，写入测试记录，再覆盖安装更高 versionCode 的同证书 APK，确认数据保留；没有设备测试不得标注已通过。
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\Desktop\campora-release.jks")) | Set-Clipboard
+```
+
+切勿把 Base64 内容、密码或 JKS 提交到 Git。新密钥启用前，不合并会触发正式发布的签名迁移提交。
+
+## 发布要求
+
+- 默认补丁版本递增，versionCode 每次新交付 +1。
+- 签名由所有者一次性配置。APK 证书或 SHA-256 不包含私钥，不能逆推出原密钥。
+- 旧版随机 Debug 签名或更换签名后的安装包不能保证直接升级；迁移前导出并检查应用内备份，按发布迁移方案处理。
+- PR 只执行 Debug 编译、测试、Lint 与版本递增检查；固定签名 Release 只在可信 main 发布构建中执行。
+- 缺失 Secrets、证书指纹不匹配或 V1/V2/V3/V4 scheme 不符合要求，发布必须失败且不得上传 APK。
+- 私钥及密码仅保存在所有者安全存储和 GitHub Actions Secrets，绝不提交、输出或分享。
+- 首次成功发布后记录公开证书指纹和构建链接，不记录秘密。真机安装、登录与数据迁移未经实测不得标注通过。

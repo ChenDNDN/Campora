@@ -6,13 +6,13 @@ ReminderCoordinator 在业务状态就绪后按学校和身份隔离计划，使
 
 后续方案 C 可复用 ReminderKind、ReminderEvent 和路由，将新来源接到计划层，独立扩展历史列表、订阅和已读状态。本版未实现消息中心或远程推送。
 
-单模块 `:app`，包 `com.campus.assistant`：
+单模块 `:app`；Android Application ID、Gradle namespace 与全部 Kotlin 源码包统一为 `cn.campora.app`：
 
 - `MainActivity.kt`：入口、主题、导航（Navigation Compose）、各页面与 `CampusViewModel`
 - `GlassNavigation.kt`：悬浮顶栏、全屏侧滑菜单与模糊渲染
 - `BottomNavigation.kt`：悬浮底栏与矢量图标
 - `NativeSettings.kt`：独立设置页与设置搜索
-- `Data.kt`：DataStore 存储、旧版备份导入/导出
+- `Data.kt`：DataStore 存储、当前 Campora 备份导入/导出（严格校验应用标识）
 - `AcademicLogic.kt`：教学周、课程日期、节次与作业状态规则（有单元测试）
 
 目标架构（core / feature / university 多模块、`UniversityProvider`）为长期目标，尚未拆分；拆分应随真实功能增长逐步进行，避免过度设计。

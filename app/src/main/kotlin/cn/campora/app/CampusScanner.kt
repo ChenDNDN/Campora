@@ -1,0 +1,422 @@
+package cn.campora.app
+
+import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.os.Build
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import android.view.TextureView
+import android.os.SystemClock
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.journeyapps.barcodescanner.BarcodeCallback
+import com.journeyapps.barcodescanner.BarcodeResult
+import com.journeyapps.barcodescanner.BarcodeView
+import com.google.zxing.ResultPoint
+import com.google.zxing.RGBLuminanceSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+
+private fun Context.cameraGranted()=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+private fun Context.appPermissionSettings() {
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName)))
+}
+
+@Composable private fun rememberCameraPermission():Boolean {
+    val context=LocalContext.current
+    val owner=LocalLifecycleOwner.current
+    var granted by remember { mutableStateOf(context.cameraGranted()) }
+    DisposableEffect(owner,context) {
+        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_RESUME) granted=context.cameraGranted() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
+@Composable internal fun PermissionManagement() {
+    val context=LocalContext.current
+    val current=rememberCameraPermission()
+    var revision by remember { mutableIntStateOf(0) }
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
+    val granted=remember(current,revision) { context.cameraGranted() }
+    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
+    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val ink=MaterialTheme.colorScheme.onSurface
+    val muted=MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+            PermissionRow("相机","仅用于扫一扫",if(granted) "已授权" else "未授权",ink,muted) {
+                if(granted) context.appPermissionSettings() else launcher.launch(Manifest.permission.CAMERA)
+            }
+            HorizontalDivider(color=outline)
+            PermissionRow("网络","普通权限，无需手动授权","已启用",ink,muted)
+            HorizontalDivider(color=outline)
+            PermissionRow("文件","通过系统文件选择器访问","按需授权",ink,muted)
+        }
+        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+            PermissionRow("系统应用权限设置","管理或撤销授权","",ink,muted) { context.appPermissionSettings() }
+        }
+    }
+}
+
+@Composable private fun PermissionRow(title:String,subtitle:String,status:String,ink:Color,muted:Color,onClick:(()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth().settingsRowHeight(large=true)
+        .then(if(onClick!=null) Modifier.campusClickable(onClick=onClick) else Modifier)
+        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+        verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title,fontSize=16.sp,color=ink)
+            Text(subtitle,fontSize=13.sp,color=muted)
+        }
+        if(status.isNotBlank()) Text(status,fontSize=14.sp,color=muted)
+        if(onClick!=null) { Spacer(Modifier.width(7.dp)); Text("›",fontSize=22.sp,color=muted) }
+    }
+}
+
+/** Bounded local image decoding: no uploads, no broad storage permission. */
+internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
+    val resolver=context.contentResolver
+    val maxSide=2560
+    val bitmap=if(Build.VERSION.SDK_INT>=28) {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { decoder,info,_ ->
+            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+            val ratio=minOf(1f,maxSide.toFloat()/maxOf(info.size.width,info.size.height))
+            decoder.setTargetSize((info.size.width*ratio).toInt().coerceAtLeast(1),
+                (info.size.height*ratio).toInt().coerceAtLeast(1))
+        }
+    } else {
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+        val sample=generateSequence(1){it*2}.first { maxOf(bounds.outWidth,bounds.outHeight)/it<=maxSide }
+        resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {
+                inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888
+            })
+        } ?: return null
+    }
+    try {
+        for(turn in 0..3) {
+            val rotated=if(turn==0) bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
+                Matrix().apply { postRotate(turn*90f) },true)
+            try {
+                val pixels=IntArray(rotated.width*rotated.height)
+                rotated.getPixels(pixels,0,rotated.width,0,0,rotated.width,rotated.height)
+                val source=RGBLuminanceSource(rotated.width,rotated.height,pixels)
+                val found=ScanCodes.photo(source)
+                if(found.isNotEmpty()) return found
+            } finally { if(rotated!==bitmap) rotated.recycle() }
+        }
+        return null
+    } finally { bitmap.recycle() }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit,onHeaderCameraVisible:(Boolean)->Unit) {
+    val context=LocalContext.current
+    val activity=LocalActivity.current
+    val owner=LocalLifecycleOwner.current
+    val current=rememberCameraPermission()
+    val scope=rememberCoroutineScope()
+    val activeNow by rememberUpdatedState(active)
+    var revision by remember { mutableIntStateOf(0) }
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
+    val granted=remember(current,revision) { context.cameraGranted() }
+    val hasCamera=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
+    var choices by remember { mutableStateOf(emptyList<String>()) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var torch by remember { mutableStateOf(false) }
+    var processing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val hasFlash=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) }
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null && activeNow) {
+            result=null;torch=false;processing=true;error=null
+            scope.launch {
+                try {
+                    val decoded=withContext(Dispatchers.IO) { decodeImageBarcode(context,uri) }
+                    if(activeNow) {
+                        choices=decoded.orEmpty()
+                        result=choices.firstOrNull()
+                        if(decoded==null) error="未识别到二维码或条形码，请尝试清晰的图片。"
+                    }
+                } catch(e:CancellationException) { throw e }
+                catch(_:Exception) { if(activeNow) error="无法读取此图片，请重新选择。" }
+                finally { processing=false }
+            }
+        }
+    }
+    // Restore the previous system-bar state after the closing transition completes.
+    DisposableEffect(activity) {
+        val window=activity?.window
+        val decor=window?.decorView
+        val controller=if(window!=null && decor!=null) WindowCompat.getInsetsController(window,decor) else null
+        val insets=decor?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it) }
+        val statusVisible=insets?.isVisible(WindowInsetsCompat.Type.statusBars())?:true
+        val navVisible=insets?.isVisible(WindowInsetsCompat.Type.navigationBars())?:true
+        val behavior=controller?.systemBarsBehavior
+        controller?.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            if(statusVisible) controller?.show(WindowInsetsCompat.Type.statusBars())
+            else controller?.hide(WindowInsetsCompat.Type.statusBars())
+            if(navVisible) controller?.show(WindowInsetsCompat.Type.navigationBars())
+            else controller?.hide(WindowInsetsCompat.Type.navigationBars())
+            if(behavior!=null) controller?.systemBarsBehavior=behavior
+        }
+    }
+    val cameraVisible=hasCamera && granted && result==null && !processing
+    SideEffect { if(active) onHeaderCameraVisible(cameraVisible) }
+    DisposableEffect(Unit) { onDispose { onHeaderCameraVisible(false) } }
+    Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
+        color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize()) {
+            if(cameraVisible) {
+                val decoder=remember(context) { ScanCodes.Camera() }
+                val view=remember(context) { BarcodeView(context).apply {
+                    setUseTextureView(true)
+                    decoderFactory=com.journeyapps.barcodescanner.DecoderFactory { decoder }
+                } }
+                var resumed by remember(view) { mutableStateOf(false) }
+                var previewReady by remember(view) { mutableStateOf(false) }
+                var earlyResult by remember(view) { mutableStateOf<String?>(null) }
+                var revealFinished by remember(view) { mutableStateOf(false) }
+                DisposableEffect(view,owner,active) {
+                    val observer=LifecycleEventObserver { _,event ->
+                        if(event==Lifecycle.Event.ON_RESUME && active) {
+                            previewReady=false;revealFinished=false;earlyResult=null
+                            // Warm up the decoding worker while the camera is still covered.
+                            view.decodeContinuous(object:BarcodeCallback {
+                                override fun barcodeResult(value:BarcodeResult) {
+                                    if(activeNow && earlyResult==null) {
+                                        choices=(listOf(value.text)+decoder.latest).distinct()
+                                        earlyResult=value.text
+                                    }
+                                }
+                                override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
+                            })
+                            resumed=true;view.resume()
+                        }
+                        if(event==Lifecycle.Event.ON_PAUSE) {
+                            resumed=false;previewReady=false;revealFinished=false
+                            view.stopDecoding();view.pause()
+                        }
+                    }
+                    owner.lifecycle.addObserver(observer)
+                    if(!active) { resumed=false;view.stopDecoding();view.pause() }
+                    onDispose { owner.lifecycle.removeObserver(observer);view.stopDecoding();view.pause() }
+                }
+                LaunchedEffect(view,resumed,active) {
+                    if(resumed && active) {
+                        previewReady=false
+                        // Sample after decoder startup, so any startup stalls keep the cover opaque.
+                        val stability=PreviewReveal()
+                        while(!previewReady) {
+                            // BarcodeView owns its TextureView listener. Observe its actual
+                            // frame timestamps without replacing the library's callbacks.
+                            val texture=(0 until view.childCount).asSequence()
+                                .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
+                            val timestamp=texture?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp ?: 0L
+                            previewReady=stability.observe(timestamp,SystemClock.uptimeMillis(),
+                                view.isPreviewActive && texture?.isAvailable==true)
+                            if(!previewReady) androidx.compose.runtime.withFrameNanos { }
+                        }
+                    }
+                }
+                val blackAlpha by animateFloatAsState(
+                    if(previewReady && resumed) 0f else 1f,
+                    animationSpec=tween(if(previewReady) 150 else 0,easing=FastOutSlowInEasing),label="camera reveal")
+                LaunchedEffect(view,previewReady,resumed,active) {
+                    if(previewReady && resumed && active) {
+                        // Wait for the real animation to settle, not another decoder startup.
+                        snapshotFlow { blackAlpha }.first { it<=0.001f }
+                        revealFinished=true
+                    }
+                }
+                LaunchedEffect(view,earlyResult,revealFinished,resumed,active) {
+                    val value=earlyResult
+                    if(value!=null && revealFinished && resumed && active) {
+                        view.stopDecoding()
+                        result=value
+                        view.pause()
+                    }
+                }
+                AndroidView(factory={view},modifier=Modifier.fillMaxSize())
+                if(blackAlpha>0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=blackAlpha)))
+                Canvas(Modifier.fillMaxSize()) {
+                    val edge=minOf(size.width*.70f,size.height*.43f)
+                    val left=(size.width-edge)/2;val top=(size.height-edge)/2
+                    val right=left+edge;val bottom=top+edge
+                    val shade=Color.Black.copy(alpha=.47f)
+                    drawRect(shade,size=Size(size.width,top))
+                    drawRect(shade,topLeft=Offset(0f,bottom),size=Size(size.width,size.height-bottom))
+                    drawRect(shade,topLeft=Offset(0f,top),size=Size(left,edge))
+                    drawRect(shade,topLeft=Offset(right,top),size=Size(size.width-right,edge))
+                    val length=edge*.12f
+                    for(x in listOf(left,right)) for(y in listOf(top,bottom)) {
+                        drawLine(Color.White,Offset(x,y),Offset(x+if(x==left) length else -length,y),3.dp.toPx(),StrokeCap.Round)
+                        drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
+                    }
+                }
+                if(hasFlash && active) LaunchedEffect(view,torch) { view.setTorch(torch) }
+                Text("将二维码或条形码放入取景框",color=Color.White,
+                    modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
+            } else if(result!=null) {
+                val value=result.orEmpty()
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+                    .padding(start=22.dp,end=22.dp,top=84.dp,bottom=24.dp),
+                    verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text(ScanCodes.label(value),style=MaterialTheme.typography.titleLarge)
+                    if(choices.size>1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        choices.forEachIndexed { i,item ->
+                            FilterChip(selected=item==value,onClick={result=item},label={Text("码 ${i+1}")})
+                        }
+                    }
+                    SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
+                    OutlinedButton(onClick={
+                        val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果",value))
+                    },interactionSource=rememberCampusPressSource()) { Text("复制结果") }
+                    val uri=Uri.parse(value)
+                    if(uri.scheme?.lowercase() in setOf("http","https") && !uri.host.isNullOrBlank()) {
+                        OutlinedButton(onClick={onOpen(value)},interactionSource=rememberCampusPressSource()) { Text("在浏览器中打开链接") }
+                    }
+                    Button(onClick={result=null;torch=false;error=null},interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
+                    OutlinedButton(onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片") }
+                }
+            } else {
+                Column(Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    if(processing) { CircularProgressIndicator();Text("正在本地识别图片") }
+                    else {
+                        Text(if(hasCamera) "允许相机权限，或直接选择图片识别" else "当前设备没有可用相机，可选择图片识别")
+                        if(hasCamera) Button(onClick={launcher.launch(Manifest.permission.CAMERA)},interactionSource=rememberCampusPressSource()) { Text("允许相机") }
+                        if(hasCamera) OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("系统权限设置") }
+                    }
+                }
+            }
+            val controls=if(cameraVisible) Color(0xFF303030) else MaterialTheme.colorScheme.surfaceVariant
+            val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
+            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Spacer(Modifier.width(CampusHeaderButtonSize))
+                Spacer(Modifier.weight(1f))
+                Text("扫一扫",color=ink,style=MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.weight(1f));Spacer(Modifier.width(CampusHeaderButtonSize))
+            }
+            if(result==null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                error?.let { Text(it,color=if(cameraVisible) Color.White else MaterialTheme.colorScheme.error,
+                    modifier=Modifier.background(controls,RoundedCornerShape(12.dp)).padding(10.dp)) }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Surface(shape=CircleShape,color=controls,
+                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
+                        IconButton(enabled=active && !processing,onClick={picker.launch("image/*")},
+                            modifier=Modifier.fillMaxSize(),interactionSource=rememberCampusPressSource()) {
+                            Icon(ScannerGlyphs.image,"选择图片",tint=ink,modifier=Modifier.size(26.dp))
+                        }
+                    }
+                    if(cameraVisible && hasFlash) Surface(shape=CircleShape,
+                        color=if(torch) Color.White else controls,
+                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
+                        IconButton(enabled=active,onClick={torch=!torch},modifier=Modifier.fillMaxSize(),
+                            interactionSource=rememberCampusPressSource()) {
+                            Icon(if(torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
+                                if(torch) "关闭手电筒" else "打开手电筒",
+                                tint=if(torch) Color.Black else ink,modifier=Modifier.size(26.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal object ScannerGlyphs {
+    private fun icon(name:String,draw:PathBuilder.()->Unit):ImageVector =
+        ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply {
+            path(stroke=SolidColor(Color.Black),strokeLineWidth=1.8f,
+                strokeLineCap=StrokeCap.Round,strokeLineJoin=StrokeJoin.Round,pathBuilder=draw)
+        }.build()
+    val image=icon("Choose image") {
+        moveTo(5f,3.5f);lineTo(19f,3.5f);quadTo(21f,3.5f,21f,5.5f)
+        lineTo(21f,18.5f);quadTo(21f,20.5f,19f,20.5f)
+        lineTo(5f,20.5f);quadTo(3f,20.5f,3f,18.5f)
+        lineTo(3f,5.5f);quadTo(3f,3.5f,5f,3.5f);close()
+        moveTo(3f,16.5f);lineTo(8.5f,11f);lineTo(13.5f,16f)
+        moveTo(11.5f,14f);lineTo(15.5f,10.5f);lineTo(21f,16f)
+        moveTo(8f,7.5f);curveTo(8f,6.2f,10f,6.2f,10f,7.5f)
+        curveTo(10f,8.8f,8f,8.8f,8f,7.5f)
+    }
+    private fun PathBuilder.torchBody() {
+        moveTo(7f,6f);lineTo(17f,6f);lineTo(17f,9f)
+        lineTo(14.5f,12f);lineTo(14.5f,21f);lineTo(9.5f,21f)
+        lineTo(9.5f,12f);lineTo(7f,9f);close()
+        moveTo(7f,9f);lineTo(17f,9f);moveTo(12f,14.5f);lineTo(12f,16.5f)
+    }
+    val torchOff=icon("Flashlight off") { torchBody() }
+    val torchOn=icon("Flashlight on") {
+        torchBody()
+        moveTo(12f,1f);lineTo(12f,3f)
+        moveTo(5.5f,2f);lineTo(7f,3.5f)
+        moveTo(18.5f,2f);lineTo(17f,3.5f)
+    }
+}

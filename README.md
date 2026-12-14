@@ -1,13 +1,14 @@
-# Campus Assistant（校园助手）
+# Campora（校园助手）
 
 面向高校学生的原生 Android 校园服务应用，已建立多学校业务适配框架。北京邮电大学支持实验性移动教务查询；天津科技大学支持实验性身份认证及校区管理，其他校园服务待接入。
 
-- Application ID：`com.campus.assistant`
+- Application ID：`cn.campora.app`
+- Android Application ID / Gradle Namespace / Kotlin package：`cn.campora.app`
 - 版本以 `app/build.gradle.kts` 为准
 - 技术栈：Kotlin、Jetpack Compose、Material 3；仅本地法律文档采用受限 WebView，业务页面为原生 UI
 
 ## 当前状态
-支持 QQ 独立账户、学校认证、课程表、教务查询、校园服务、扫码与独立旧版备份查看。在「设置 → 通知」可开启本地动态课程通知、考试、离线作业和班车提醒。提醒计划仅在本机保存需要的字段。完整在线查询结果当前仅在内存中保留，Room 持久化及独立刷新调度仍待实现。详见 [1.2 业务架构](docs/ARCHITECTURE_1_2.md) 与 [更新日志](CHANGELOG.md)。
+支持 QQ 独立账户、学校认证、课程表、教务查询、校园服务、扫码与本机备份导入与导出。在「设置 → 通知」可开启本地动态课程通知、考试、离线作业和班车提醒。提醒计划仅在本机保存需要的字段。完整在线查询结果当前仅在内存中保留，Room 持久化及独立刷新调度仍待实现。详见 [1.2 业务架构](docs/ARCHITECTURE_1_2.md) 与 [更新日志](CHANGELOG.md)。
 详见 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) 与 [docs/MIGRATION.md](docs/MIGRATION.md)。
 
 ## 构建
@@ -25,7 +26,7 @@ CI 使用仓库 Secrets `CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、
 
 生成密钥示例（密钥文件切勿提交）：
 ```
-keytool -genkeypair -v -keystore campus-release.jks -alias campus -keyalg RSA -keysize 4096 -validity 36500
+keytool -genkeypair -v -keystore campora-release.jks -alias Campora -keyalg RSA -keysize 4096 -validity 36500
 base64 -w0 campus-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
 ```
 

@@ -1,0 +1,434 @@
+package cn.campora.app
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.OffsetDateTime
+
+private const val CURRENT_BACKUP_APP_ID = "cn.campora.app"
+
+private val Context.settings by preferencesDataStore("campus_settings")
+private const val LIMIT = 2 * 1024 * 1024
+fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { getInt(it) }
+fun JSONObject.text(key: String): String = optString(key, "").takeUnless { it == "null" }.orEmpty()
+
+object BackupCodec {
+    // Validate the current Campora backup identity and schema; preserve unknown fields.
+    fun decode(bytes: ByteArray): JSONObject {
+        require(bytes.size <= LIMIT) { "备份超过 2 MB" }
+        val root = JSONObject(bytes.toString(Charsets.UTF_8))
+        require(root.optString("app") == CURRENT_BACKUP_APP_ID && root.optInt("schemaVersion") == 1) { "不支持的备份格式" }
+        val data = root.getJSONObject("data")
+        fun array(parent: JSONObject, key: String, max: Int): JSONArray {
+            if (parent.isNull(key)) return JSONArray()
+            return parent.getJSONArray(key).also { require(it.length() <= max) { "$key 数量超过限制" } }
+        }
+        listOf("tasks", "materials", "reservations", "posts", "favorites").forEach { array(data, it, 1000) }
+        require(data.isNull("academicSchedule") || data.optJSONObject("academicSchedule") != null)
+        data.optJSONObject("academicSchedule")?.let { s ->
+            require(s.text("source") == "bupt-undergraduate" && s.optInt("schemaVersion") == 1)
+            val start = LocalDate.parse(s.getString("termStart")); val total = s.getInt("weeks")
+            AcademicLogic.week(start, start, total)
+            val seen = mutableSetOf<String>()
+            array(s,"courses",500).also { a -> require(a.objects().size == a.length()) }.objects().forEach { c ->
+                require(c.text("source") == "official" && c.text("name").isNotBlank() && c.text("id").isNotBlank() && seen.add(c.text("id")))
+                require(c.getInt("day") in 1..7 && AcademicLogic.validSlots(c.getInt("startSlot"), c.getInt("endSlot"), c.getString("start"), c.getString("end")))
+                require(c.getJSONArray("weeks").ints().let { it.isNotEmpty() && it.all { w -> w in 1..total } })
+            }
+        }
+        listOf("examSnapshot" to "exams", "gradeSnapshot" to "grades", "assignmentSnapshot" to "assignments").forEach { (key,kind) ->
+            require(data.isNull(key) || data.optJSONObject(key) != null)
+            data.optJSONObject(key)?.let { s ->
+                require(s.text("kind") == kind && s.text("source") == if (kind == "assignments") "bupt-ucloud" else "bupt-mobile-$kind")
+                require(s.text("accountLabel").matches(Regex("\\*{4}[A-Za-z0-9]{0,4}")))
+                OffsetDateTime.parse(s.getString("fetchedAt"))
+                if (kind == "grades") array(s,"terms",40).objects().forEach { array(it,"items",500) }
+                else array(s,"items",if(kind == "exams") 500 else 1000)
+            }
+        }
+        array(data,"classroomSnapshots",2).objects().forEach { s ->
+            require(s.text("source") == "bupt-mobile-classrooms" && s.text("kind") == "rooms" && s.text("campus") in setOf("shahe","xitucheng"))
+            LocalDate.parse(s.getString("date")); array(s,"periods",32).objects().forEach { array(it,"rooms",3000) }
+        }
+        return data
+    }
+    fun encode(data: JSONObject): ByteArray = JSONObject().put("app","cn.campora.app").put("schemaVersion",1)
+        .put("version",BuildConfig.VERSION_NAME).put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
+}
+
+class CampusRepository(private val context: Context) {
+    private val file = AtomicFile(File(context.filesDir, "native_backup_v1.json"))
+    private val mutex = Mutex()
+    private val _data = MutableStateFlow(JSONObject())
+    val data = _data.asStateFlow()
+    val theme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[stringPreferencesKey("theme")] ?: "system" }
+    internal val school = context.settings.data.map { CampusSchools.resolve(it[stringPreferencesKey("school")] ?: "none") }
+    // Preserve old verified BUPT identities if they predate the explicit school preference.
+    // Never overwrite an explicit "none" or any newly selected school.
+    internal suspend fun migrateVerifiedSchool(id:String) {
+        if(!CampusSchools.isSelected(id)) return
+        context.settings.edit {
+            val key=stringPreferencesKey("school")
+            if(it[key]==null) it[key]=id
+        }
+    }
+    suspend fun setSchool(value:String) {
+        require(CampusSchools.find(value)!=null)
+        context.settings.edit { it[stringPreferencesKey("school")]=value }
+    }
+    val campus = context.settings.data.map { it[stringPreferencesKey("campus")] ?: "" }
+    internal val designTheme = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { CampusDesignTheme.fromId(it[stringPreferencesKey("tab_bar_style")] ?: it[stringPreferencesKey("design_theme")] ?: it[stringPreferencesKey("navigation_style")]) }
+    internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("tab_bar_style")]=value.id; it.remove(stringPreferencesKey("design_theme")); it.remove(stringPreferencesKey("navigation_style")) } }
+    val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
+    suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
+    val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
+    suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
+    suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
+    internal val tustCampus=context.settings.data.map { it[stringPreferencesKey("campus_tust")] ?: "" }
+    internal suspend fun setTustCampus(value:String) {
+        require(CampusSchools.tust.campuses.any { it.first==value })
+        context.settings.edit { it[stringPreferencesKey("campus_tust")]=value }
+    }
+    suspend fun setAppIcon(value:AppIconOption) { context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id } }
+    suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
+    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
+    suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)
+            while(true) { val n = input.read(buf); if(n < 0) break; require(out.size()+n <= LIMIT) { "备份超过 2 MB" }; out.write(buf,0,n) }
+            out.toByteArray()
+        } ?: error("无法打开文件")
+        BackupCodec.decode(bytes)
+    }
+    suspend fun replace(value: JSONObject) = withContext(Dispatchers.IO) { mutex.withLock {
+        val bytes = BackupCodec.encode(value); BackupCodec.decode(bytes)
+        val stream = file.startWrite(); try { stream.write(bytes); file.finishWrite(stream) } catch(e:Exception) { file.failWrite(stream); throw e }
+        _data.value = JSONObject(value.toString())
+    } }
+    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) { mutex.withLock {
+        val bytes = BackupCodec.encode(_data.value); require(bytes.size <= LIMIT)
+        context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(bytes) } ?: error("无法写入文件")
+    } }
+}
+class CampusViewModel(app: Application): AndroidViewModel(app) {
+    private val repo = CampusRepository(app)
+    internal val reminders=ReminderCoordinator(app,viewModelScope)
+    internal val qqAccount=QqAccountRepository(app,viewModelScope)
+    internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
+    val data = repo.data
+    private val schoolStore=SchoolIdentityStore(app)
+    private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)
+    internal val schoolIdentity=_schoolIdentity.asStateFlow()
+    private val _schoolBusy=MutableStateFlow(false)
+    internal val schoolBusy=_schoolBusy.asStateFlow()
+    private val _schoolLoginSucceeded=MutableStateFlow(false)
+    internal val schoolLoginSucceeded=_schoolLoginSucceeded.asStateFlow()
+    private val _schoolStatus=MutableStateFlow("")
+    internal val schoolStatus=_schoolStatus.asStateFlow()
+    private var schoolGeneration=0
+    private var teachingSession:TeachingSession?=null
+    private var schoolForegroundJob:kotlinx.coroutines.Job?=null
+    private val schoolContextReady=MutableStateFlow(false)
+    private val _schoolSessionState=MutableStateFlow("未认证")
+    internal val schoolSessionState=_schoolSessionState.asStateFlow()
+    private val schoolFlow=SchoolLoginFlow()
+    private val tustFlow=TustLogin(app)
+    private val _tustSms=MutableStateFlow(false)
+    internal val tustSms=_tustSms.asStateFlow()
+    private val _tustMethod=MutableStateFlow<TustMethod?>(null)
+    internal val tustMethod=_tustMethod.asStateFlow()
+    internal fun cancelTustChallenge() {
+        if(_schoolBusy.value) return
+        tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolStatus.value=""
+    }
+    init {
+        viewModelScope.launch {
+            val generation=schoolGeneration
+            val restored=withContext(Dispatchers.IO) { runCatching {
+                val stored=schoolStore.read()
+                if(stored!=null && generation==schoolGeneration) repo.migrateVerifiedSchool(stored.schoolId)
+                val school=repo.school.first()
+                if(stored?.schoolId==school.id) stored to schoolStore.readSession() else null
+            }.getOrNull() }
+            if(generation==schoolGeneration) {
+                _schoolIdentity.value=restored?.first
+                mobileAcademic.bind(restored?.first)
+                teachingSession=restored?.second
+                _schoolSessionState.value=if(restored?.first==null) "未认证" else "身份已记录"
+                if(teachingSession!=null) refreshSchoolSession()
+            }
+            schoolContextReady.value=true
+        }
+    }
+    internal fun submitSchoolLogin(username:String,password:String) {
+        if(_schoolBusy.value || !CampusSchools.isSelected(selectedSchool.value.id) || username.isBlank() || password.isEmpty()) return
+        if(selectedSchool.value.id=="tust") {
+            launchTust { tustFlow.start(username,password) }
+            return
+        }
+        _schoolBusy.value=true
+        _schoolStatus.value=""
+        ++schoolGeneration
+        viewModelScope.launch {
+            try {
+                schoolFlow.prepare()
+                val (identity,session)=schoolFlow.login(username,password)
+                try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
+                catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
+                teachingSession=session
+                // Only acknowledge success after the school response and encrypted save.
+                _schoolLoginSucceeded.value=true
+                kotlinx.coroutines.delay(650)
+                _schoolIdentity.value=identity
+                mobileAcademic.bind(identity)
+                _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
+                _schoolStatus.value=""
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-NET",e) }
+            finally { _schoolLoginSucceeded.value=false;schoolFlow.clear();_schoolBusy.value=false }
+        }
+    }
+    internal fun submitTustSms(code:String) {
+        if(selectedSchool.value.id!="tust" || !_tustSms.value || _tustMethod.value?.validCode(code)!=true) return
+        launchTust { tustFlow.complete(code) }
+    }
+    internal fun sendTustSms() {
+        if(_schoolBusy.value || !_tustSms.value || selectedSchool.value.id!="tust") return
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try { tustFlow.sendSms();_schoolStatus.value="验证码已发送，请查看对应验证渠道。" }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-SMS",e) }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    private fun launchTust(action:suspend ()->SchoolIdentity?) {
+        if(_schoolBusy.value) return
+        _schoolBusy.value=true;_schoolStatus.value=""
+        val generation=++schoolGeneration
+        viewModelScope.launch {
+            try {
+                val identity=action()
+                if(generation!=schoolGeneration || selectedSchool.value.id!="tust") return@launch
+                if(identity==null) {
+                    _tustMethod.value=tustFlow.method
+                    _tustSms.value=true;_schoolStatus.value=""
+                } else {
+                    try { withContext(Dispatchers.IO) { schoolStore.save(identity) } }
+                    catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                    catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
+                    teachingSession=null;_tustSms.value=false;_tustMethod.value=null
+                    _schoolLoginSucceeded.value=true
+                    kotlinx.coroutines.delay(650)
+                    _schoolIdentity.value=identity
+                    mobileAcademic.bind(identity)
+                    _schoolSessionState.value="学校身份已校验";_schoolStatus.value=""
+                    tustFlow.clear()
+                }
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) {
+                _schoolStatus.value=canonicalSchoolMessage(e.friendly)
+                if(tustFlow.method==null) { _tustSms.value=false;_tustMethod.value=null }
+            }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("TUST-NET",e) }
+            finally { _schoolLoginSucceeded.value=false;_schoolBusy.value=false }
+        }
+    }
+    internal fun schoolForeground(active:Boolean) {
+        mobileAcademic.foreground(active)
+        schoolForegroundJob?.cancel()
+        schoolForegroundJob=null
+        if(active) schoolForegroundJob=viewModelScope.launch {
+            while(true) {
+                val session=teachingSession
+                if(session!=null && TeachingCloud.configured && !_schoolBusy.value &&
+                    shouldRefreshTeachingSession(session.expiresAt,System.currentTimeMillis())) {
+                    refreshSchoolSession()
+                }
+                kotlinx.coroutines.delay(60_000L)
+            }
+        }
+    }
+    internal fun refreshSchoolSession() {
+        val session=teachingSession?:return
+        if(_schoolBusy.value || !TeachingCloud.configured) return
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try {
+                val updated=TeachingCloud.refresh(session)
+                withContext(Dispatchers.IO) { schoolStore.save(updated.identity,updated) }
+                teachingSession=updated;_schoolIdentity.value=updated.identity
+                _schoolSessionState.value="教学云会话已刷新"
+                _schoolStatus.value="学校会话刷新成功。"
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:SchoolSessionExpired) {
+                teachingSession=null
+                _schoolSessionState.value="会话已过期"
+                withContext(Dispatchers.IO) { runCatching { schoolStore.save(session.identity) } }
+                _schoolStatus.value="请重新登录。"
+            } catch(_:Exception) {
+                _schoolSessionState.value="在线状态待确认"
+                _schoolStatus.value="无法确认在线会话，本机身份记录仍保留。"
+            } finally { _schoolBusy.value=false }
+        }
+    }
+    internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
+        if(selectedSchool.value.id!="bupt") return
+        if(!SchoolCas.configured) {
+            _schoolStatus.value="尚未配置学校批准的 Campora 回调地址。"
+            return
+        }
+        if(_schoolBusy.value) return
+        viewModelScope.launch {
+            try {
+                val state=withContext(Dispatchers.IO) { schoolStore.begin() }
+                _schoolStatus.value="请在学校官方页面完成认证，返回应用后校验身份。"
+                launchBrowser(SchoolCas.loginUrl(state,renew))
+            } catch(_:Exception) { _schoolStatus.value="无法发起认证，请重试。" }
+        }
+    }
+    internal fun acceptSchoolCallback(uri:Uri) {
+        if(selectedSchool.value.id!="bupt" || !SchoolCas.matchesCallback(uri) || _schoolBusy.value) return
+        val state=uri.getQueryParameters("state").singleOrNull()?:return
+        val ticket=uri.getQueryParameters("ticket").singleOrNull()?:return
+        _schoolBusy.value=true
+        val generation=++schoolGeneration
+        viewModelScope.launch {
+            try {
+                val accepted=withContext(Dispatchers.IO) { schoolStore.consume(state) }
+                if(!accepted) { _schoolStatus.value="认证请求已过期或不匹配，请重新认证。";return@launch }
+                val identity=SchoolCas.validate(ticket,state)
+                if(generation!=schoolGeneration) return@launch
+                withContext(Dispatchers.IO) { schoolStore.save(identity) }
+                if(generation==schoolGeneration) {
+                    _schoolIdentity.value=identity
+                    mobileAcademic.bind(identity)
+                    teachingSession=null
+                    _schoolSessionState.value="学校身份已校验"
+                    _schoolStatus.value="学校身份校验成功。"
+                }
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-CAS-NET",e) }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    internal fun forgetSchoolIdentity() {
+        if(_schoolBusy.value) return
+        ++schoolGeneration
+        viewModelScope.launch {
+            _schoolBusy.value=true
+            try {
+                mobileAcademic.disconnect(clearIdentity=true)
+                withContext(Dispatchers.IO) { schoolStore.clear() }
+                _schoolIdentity.value=null
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
+                _schoolSessionState.value="未认证"
+                _schoolStatus.value=""
+            } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    internal val pageScrollMemory=PageScrollMemory()
+    internal val selectedSchool=repo.school.stateIn(viewModelScope,SharingStarted.Eagerly,CampusSchools.none)
+    internal fun selectSchool(id:String,confirmed:Boolean=false,onDone:()->Unit={}) {
+        if(_schoolBusy.value || CampusSchools.find(id)==null) return
+        val current=selectedSchool.value.id
+        if(id==current) { onDone();return }
+        if(!canSwitchSchool(current,id,_schoolIdentity.value!=null,confirmed)) return
+        ++schoolGeneration
+        _schoolBusy.value=true
+        viewModelScope.launch {
+            try {
+                // Fail closed: clear old identity before persisting a different provider.
+                mobileAcademic.disconnect(clearIdentity=true)
+                withContext(Dispatchers.IO) { schoolStore.clear() }
+                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
+                _schoolSessionState.value="未认证";_schoolStatus.value=""
+                repo.setSchool(id)
+                onDone()
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) { _schoolStatus.value="切换学校失败，请重试。" }
+            finally { _schoolBusy.value=false }
+        }
+    }
+    val theme: StateFlow<String?> = repo.theme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    val campus = repo.campus.map { pref -> pref.takeIf { it in setOf("shahe","xitucheng") } ?: "shahe" }
+        .stateIn(viewModelScope,SharingStarted.Eagerly,"shahe")
+    // Keep legacy BUPT business data and preferences isolated from TUST.
+    internal val schoolCampus=combine(selectedSchool,campus,repo.tustCampus) { school,buptCampus,tustCampus ->
+        CampusSchools.selectedCampus(school,if(school.id=="tust") tustCampus else buptCampus)
+    }.stateIn(viewModelScope,SharingStarted.Eagerly,"")
+    internal val businessContext=combine(repo.school,schoolCampus,schoolIdentity,qqAccount.state,mobileAcademic.state) {
+        school,campus,identity,qq,mobile ->
+        CampusBusinessContext.resolve(school,campus,identity,qq.profile!=null,"身份已记录",mobile)
+    }.combine(schoolSessionState) { context,label ->
+        context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
+    }.combine(schoolContextReady) { context,ready ->
+        context.copy(ready=ready)
+    }.stateIn(viewModelScope,SharingStarted.Eagerly,
+        CampusBusinessContext.resolve(CampusSchools.none,"",null,false,"未认证",MobileAcademicState()).copy(ready=false))
+    internal val designTheme:StateFlow<CampusDesignTheme?> = repo.designTheme.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    internal fun setDesignTheme(value:CampusDesignTheme,onSaved:()->Unit,onFailure:()->Unit) {
+        viewModelScope.launch {
+            try { repo.setDesignTheme(value); onSaved() }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:Exception) { _message.value="切换标签栏失败，请重试"; onFailure() }
+        }
+    }
+    val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
+    fun haptics(value:Boolean) = run { repo.setHaptics(value) }
+    val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
+    private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
+    private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
+    private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()
+    init { run { repo.load(); _reference.value = repo.reference() } }
+    private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
+    fun theme(value:String) = run { repo.setTheme(value) }
+    fun campus(value:String) = run {
+        val school=selectedSchool.value
+        require(CampusSchools.availableCampuses(school.id)
+            .any { it.first==value }) { "请先选择学校及对应校区" }
+        if(school.id=="tust") repo.setTustCampus(value) else repo.setCampus(value)
+    }
+    fun appIcon(value:AppIconOption,onSaved:()->Unit={},onFailure:()->Unit={}) {
+        viewModelScope.launch {
+            try {
+                // Persist before staging the alias or closing the task.
+                repo.setAppIcon(value)
+                AppIconSwitcher.stage(value)
+                onSaved()
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:Exception) {
+                _message.value="更换应用图标失败：${e.message ?: "无法保存设置"}"
+                onFailure()
+            }
+        }
+    }
+    fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
+    fun cancelImport() { _pending.value = null }
+    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份，请在功能中单独查看" } }
+    fun export(uri:Uri) = run { repo.export(uri); _message.value = "备份已导出" }
+    fun clearMessage() { _message.value = "" }
+}

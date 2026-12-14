@@ -1,27 +1,34 @@
-# 历史项目迁移
+# Campora 身份与数据规则
 
-## 1.2.7
+## Android 工程身份
 
-保留 schemaVersion 1。通知默认关闭，reminders_v1 是独立的应用私有计划，关闭时清除事件。导入旧备份不会自动订阅，先确认查看，再在通知中开启使用当前备份。退出查看后停止使用该来源。
+- Application ID：`cn.campora.app`
+- Gradle namespace：`cn.campora.app`
+- 全部 Kotlin 源码与测试 package：`cn.campora.app`
+- Kotlin 源码目录：`app/src/main/kotlin/cn/campora/app/` 与 `app/src/test/kotlin/cn/campora/app/`
+- Macrobenchmark 测试包：`cn.campora.app.benchmark.tests`
+- 应用工程名：`Campora`
 
-## 来源
-- 基础工程：`bupt-native-cloud-build.zip`（早期原生基础工程）
-- 历史最终版：0.3.7-native-preview，VersionCode 178，包名 `com.bupt.assistant`，提交 `8f4d2cea8e7ed590f9213a6c8fd3a7d6ea6b3725`
-- 增量脚本：`tools/apply-native-ui-update.py`（0.3.4 → 0.3.7 连续补丁）
+这五项身份必须保持一致。工程中不保留第二套 Android/Kotlin 命名空间。
 
-## 恢复结果
-在本地对解压的基础工程执行完整脚本，成功生成 0.3.7（versionCode 178）源码：
-`AcademicLogic.kt`、`BottomNavigation.kt`、`Data.kt`、`GlassNavigation.kt`、`MainActivity.kt`、`NativeSettings.kt`，另有资源、`campus_reference.json` 与两张校区地图。
-该源码已作为 1.0.0 的迁移基础直接提交，今后不再依赖脚本构建。
+## 备份规则
 
-## 迁移变更
-见 CHANGELOG 1.0.0。保留未改的真实业务标识：BUPT 域名（`jwgl.bupt.edu.cn`、`auth.bupt.edu.cn`、`ucloud.bupt.edu.cn` 等）、校区资料与地图、旧备份 `source` 字段（`bupt-undergraduate`、`bupt-ucloud`、`bupt-mobile-*`）。
+- 当前备份协议使用 `schemaVersion = 1`，顶层 `app` 必须严格等于 `cn.campora.app`。
+- 导出文件只写入当前 Campora 身份；导入器只接受当前 Campora 身份，其他应用标识一律拒绝。
+- 不提供其他应用身份或旧版本导出文件的兼容迁移；当前 Campora 备份导入后作为离线归档独立查看，不与实时教务数据混合。
+- 备份文件只包含明确列入导出数据结构的应用数据，不包含 QQ 登录会话、学校认证密码、Cookie 或 Android Keystore 私钥。
 
-## 数据迁移
-包名变更后 Android 视其为全新应用，不能覆盖安装 `cn.bupt.assistant`、`cn.bupt.assistant.nativepreview`、`com.bupt.assistant`。
-用户需在旧应用导出备份，再在新应用“设置 → 导入旧版备份”导入（schemaVersion 1）。导入兼容性：代码层面已放宽 `app` 字段，**未用真实旧备份验证**。
+## 校园业务数据
 
-## 未提供/缺失
-- 交接资料 zip 已收到并核对：其中基础工程 ZIP 与历史仓库中的 ZIP 完全一致（SHA-256 6DEBC034…12E1）。原版 APK 与 UI 参考截图/录屏含个人资料可能性，未提交到公开仓库；尚未做 APK 对照分析与 UI 对照。
-- 原版 WebView/JS 业务逻辑（认证、教务同步、QQ 登录等）未迁移，无实时网络业务。
-- 第三方登录（QQ 开放平台）需用新包名与签名证书重新配置，尚未处理。
+BUPT / 北邮相关域名、校区地图、学校认证协议、教学云接口和官方业务来源字段属于校园业务本身，不是应用身份兼容层。不得因品牌与包名统一而误删真实业务所需的学校标识。
+
+## 应用图标与签名
+
+Android 使用 Campora 深浅色 Adaptive Icon 与 monochrome 图层。正式 Release APK 固定使用所有者的 JKS、Alias `Campora`，V2 + V3 签名；V1/V4 关闭。证书指纹与 CI Secrets 见 [SIGNING.md](SIGNING.md)。
+
+## 发布前验证
+
+- 确认 applicationId、namespace、Kotlin package 和源码目录全部一致。
+- 全仓搜索不得出现旧 Android/Kotlin 命名空间。
+- 执行完整单元测试、Lint、Debug APK 和 Release 签名校验。
+- 在 iQOO 13 / OriginOS 上验证首次安装、QQ 登录、学校认证、通知、图标切换与当前版本备份导入/导出。

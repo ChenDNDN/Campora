@@ -1,3 +1,12 @@
+# 1.2.16 (versionCode 73)
+
+- Campora 身份彻底统一：Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包均为 `cn.campora.app`，所有 Kotlin 文件迁移至 `cn/campora/app` 目录；工程名、桌面显示名、关于页和法律文案同步更名。
+- 接入所有者提供的 Campora 原版图标：深浅色 Adaptive Icon、单色图层、设置页预览均采用原始矢量路径与配色；保留现有深浅色图标切换机制。
+- 未来 iOS Bundle ID 规划为 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`。两个平台工程尚未建立。
+- 备份导出与导入均严格限定 `app=cn.campora.app`（schemaVersion 1）；拒绝其他应用标识，不提供旧应用备份兼容。
+- Release 固定 V2 + V3（V1/V4 关闭）；CI 验证四种 scheme，并校验新证书 SHA-256 与 QQ MD5。新证书指纹已登记在 `docs/SIGNING.md`。
+- **发布阻塞**：所有者仍需更新 GitHub Actions 六项签名 Secrets 和 QQ 互联控制台中的 Android 包名/MD5；完成前不合并 main、不触发正式签名 APK。PR CI #164 的单测、Lint、Debug APK、SFCompose 资源校验均已通过；正式 Release 按 PR 规则跳过，iQOO 13 真机验收待进行。
+
 # 1.2.15 (versionCode 72)
 
 - 普通页面恢复严格镜像的进退转场：保留 5% 位移、400/1.0 弹簧轨迹与统一 CampusMotionController；进入在 42% 内容交接，退出在 58% 交接，正常完整退出按同一时间曲线反向采样。预测返回与按钮返回使用相同位移和透明度规则，取消或中断仍使用原弹簧续接。
@@ -103,7 +112,7 @@
 
 - Establish the SchoolProvider capability layer, unified CampusBusinessContext and business access policy for guest, BUPT and TUST; keep QQ independent of school identity.
 - Adapt Home G, More, My and all business routes to school capabilities and authentication state, including startup restoration.
-- Separate live academic data from legacy backup archives; restrict live data to the matching school/account and classroom campus. Legacy records remain available through explicit offline viewing. Update privacy documentation.
+- Separate live academic data from imported offline backup archives; restrict live data to the matching school/account and classroom campus. Legacy records remain available through explicit offline viewing. Update privacy documentation.
 - Centralize navigation decisions and invalidate old school/account detail stacks. Merge the school deselection fix: return directly to Home instead of reopening school selection.
 - Add business context, route guard, account isolation, archive and navigation regression tests. Preserve fixed signing, existing foreground refresh and both tab-bar styles.
 - Room persistence, per-resource sync scheduling and additional TUST services remain future phases. CI and real-device acceptance pending.
@@ -306,7 +315,7 @@
 - 基于 1.0.13 CI 48496132805 成功；新 CI 和真机视觉待验证。固定签名不变。
 
 ## 1.0.12 (VersionCode 13) — 待 CI
-- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入旧版备份。设置认证页、账户及首页姓名联动。
+- 1.0.12 / 13：北邮 CAS 接入预研及可配置客户端。使用官方外部浏览器、HTTPS App Link、随机一次性 state、学校 serviceValidate 校验、学工号及姓名解析；Android Keystore AES-GCM 加密保存最后校验的身份，不保存密码、Cookie、票据，不写入本机备份。设置认证页、账户及首页姓名联动。
 - 未获得 Campus Assistant 专属注册 service/属性授权及 HTTPS 域名，默认禁用自动身份绑定；官方教学云入口可使用。身份缓存不等于有效在线会话；重新认证利用浏览器已有 SSO（是否有效由学校决定）。退出仅清本机记录。
 - 基于 1.0.11 CI 48490187341 成功；新增 CAS XML 解析测试，CI、学校授权及真实账号端到端验证待完成。固定签名保持不变。
 
@@ -342,7 +351,7 @@
 - 1.0.7 / 8；基于 1.0.6 CI 48358668589 成功，当前 CI 和真机动画对比待验证。
 
 ## 1.0.6 (VersionCode 7) — 待 CI
-- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、旧版备份、固定签名及现有视觉动画。
+- 在所有者确认后将业务菜单重构并入 1.0.6 / 7：统一 BusinessNavigation 业务注册表、三主入口独立返回栈、首页真实离线摘要、更多分类、全业务搜索、课程详情、校园通知与个人记录独立页、设置分组。保留外部官方网页、当前备份协议、固定签名及现有视觉动画。
 - 仅一个已导入课表学期可用，不伪造学期切换或实时数据；当前 CI 和设备导航状态恢复测试待验证。
 - 底栏实心/描边共用外轮廓，保留固定尺寸；不改动导航业务结构。
 - 搜索 X 仅请求 IME 收起，宽度、叉号透明度/缩放/位置跟随真实 IME Insets 同一进度；无软键盘时回退到 260ms。
@@ -390,9 +399,9 @@
 ## 1.0.0 (VersionCode 1) — Debug APK 已构建，Lint 待修复验证
 ### 变更
 - 由历史工程“北邮小助手 原生预览 0.3.7（VersionCode 178）”迁移：基础工程 ZIP + 历史增量脚本在本地重放后，作为源码直接提交
-- 品牌：应用名 Campus Assistant；包名与 Namespace `com.campus.assistant`；Kotlin 目录 `kotlin/com/campus/assistant`
+- 品牌：应用名 Campora；Android applicationId / Namespace / Kotlin package `cn.campora.app`；Kotlin 目录 `kotlin/cn/campora/app`
 - 版本重置为 1.0.0 / 1
-- 旧版备份导入兼容：接受 `cn.bupt.assistant`、`com.bupt.assistant`、`cn.bupt.assistant.nativepreview`；导出使用 `com.campus.assistant`
+- 当前备份校验：只接受 `cn.campora.app`，不接受其他应用标识
 - 新增 Gradle Wrapper 8.13、GitHub Actions CI、release 签名配置（环境变量）
 - 历史脚本不再参与构建，已从工作树移除（保留在 Git 历史/备份分支）
 

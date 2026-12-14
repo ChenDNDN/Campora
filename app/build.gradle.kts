@@ -3,14 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.campus.assistant"
+    namespace = "cn.campora.app"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "com.campus.assistant"
+        applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 72
-        versionName = "1.2.15"
+        versionCode = 73
+        versionName = "1.2.16"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -26,6 +26,11 @@ android {
     }
     signingConfigs {
         create("release") {
+            // Campora release APKs use V2 + V3 only; V1 is unnecessary at minSdk 31.
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
             val ksPath = System.getenv("CAMPUS_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank()) {
                 storeFile = file(ksPath)

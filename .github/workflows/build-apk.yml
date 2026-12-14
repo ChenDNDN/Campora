@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Campora APK
 on:
   workflow_dispatch:
   push:
@@ -96,9 +96,10 @@ jobs:
           CAMPUS_KEY_ALIAS: ${{ secrets.CAMPUS_KEY_ALIAS }}
           CAMPUS_KEY_PASSWORD: ${{ secrets.CAMPUS_KEY_PASSWORD }}
           CAMPUS_SIGNING_CERT_SHA256: ${{ secrets.CAMPUS_SIGNING_CERT_SHA256 }}
+          CAMPUS_SIGNING_CERT_MD5: ${{ secrets.CAMPUS_SIGNING_CERT_MD5 }}
         run: |
           set -euo pipefail
-          for key in CAMPUS_KEYSTORE_BASE64 CAMPUS_KEYSTORE_PASSWORD CAMPUS_KEY_ALIAS CAMPUS_KEY_PASSWORD CAMPUS_SIGNING_CERT_SHA256; do
+          for key in CAMPUS_KEYSTORE_BASE64 CAMPUS_KEYSTORE_PASSWORD CAMPUS_KEY_ALIAS CAMPUS_KEY_PASSWORD CAMPUS_SIGNING_CERT_SHA256 CAMPUS_SIGNING_CERT_MD5; do
             if [ -z "${!key}" ]; then echo "::error::Missing fixed signing configuration: $key"; exit 1; fi
           done
           export CAMPUS_KEYSTORE_PATH="$RUNNER_TEMP/campus-release.jks"
@@ -109,27 +110,34 @@ jobs:
             --build-cache --daemon --no-configuration-cache --stacktrace --profile
           BT="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p output
-          OUT="output/Campus-Assistant-${VERSION_NAME}.apk"
+          OUT="output/Campora-${VERSION_NAME}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | tee output/apk-signature.txt
           expected=$(printf '%s' "$CAMPUS_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          expected_md5=$(echo -n "$CAMPUS_SIGNING_CERT_MD5" | tr -d ':' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' output/apk-signature.txt | tr '[:upper:]' '[:lower:]')
-          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || { echo "::error::APK signing certificate differs from fixed baseline"; exit 1; }
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || { echo "::error::APK signing certificate SHA-256 differs from fixed baseline"; exit 1; }
+          [[ "$expected_md5" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::Invalid expected signing certificate MD5"; exit 1; }
+          grep -Fx 'Verified using v1 scheme (JAR signing): false' output/apk-signature.txt
+          grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' output/apk-signature.txt
+          grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' output/apk-signature.txt
+          grep -Fx 'Verified using v4 scheme (APK Signature Scheme v4): false' output/apk-signature.txt
           test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' output/apk-signature.txt)" -eq 1
-          # QQ Connect approved the release certificate MD5, not a debug certificate.
-          grep -Fx 'Signer #1 certificate MD5 digest: b25693ca9c76f6496228620dadfd08ea' output/apk-signature.txt
+          # QQ Connect certificate MD5 is supplied as a protected secret.
+          actual_md5=$(awk -F': ' '/Signer #1 certificate MD5 digest:/ {print $2}' output/apk-signature.txt | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$actual_md5" == "$expected_md5" ]] || { echo "::error::APK signing certificate MD5 differs from QQ baseline"; exit 1; }
           "$BT/aapt" dump badging "$OUT" | tee output/apk-info.txt
-          grep -F "package: name='com.campus.assistant'" output/apk-info.txt
+          grep -F "package: name='cn.campora.app'" output/apk-info.txt
           grep -F "versionCode='${VERSION_CODE}'" output/apk-info.txt
           grep -F "versionName='${VERSION_NAME}'" output/apk-info.txt
           unzip -tq "$OUT"
           python3 scripts/verify_sfcompose_assets.py "$OUT" | tee output/sfcompose-assets.txt
-          printf "commit=%s\nversionName=%s\nversionCode=%s\nsigningCertificateSha256=%s\n" "$GITHUB_SHA" "$VERSION_NAME" "$VERSION_CODE" "$actual" > output/build-info.txt
-          (cd output && sha256sum "Campus-Assistant-${VERSION_NAME}.apk" | tee "Campus-Assistant-${VERSION_NAME}.apk.sha256")
+          printf "commit=%s\nappName=Campora\napplicationId=cn.campora.app\nversionName=%s\nversionCode=%s\nsigningCertificateSha256=%s\nsigningCertificateMd5=%s\napkSignatureSchemes=v2,v3\n" "$GITHUB_SHA" "$VERSION_NAME" "$VERSION_CODE" "$actual" "$actual_md5" > output/build-info.txt
+          (cd output && sha256sum "Campora-${VERSION_NAME}.apk" | tee "Campora-${VERSION_NAME}.apk.sha256")
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
-          name: Campus-Assistant-${{ env.VERSION_NAME }}
+          name: Campora-${{ env.VERSION_NAME }}
           path: output/
           if-no-files-found: error
       - name: Upload Gradle timing reports
