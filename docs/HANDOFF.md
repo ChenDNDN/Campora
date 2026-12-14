@@ -4,9 +4,9 @@
 - Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码及测试包统一为 `cn.campora.app`；58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部迁移至新目录与包声明。Manifest 相对组件名、AppIcon activity-alias、R 与 BuildConfig 均按新 namespace 解析。当前仓库树中的代码、配置和文档均已扫描，未发现旧命名空间字符串或旧源码目录。
 - 已接入所有者上传的原版品牌矢量图标：浅色/深色 Adaptive Icon、单色图层、设置页预览；深浅色应用图标切换逻辑保留。iOS AppIcon.appiconset 与 Web 图标仍保留在所有者原始 `campus-assistant-brand.zip`，待对应工程创建时导入/适配。
 - 备份只接受 `app=cn.campora.app` 的当前 Campora 文件（schemaVersion 1），不兼容其他应用身份或旧版本备份；导入后作为离线归档独立查看，不与实时教务数据混合。应用身份变化后不迁移旧沙盒、QQ 会话或学校认证状态。QQ callback scheme（APP ID 1906666851）保留；QQ 互联控制台需由所有者把包名改为 `cn.campora.app`、MD5 改为 `8E778710CE00A4D606AC87D13274001D`，更新后再做真机登录验收。CAS App Links 如获批域名上线，assetlinks 使用新包名和 SHA-256 `25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`。
-- Release APK 固定 V2 + V3：V1=false、V2=true、V3=true、V4=false。JKS `campora-release.jks`，Alias `Campora`，RSA 4096 / SHA256withRSA；指纹见 `docs/SIGNING.md`。JKS/密码不进入仓库。
-- GitHub Actions 需要所有者更新六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS=Campora`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。在 Secrets 与 QQ 控制台完成前，不合并 main，避免 main 发布任务用旧凭据失败。
-- PR #36 分支 `chatgpt/campora-signing-v2-v3`，最新提交 `d3e8985`；GitHub Actions CI [#164](https://github.com/ChenDNDN/campus-assistant/actions/runs/49248625708) 已通过单元测试、Lint、Debug APK、SFCompose 资源校验与许可证清单。PR 中正式 Release 构建按工作流规则跳过。未构建正式签名 Release APK，未做 iQOO 13 真机验证。
+- Release APK 固定 V2 + V3：V1=false、V2=true、V3=true、V4=false。JKS `campora-release.jks`，Alias `campora`，RSA 4096 / SHA256withRSA；指纹见 `docs/SIGNING.md`。JKS/密码不进入仓库。
+- GitHub Actions 需要所有者更新六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS=campora`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。在 Secrets 与 QQ 控制台完成前，不合并 main，避免 main 发布任务用旧凭据失败。
+- PR #36 分支 `chatgpt/campora-signing-v2-v3`；GitHub Actions CI [#165](https://github.com/ChenDNDN/campora/actions/runs/49249527896) 已通过单元测试、Lint、Debug APK、SFCompose 资源校验与许可证清单。所有者已确认六项签名 Secrets 已配置、Alias 为小写 `campora`，QQ 互联 Android 包名与 MD5 已更新。PR 中正式 Release 构建按工作流规则跳过，固定签名 Release 尚未实测；iQOO 13 真机验收待进行。
 
 # 1.2.15 / 72
 
