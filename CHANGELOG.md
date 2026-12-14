@@ -1,3 +1,8 @@
+# 1.2.19 (versionCode 76)
+
+- 深色、浅色桌面图标沿用 Campus Assistant 1.2.15（`2c33ce7`）的 `16.6667%` 四边内缩，复用 Campora 原有矢量预览图。普通与圆形入口共用对应前景。系统主题单色图标恢复原版 mdpi 至 xxxhdpi 五档资源。设置预览、包名与签名配置不变。
+- 已比对 1.2.13 和 1.2.15 的图标引用与前景资源。构建与签名结果见 [#40](https://github.com/ChenDNDN/campora/issues/40)，iQOO 13 桌面显示与覆盖安装待真机验证。
+
 # 1.2.18 (versionCode 75)
 
 - 桌面 Adaptive Icon 深色、浅色与单色前景恢复为所有者提供的 `campus-assistant-brand.zip` 原版 Android 资源参数：`translateX/Y=8.176`、`scaleX/Y=0.179`；与原始 `mipmap-xxxhdpi/ic_launcher_foreground.png` 的 432×432 资源及 232×212 可见范围一致。设置页预览不作缩放修改。
