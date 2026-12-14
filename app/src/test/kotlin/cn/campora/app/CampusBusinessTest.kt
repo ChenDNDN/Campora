@@ -45,7 +45,7 @@ class CampusBusinessTest {
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"schedule/detail",false))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"map",false))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"official_cloud",false))
-        assertEquals(AccessGate.LEGACY_ONLY,CampusBusinessPolicy.gate(guest,"assignments",false))
+        assertEquals(AccessGate.OFFLINE_BACKUP_ONLY,CampusBusinessPolicy.gate(guest,"assignments",false))
         assertEquals(AccessGate.SELECT_CAMPUS,CampusBusinessPolicy.gate(context(campus=""),"rooms",false))
     }
     @Test fun archiveNeverAutoMergesIntoLiveOrLeaksAcrossSchool() {

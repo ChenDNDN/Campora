@@ -4,9 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Capability is about implemented business behavior, not the user's current permissions. */
-internal enum class ServiceKind { PUBLIC, ACADEMIC, LEGACY }
+internal enum class ServiceKind { PUBLIC, ACADEMIC, OFFLINE_BACKUP }
 internal enum class CampusStage { NO_SCHOOL, SCHOOL_SELECTED, IDENTITY_RECORDED, ACADEMIC_CONNECTED }
-internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, LEGACY_ONLY, UNSUPPORTED }
+internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, OFFLINE_BACKUP_ONLY, UNSUPPORTED }
 
 /** Describes a school without pretending that an unimplemented endpoint exists. */
 internal interface SchoolProvider {
@@ -27,7 +27,7 @@ internal object SchoolProviders {
         override val capabilities=mapOf(
             "schedule" to ServiceKind.ACADEMIC,"grades" to ServiceKind.ACADEMIC,
             "exams" to ServiceKind.ACADEMIC,"rooms" to ServiceKind.ACADEMIC,
-            "assignments" to ServiceKind.LEGACY,"weather" to ServiceKind.LEGACY,"posts" to ServiceKind.LEGACY,
+            "assignments" to ServiceKind.OFFLINE_BACKUP,"weather" to ServiceKind.OFFLINE_BACKUP,"posts" to ServiceKind.OFFLINE_BACKUP,
             "map" to ServiceKind.PUBLIC,"bus" to ServiceKind.PUBLIC,"notices" to ServiceKind.PUBLIC,
             "official_academic" to ServiceKind.PUBLIC,"official_cloud" to ServiceKind.PUBLIC,
             "library" to ServiceKind.PUBLIC,"dining" to ServiceKind.PUBLIC
@@ -77,7 +77,7 @@ internal data class CampusBusinessContext(
     }
 }
 
-/** Legacy imports have no trusted full account ID. Explicit viewing is isolated from all live results. */
+/** Imported Campora backups are explicitly viewed offline and never merged into live results. */
 internal object CampusBusinessPolicy {
     private val archiveKeys=setOf("academicSchedule","academicDeletions","gradeSnapshot","examSnapshot",
         "assignmentSnapshot","classroomSnapshots","weatherSnapshots","posts")
@@ -97,7 +97,7 @@ internal object CampusBusinessPolicy {
         if(!context.ready) emptyList() else BusinessNavigation.groups.mapNotNull { group ->
             val entries=group.entries.filter { entry ->
                 val kind=context.provider.capabilities[entry.route]
-                kind!=null && (kind!=ServiceKind.LEGACY || archive)
+                kind!=null && (kind!=ServiceKind.OFFLINE_BACKUP || archive)
             }
             if(entries.isEmpty()) null else group.copy(entries=entries)
         }
@@ -112,7 +112,7 @@ internal object CampusBusinessPolicy {
             return AccessGate.SELECT_CAMPUS
         return when(context.provider.capabilities[key]) {
             ServiceKind.PUBLIC -> AccessGate.OPEN
-            ServiceKind.LEGACY -> if(archive) AccessGate.OPEN else AccessGate.LEGACY_ONLY
+            ServiceKind.OFFLINE_BACKUP -> if(archive) AccessGate.OPEN else AccessGate.OFFLINE_BACKUP_ONLY
             ServiceKind.ACADEMIC -> when {
                 archive -> AccessGate.OPEN
                 context.identity==null -> AccessGate.VERIFY_IDENTITY
@@ -146,7 +146,7 @@ internal object CampusBusinessPolicy {
         AccessGate.VERIFY_IDENTITY -> "my/auth"
         AccessGate.CONNECT_ACADEMIC -> "my/academic"
         AccessGate.SELECT_CAMPUS -> "my/school"
-        AccessGate.LEGACY_ONLY -> "archive"
+        AccessGate.OFFLINE_BACKUP_ONLY -> "archive"
         else -> null
     }
 }

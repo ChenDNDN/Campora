@@ -322,7 +322,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
         if(key=="archive") {
             if(!business.provider.supportsMobileAcademic) {
-                scope.launch { snackbar.showSnackbar("旧版备份仅适用于北京邮电大学，请先选择对应学校") }
+                scope.launch { snackbar.showSnackbar("离线备份仅适用于北京邮电大学，请先选择对应学校") }
             } else if(!hasArchive) {
                 go("settings/data")
             } else archivePrompt=true
@@ -657,12 +657,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }
         }
         if(archivePrompt) SchoolConfirmationCard(
-            title="查看旧版离线备份？",
-            message="旧版备份无法确认完整所属学号。仅在你确认这是自己的备份后单独查看，不与当前学校在线数据合并。退出查看、切换学校或身份、重新导入后自动关闭。",
+            title="查看离线备份？",
+            message="离线备份无法确认完整所属学号。仅在你确认这是自己的备份后单独查看，不与当前学校在线数据合并。退出查看、切换学校或身份、重新导入后自动关闭。",
             confirmLabel="查看备份",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
             onDismiss={archivePrompt=false;vm.reminders.target.value=null},onConfirm={archivePrompt=false;archiveGranted=true})
-        if(pending!=null) SchoolConfirmationCard(title="导入旧版备份？",message="将替换本预览版的离线记录。备份中可能含课表、成绩和作业等个人信息。导入不代表完成学校认证；请仅导入自己的备份。",
+        if(pending!=null) SchoolConfirmationCard(title="导入备份？",message="将替换当前保存的离线备份。备份中可能含课表、成绩和作业等个人信息。导入后仅用于独立离线查看，不会与实时教务数据合并；请仅导入本人导出的 Campora 备份。",
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
@@ -677,7 +677,7 @@ private val LocalArchiveExit=staticCompositionLocalOf<()->Unit> { {} }
     val state=rememberCampusListState()
     val padding=PaddingValues(start=20.dp,end=20.dp,top=LocalPageTop.current,bottom=LocalPageBottom.current)
     LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=padding,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        if(archive) item(key="archive-scope-notice") { Panel { Line("旧版离线备份","未验证所属账号 · 退出查看",{exit()}) } }
+        if(archive) item(key="archive-scope-notice") { Panel { Line("离线备份","未验证所属账号 · 退出查看",{exit()}) } }
         content()
     }
 }
@@ -701,7 +701,7 @@ private val LocalArchiveExit=staticCompositionLocalOf<()->Unit> { {} }
 @Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel {
     val live=s?.optBoolean("mobileLive")==true
     Text(if(live) "学校移动教务 · 已查询" else if(s==null) "尚未获取数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold)
-    Text(if(s==null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人旧版备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
+    Text(if(s==null) "北邮用户可在我的 › 学校 › 教务查询连接并同步，或导入本人离线备份。" else "获取时间："+s.text("fetchedAt").ifBlank { "未提供" }+"。请以学校官方系统为准。",fontSize=13.sp)
     if(!live) LocalSchoolProvider.current.academicPortals[route]?.let { External(it,open=open) }
 } }
 internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int> {
@@ -1065,7 +1065,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         Text("本校校园服务尚未接入")
         Line("学校统一身份认证",action={go("my/auth")})
     } }
-    if(archive) item { Panel { Line("正在查看旧版离线备份","与在线数据独立",{go("archive/exit")}) } }
+    if(archive) item { Panel { Line("正在查看离线备份","与在线数据独立",{go("archive/exit")}) } }
     items(groups,key={it.route}) { group ->
         Panel {
             Text(group.title,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
@@ -1073,14 +1073,14 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 if(index>0) HorizontalDivider()
                 Line(entry.title,when {
                     entry.url!=null -> "学校官方网页"
-                    context.provider.capabilities[entry.route]==ServiceKind.LEGACY -> "旧版离线记录"
+                    context.provider.capabilities[entry.route]==ServiceKind.OFFLINE_BACKUP -> "离线备份记录"
                     else -> ""
                 },{go(entry.route)})
             }
         }
     }
     if(context.ready && context.provider.supportsMobileAcademic && !archive) item {
-        Panel { Line(if(hasArchive) "查看旧版离线备份" else "导入旧版离线备份","不与在线教务混合",{go("archive")}) }
+        Panel { Line(if(hasArchive) "查看离线备份" else "导入离线备份","不与在线教务混合",{go("archive")}) }
     }
 }
 @Composable private fun GatedBusiness(context:CampusBusinessContext,route:String,archive:Boolean,go:(String)->Unit,
@@ -1098,7 +1098,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 AccessGate.VERIFY_IDENTITY -> "请先完成学校统一身份认证"
                 AccessGate.CONNECT_ACADEMIC -> "请连接学校教务"
                 AccessGate.SELECT_CAMPUS -> "请先选择常用校区"
-                AccessGate.LEGACY_ONLY -> "该功能目前仅支持旧版离线备份"
+                AccessGate.OFFLINE_BACKUP_ONLY -> "该功能目前仅支持离线备份"
                 else -> "当前学校尚未接入此服务"
             }
             Text(label,fontWeight=FontWeight.SemiBold)
@@ -1108,10 +1108,10 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     AccessGate.VERIFY_IDENTITY->"统一身份认证"
                     AccessGate.CONNECT_ACADEMIC->"教务查询"
                     AccessGate.SELECT_CAMPUS->"选择常用校区"
-                    else->"查看或导入旧版备份"
+                    else->"查看或导入离线备份"
                 },action={go(target)})
             }
-            if(gate==AccessGate.LEGACY_ONLY && route=="assignments")
+            if(gate==AccessGate.OFFLINE_BACKUP_ONLY && route=="assignments")
                 Line("前往官方教学云",action={go("official_cloud")})
         } }
     }

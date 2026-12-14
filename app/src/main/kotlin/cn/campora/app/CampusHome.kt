@@ -97,7 +97,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         if(archive) item(key="home-archive") {
             HomeSurface(onClick={go("archive/exit")}) {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    HomeCardTitle("正在查看旧版备份",SettingsGlyphs.database)
+                    HomeCardTitle("正在查看离线备份",SettingsGlyphs.database)
                     Text("未验证所属账号 · 点击退出查看",fontSize=13.sp,color=muted)
                 }
             }
@@ -193,7 +193,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.homework,
                     if(assignments==null) "—" else pending.toString(),"待完成作业",
-                    if(assignments==null) "仅支持旧版备份" else "离线作业记录",{go("assignments")})
+                    if(assignments==null) "仅支持离线备份" else "离线作业记录",{go("assignments")})
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.academic,
                     if(exams==null || examRows.isNotEmpty() && undated==examRows.size) "—" else nextExams.size.toString(),"近期考试",
                     when { exams==null->"尚未获取";undated>0->"14天内 · ${undated}项日期未知";else->"未来14天（含今天）" },{go("exams")})

@@ -112,7 +112,7 @@
 
 - Establish the SchoolProvider capability layer, unified CampusBusinessContext and business access policy for guest, BUPT and TUST; keep QQ independent of school identity.
 - Adapt Home G, More, My and all business routes to school capabilities and authentication state, including startup restoration.
-- Separate live academic data from legacy backup archives; restrict live data to the matching school/account and classroom campus. Legacy records remain available through explicit offline viewing. Update privacy documentation.
+- Separate live academic data from imported offline backup archives; restrict live data to the matching school/account and classroom campus. Legacy records remain available through explicit offline viewing. Update privacy documentation.
 - Centralize navigation decisions and invalidate old school/account detail stacks. Merge the school deselection fix: return directly to Home instead of reopening school selection.
 - Add business context, route guard, account isolation, archive and navigation regression tests. Preserve fixed signing, existing foreground refresh and both tab-bar styles.
 - Room persistence, per-resource sync scheduling and additional TUST services remain future phases. CI and real-device acceptance pending.

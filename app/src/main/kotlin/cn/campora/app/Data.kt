@@ -428,7 +428,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
-    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入旧版备份，请在功能中单独查看" } }
+    fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份，请在功能中单独查看" } }
     fun export(uri:Uri) = run { repo.export(uri); _message.value = "备份已导出" }
     fun clearMessage() { _message.value = "" }
 }
