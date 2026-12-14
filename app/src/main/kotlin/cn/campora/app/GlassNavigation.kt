@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.os.Build
 import androidx.compose.ui.graphics.luminance

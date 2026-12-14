@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import java.time.LocalDate
 import java.time.LocalTime

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.app.Application
 import android.content.Context
@@ -22,7 +22,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-internal val LEGACY_BACKUP_APPS = setOf("cn.campora.app", "cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "com.campus.assistant")
+internal val LEGACY_BACKUP_APPS = setOf("cn.campora.app", "cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "cn.campora.app")
 
 private val Context.settings by preferencesDataStore("campus_settings")
 private const val LIMIT = 2 * 1024 * 1024

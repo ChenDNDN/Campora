@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 internal data class CampusSchool(val id:String,val name:String,val teachingCloudUrl:String,
     val campuses:List<Pair<String,String>> = emptyList(),

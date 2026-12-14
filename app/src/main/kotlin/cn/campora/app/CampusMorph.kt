@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
