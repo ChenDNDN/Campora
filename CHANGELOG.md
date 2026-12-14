@@ -1,7 +1,7 @@
-# 1.2.17 (versionCode 74)
+# 1.2.18 (versionCode 75)
 
-- 桌面 Adaptive Icon 前景尺寸恢复至 Campus Assistant 1.2.13：以旧 APK 的 432×432 前景资源 `res/_q.png` 为基准（可见图形边界 246×226 px），将深色、浅色及单色矢量前景校准为 `scale=0.1909`、`translate=5.1296`；设置页预览保持原始 512×512 品牌图形，不随桌面前景缩放。
-- 版本号递增至 1.2.17 / versionCode 74；应用包名、固定签名与其他功能保持不变。
+- 桌面 Adaptive Icon 深色、浅色与单色前景恢复为所有者提供的 `campus-assistant-brand.zip` 原版 Android 资源参数：`translateX/Y=8.176`、`scaleX/Y=0.179`；与原始 `mipmap-xxxhdpi/ic_launcher_foreground.png` 的 432×432 资源及 232×212 可见范围一致。设置页预览不作缩放修改。
+- 版本升级至 1.2.18 / versionCode 75；包名、固定签名与其他功能保持不变。
 
 # 1.2.16 (versionCode 73)
 
