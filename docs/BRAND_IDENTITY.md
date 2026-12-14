@@ -4,7 +4,7 @@
 
 | 平台 | 标识字段 | 目标值 | 状态 |
 |---|---|---|---|
-| Android | `applicationId` | `cn.campora.app` | 所有者已确认，当前迁移候选 |
+| Android | `applicationId` | `cn.campora.app` | 所有者已确认并已完成全量迁移（1.2.16+） |
 | iOS | Bundle Identifier | `cn.campora.app` | 已规划，待 iOS 工程创建及 Apple 后台登记 |
 | HarmonyOS | `bundleName` | `cn.campora.harmony` | 暂定，正式上架前核验平台规则与可用性 |
 

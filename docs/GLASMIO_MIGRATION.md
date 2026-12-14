@@ -1,3 +1,5 @@
+> **当前状态（1.2.23）**：Glasmio `v0.1.6` 已正式合入 `main`（通过 `third_party/glasmio` Git 子模块组合构建，`minSdk 31` / `compileSdk 37.1` / AGP 9.4.1 / Gradle 9.6 / JDK 21），支持「经典 / Liquid Glass」双主题切换，并按 1.1.1+ 约束收敛至底栏与指定设置控件。以下为 1.0.33–1.0.38 迁移阶段历史记录。
+
 # 1.0.38 Restore native home menu and refine overflow spacing
 
 - Compared the same-size 698x1536 screenshots: Campus Assistant regular icon centers about 116px apart; ChatGPT regular icon centers about 93px apart. Adjust shared menu center pitch from 60dp to 48dp (~20% tighter), end padding 10dp to 8dp, horizontal inset 16dp to 24dp, icon gap 14dp to 16dp. Content-measured width, original labels/brand version, equal center spacing and edge-inclusive pressed backgrounds for classic and in-window settings menus retained.

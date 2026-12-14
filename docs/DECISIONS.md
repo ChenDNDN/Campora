@@ -4,7 +4,7 @@
 - 未来 iOS Bundle Identifier 采用 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，正式上架前核验可用性与平台规则。
 - Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包统一为 `cn.campora.app`；不保留双命名空间。
 - 所有者提供的品牌图标资源用于 Android：深浅色两套 Adaptive Icon、单色图层与设置页预览。浅色 `#F6F4EF` / `#0E4F43` / `#299D7C`；深色 `#101917` / `#2EC492` / `#F4F1E8`。iOS AppIcon 资源待 iOS 工程建立时导入；鸿蒙图标待原生工程建立时适配。
-- 正式 APK 使用 V2 + V3，关闭 V1/V4；签名身份固定为所有者生成的 Campora JKS，Alias `Campora`。新证书 MD5 与 SHA-256 已记录于 `docs/SIGNING.md`。GitHub Secrets 与 QQ 互联控制台更新完成前不合并触发正式发布。
+- 正式 APK 使用 V2 + V3，关闭 V1/V4；签名身份固定为所有者生成的 Campora JKS，Alias 小写 `campora`。新证书 MD5 与 SHA-256 已记录于 `docs/SIGNING.md`；六项 GitHub Secrets 与 QQ 互联 `cn.campora.app` / MD5 配置已完成并在 `main` 发布构建中验证通过。
 
 # 1.2.15 动画镜像与扫码
 
@@ -31,12 +31,8 @@
 - Upstream Apache-2.0 applies to original code; third-party icon assets / Apple artwork have separate terms. No SF Pro font or upstream demo wallpapers copied. Review AAR asset redistribution before release; keep upstream legal notices.
 - CI and physical device verification pending. Upstream 0.1.6 artifact availability has not independently been verified. Test theme persistence/restart, both themes, API31 and API33+, all business routes, IME, modal backdrop, signing and upgrade. Do not merge if incompatible.
 
-# 已确认决策
+# 历史早期决策（2026-12-09 – 2026-12-10，已被上方 2026-12-14 决策覆盖更新）
 
 - 2026-12-09：所有者确定 ChatGPT 主导、Claude 辅助，GitHub 为唯一共享开发状态中心。
-- 应用名 Campora，包名与 namespace `cn.campora.app`；保持 Kotlin / Compose 原生开发。
-- 新图标不以北邮蓝为设计基础；最终标志和配色未确定。现有 UI 不擅自重配色；真实学校标识保留。
-- 主分支通过 PR 与 CI 审查后合并；不隐藏失败检查。稳定发布签名尚待配置。
-
-- 2026-12-09：所有者要求每次交付默认补丁版本递增，versionCode +1，包名与签名固定。禁止临时 Debug APK 交付；固定签名迁移及测试见 SIGNING.md。
-- 2026-12-10：所有者确认全新深色/浅色两套品牌图标（墨黑底 `#101917` + 薄荷绿/米白图形为默认，米白底 `#F6F4EF` + 深绿图形为备选），采用完整 Adaptive Icon + `monochrome`，在设置首页「外观」下方提供独立「应用图标」子页（`onStop()` 时切换 `activity-alias`），并移除「常规」入口与子页。
+- 2026-12-09：保持 Kotlin / Compose 原生开发；主分支通过 PR 与 CI 审查后合并，不隐藏失败检查；每次交付默认补丁版本递增，versionCode +1，包名与签名固定，禁止临时 Debug APK 交付（见 [SIGNING.md](SIGNING.md)）。
+- 2026-12-10：所有者确认深浅色两套品牌图标方向（不使用北邮蓝），默认深色并提供设置内图标切换；后续于 1.2.16–1.2.23 正式演进为上方 Campora 品牌图标与通知/系统图标规范。

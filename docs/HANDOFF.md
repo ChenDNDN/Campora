@@ -1,3 +1,11 @@
+# 文档校对与分支清理（1.2.23 / 80，仅维护文档）
+
+2026-12-14 | Claude（按所有者明确指令） | 临时分支 `claude/docs-reconcile-1.2.23` -> PR 合并 `main` 后删除
+- 基于 `main` `5934dfd`（[Build Campora APK #49302116783](https://github.com/ChenDNDN/campora/actions/runs/49302116783) 已通过）。未修改 `app/`，按 `AGENTS.md` 维护文档规则保持 `versionName = 1.2.23` / `versionCode = 80`。
+- 分支清理：按所有者指令删除远端除 `main` 外的全部 18 个历史分支（`chatgpt/*` 与 `fix/*`，其中 `chatgpt/launcher-icon-scale-1.2.17` 已被后续 1.2.18–1.2.23 图标提交取代），待本 PR 合并后亦删除本临时分支，使仓库仅保留 `main`。
+- 文档更正：对照 1.2.23 实际代码与工作流，统一更正 `AGENTS.md`、`README.md` 与 `docs/` 全部文档中的过时表述（JKS Alias 统一小写 `campora`、补全六项 Secrets、补充 TUST 实验性认证与多高校现状、更新 4 主标签 / Glasmio 0.1.6 / Campus Motion 2.1 / 侧推面板 / 受限离线法律文档 WebView / 严格 `cn.campora.app` 备份策略、刷新 `KNOWN_ISSUES.md` / `ARCHITECTURE.md` / `ROADMAP.md` / `TASKS.md` / `TESTING.md` / `PROJECT_STATE.md` / `API.md` / `QQ_AUTH.md` / `SCHOOL_AUTH.md` / `DESIGN_SYSTEM.md` / `BRAND_IDENTITY.md` / `DECISIONS.md` / `MIGRATION.md` 及历史提案状态头）。
+- 实际测试结果：以本 PR 对应的 GitHub Actions CI 结果为准；不涉及 APK 逻辑变更，iQOO 13 真机验收状态不变。
+
 # Campora 1.2.23 / 80
 
 分支 `chatgpt/origin-notification-artwork-1.2.23` 基于 `8f0a724`。1.2.22 在 OriginOS 17 真机复现两处彩色标志偏大。系统图标改用原始矢量，保留桌面别名。上版 [构建 #183](https://github.com/ChenDNDN/campora/actions/runs/49295923139) 通过。提交、PR、构建与安装验证跟踪 [#42](https://github.com/ChenDNDN/campora/issues/42)。

@@ -1,3 +1,22 @@
+# 测试与自动化验证总览（Campora 1.2.23）
+
+## 自动化 CI 门禁（`.github/workflows/build-apk.yml`）
+- 校验 `third_party/glasmio` 固定子模块提交与官方 QQ SDK 3.5.20 SHA-256。
+- 执行单元测试、阻断式 Lint、Debug 构建与运行时许可证扫描：
+  `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:scanRuntimeLicenses`
+- 校验 SFCompose 按需打包资产（`scripts/verify_sfcompose_assets.py`）。
+- PR 仅执行上述 Debug 与门禁校验（修改 `app/` 时强制检查 `versionCode +1` 与 `versionName` 递增）；`main` 发布分支额外构建 Release APK，显式执行 V2 + V3（关闭 V1/V4）`apksigner` 签名与 API 24+/平台双范围校验，核验 `cn.campora.app`、证书 SHA-256 与 QQ MD5、ZIP 完整性并上传产物。
+- 可选本地性能测试：`gradlew.bat -PcampusBenchmark=true :macrobenchmark:connectedBenchmarkAndroidTest`（需真机，不纳入常规 CI）。
+
+## 当前状态（截至 1.2.23 / 80）
+| 项目 | 结果 |
+|---|---|
+| 单元测试 / 阻断式 Lint / Debug & Release 构建 / SFCompose 校验 / 许可证清单 | 通过（`main@5934dfd`，[Actions #49302116783](https://github.com/ChenDNDN/campora/actions/runs/49302116783)） |
+| 固定签名 V2 + V3 与证书 SHA-256 / QQ MD5 校验 | 通过（Campora JKS，Alias `campora`） |
+| iQOO 13（Android 16 / OriginOS）真机功能、1.2.23 图标/通知、转场与升级验收 | 以真机实测为准，未经实测项一律不标为通过 |
+
+---
+
 # 1.2.23 通知图标验收
 
 AppIconTest 对照两种原图和单色图的路径、固有尺寸与画布，分别验证桌面别名、应用级图标和 SuperX 引用。真机在保留数据的前提下从 1.2.22 升级，复查状态栏及展开的通知，区分系统外框与内部标志。仅检查图标，避免保存通知正文。
@@ -131,22 +150,10 @@ PageMotion 正反向位移测试覆盖 1080px、1440px 和取整。检查设置�
 - Check entire trigger press overlay plus first/middle/last popup choice rows (including rounded top/bottom edges), in light and dark mode. No dead stripes.
 - Device checks are not marked passed until performed. Older notes below document historical versions.
 
-# 测试
+# 早期历史测试记录（1.0.0 – 1.0.3，已被上方 1.2.23 总览取代）
 
-## 自动化
-- 单元测试：`./gradlew :app:testDebugUnitTest`（`AcademicLogicTest`）
-- Lint：`./gradlew :app:lintDebug`
-- CI 还会验证 APK 包名、版本号、签名（若已配置）、完整性并生成 SHA-256
-
-## 实际结果
-| 项目 | 结果 |
-|---|---|
-| 单元测试 / Debug APK 构建与校验 | 通过（历史 Actions 48246103170） |
-| Lint | 失败（Scaffold padding 未使用，历史工作流非阻断；修复待本次 CI 验证） |
-| 真机（iQOO 13）功能、视觉、动画、IME | 未测试 |
-| 安装、覆盖升级、数据迁移 | 未测试 |
- 
-历史记录：https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170。新提交的测试结论以对应 Actions 为准。Debug APK 可安装性不代表签名一致或覆盖升级成功。
+## 历史记录（1.0.0）
+- 历史 Debug 构建：https://github.com/ChenDNDN/campora/actions/runs/48246103170（早期 Lint 失败已于后续版本修复并恢复为阻断式门禁）。
 
 ## 2026-12-09 界面回归检查（待真机）
 - PR #2 单元测试、Lint、Debug APK 及签名和包版本验证已通过：https://github.com/ChenDNDN/campus-assistant/actions/runs/48252565696

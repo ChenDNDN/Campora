@@ -22,12 +22,12 @@ Glasmio 固定为 v0.1.6 Git 子模块，通过 Gradle composite build 构建。
 ```
 
 未配置签名时 release 产物为未签名 APK，不可安装。签名通过环境变量 `CAMPUS_KEYSTORE_PATH`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`、`CAMPUS_KEY_PASSWORD` 提供；
-CI 使用仓库 Secrets `CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`、`CAMPUS_KEY_PASSWORD`。
+CI 使用仓库六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`（`campora`）、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。
 
 生成密钥示例（密钥文件切勿提交）：
 ```
-keytool -genkeypair -v -keystore campora-release.jks -alias Campora -keyalg RSA -keysize 4096 -validity 36500
-base64 -w0 campus-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
+keytool -genkeypair -v -keystore campora-release.jks -storetype JKS -alias campora -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500
+base64 -w0 campora-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
 ```
 
 Debug APK 仅用于 CI。正式 APK 只从可信 main 固定签名发布，未配置签名或证书不一致时禁止上传。版本默认补丁 +1、versionCode +1。详细配置见 [docs/SIGNING.md](docs/SIGNING.md)。
