@@ -25,3 +25,11 @@
 - 交接资料 zip 已收到并核对：其中基础工程 ZIP 与历史仓库中的 ZIP 完全一致（SHA-256 6DEBC034…12E1）。原版 APK 与 UI 参考截图/录屏含个人资料可能性，未提交到公开仓库；尚未做 APK 对照分析与 UI 对照。
 - 原版 WebView/JS 业务逻辑（认证、教务同步、QQ 登录等）未迁移，无实时网络业务。
 - 第三方登录（QQ 开放平台）需用新包名与签名证书重新配置，尚未处理。
+
+
+## 1.2.16 Campora 应用身份迁移
+
+- Android Application ID 从 `com.campus.assistant` 改为 `cn.campora.app`。Android 将其视为独立新应用，可与旧应用并存；不会覆盖旧安装，也不会自动共享旧应用私有目录、DataStore、Keystore 密钥或 QQ 本地会话。
+- 迁移用户数据：先在旧 Campus Assistant 中通过「设置 → 导出备份」导出 JSON；安装 Campora 后通过「设置 → 导入旧版备份」导入。备份协议仍为 `schemaVersion = 1`。导入器接受新 `cn.campora.app`、旧 `com.campus.assistant` 和历史北邮包名；导出器只写新 `cn.campora.app`。对应单元测试覆盖新旧 app 标识，但尚未使用真实用户旧备份端到端验证。
+- QQ 会话凭据、学校认证密码/Cookie/Keystore 私有密钥不会通过普通备份迁移；在 Campora 中需要重新登录 QQ、重新进行学校认证。旧应用在确认 Campora 功能和数据完整前不要卸载。
+- 新 JKS 与新签名只用于 Campora 新包；它不是旧应用签名的延续。旧包继续由原应用身份独立管理。

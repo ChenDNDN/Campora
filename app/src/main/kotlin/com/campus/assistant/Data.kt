@@ -22,7 +22,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-internal val LEGACY_BACKUP_APPS = setOf("cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "com.campus.assistant")
+internal val LEGACY_BACKUP_APPS = setOf("cn.campora.app", "cn.bupt.assistant", "com.bupt.assistant", "cn.bupt.assistant.nativepreview", "com.campus.assistant")
 
 private val Context.settings by preferencesDataStore("campus_settings")
 private const val LIMIT = 2 * 1024 * 1024
@@ -70,7 +70,7 @@ object BackupCodec {
         }
         return data
     }
-    fun encode(data: JSONObject): ByteArray = JSONObject().put("app","com.campus.assistant").put("schemaVersion",1)
+    fun encode(data: JSONObject): ByteArray = JSONObject().put("app","cn.campora.app").put("schemaVersion",1)
         .put("version",BuildConfig.VERSION_NAME).put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
 }
 
