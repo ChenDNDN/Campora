@@ -93,7 +93,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val section=sectionStack.last()
     var pendingStack by remember { mutableStateOf<List<String>?>(null) }
     var pendingInfoMenu by remember { mutableStateOf(false) }
-    val infoMenu=remember { MutableTransitionState(false) }
+    val infoEligible=active && section.isEmpty() && !motion.busy
+    val infoMenu=remember(infoEligible) { CampusOverflowSelection() }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val activity=androidx.activity.compose.LocalActivity.current
@@ -125,11 +126,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         if(section!=value) requestStack(sectionStack+value)
     }
     fun openInfoMenu() {
-        if(pendingStack!=null) return
+        if(!infoEligible || pendingStack!=null || infoMenu.awaitingAction) return
         val waitForIme=imeMovingOrVisible || searching
         focusManager.clearFocus(force=true)
         keyboard?.hide()
-        if(waitForIme) pendingInfoMenu=true else infoMenu.targetState=true
+        if(waitForIme) pendingInfoMenu=true else infoMenu.state.targetState=true
     }
     fun finishSearchClose() {
         if(!searching) return
@@ -169,7 +170,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             if(searching) finishSearchClose()
             pendingStack?.let { changeStack(it) }
             pendingStack=null
-            if(pendingInfoMenu) infoMenu.targetState=true
+            if(pendingInfoMenu && infoEligible) infoMenu.state.targetState=true
             pendingInfoMenu=false
         }
     }
@@ -192,7 +193,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     fun back() {
         pendingInfoMenu=false
         pendingStack=null
-        if(infoMenu.targetState) { infoMenu.targetState=false; return }
+        if(infoMenu.isOpenOrClosing) { infoMenu.state.targetState=false; return }
         if(sectionStack.size>1) {
             // Pop exactly one actual page per event. The opaque IME backing
             // already protects the outgoing transition.
@@ -207,7 +208,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             onBack()
         }
     }
-    val canPreviewBack=!searching && !infoMenu.targetState && !imeMovingOrVisible && pendingStack==null && !pendingInfoMenu
+    val canPreviewBack=!searching && !infoMenu.isOpenOrClosing && !imeMovingOrVisible && pendingStack==null && !pendingInfoMenu
     BackHandler(enabled=active && !canPreviewBack && !motion.gesturing) { back() }
     // The root owns the actual button slots. Keep their callbacks current without
     // publishing a fresh lambda object on every recomposition.
@@ -221,8 +222,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     }
     SideEffect { if(active) onHeaderBinding(headerBinding) }
     DisposableEffect(infoMenu) { onDispose { onHeaderBinding(null) } }
-    LaunchedEffect(section,active) {
-        if(!active || section.isNotEmpty()) infoMenu.targetState=false
+    LaunchedEffect(infoEligible) {
+        if(!infoEligible) pendingInfoMenu=false
     }
     val identity by vm.schoolIdentity.collectAsStateWithLifecycle()
     val schoolBusy by vm.schoolBusy.collectAsStateWithLifecycle()

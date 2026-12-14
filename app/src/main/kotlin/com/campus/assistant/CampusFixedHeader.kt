@@ -1,9 +1,5 @@
 package com.campus.assistant
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +46,7 @@ internal enum class CampusHeaderScene(val back:Boolean,val right:HeaderRight?) {
     }
 }
 
-internal class SettingsHeaderBinding(val section:String,val menu:MutableTransitionState<Boolean>,val canPreviewBack:Boolean,
+internal class SettingsHeaderBinding(val section:String,val menu:CampusOverflowSelection,val canPreviewBack:Boolean,
     val back:()->Unit,val showInfo:()->Unit,val openSection:(String)->Unit,val open:(String)->Unit)
 
 internal enum class HeaderGlyph { Menu, Close, Back, Plus, Minus, Info }
@@ -156,65 +152,65 @@ internal object CampusHeaderGeometry {
         return CampusHeaderGeometry.blend(if(a==HeaderRight.Info || a==HeaderRight.AuthInfo) 1f else 0f,
             if(b==HeaderRight.Info || b==HeaderRight.AuthInfo) 1f else 0f,motion.fraction)
     }
-    // Popup state belongs only to a settled, interactive root visit.
-    var menuGeneration by remember { mutableIntStateOf(0) }
+    // Popup lifetime is bound to a settled screen visit. Close before dispatch,
+    // then discard the complete visit state when navigating away.
     val menuEligible=scene==CampusHeaderScene.Root && !drawerVisible && !motion.busy
-    val quickMenu=remember(menuEligible,menuGeneration) { MutableTransitionState(false) }
-    val minus=key(menuGeneration,menuEligible) {
-        animateFloatAsState(if(quickMenu.targetState) 1f else 0f,
-            spring(dampingRatio=Spring.DampingRatioNoBouncy,stiffness=700f),label="header plus morph")
-    }
+    val quickMenu=remember(menuEligible) { CampusOverflowSelection() }
+    val quickReveal=campusOverflowReveal(quickMenu.state)
+    if(menuEligible) CampusOverflowSelectionEffect(quickMenu)
+    val settingsMenu=settings?.menu
+    val settingsEligible=right==HeaderRight.Info && settingsMenu!=null && !motion.busy
+    if(settingsEligible && settingsMenu!=null) CampusOverflowSelectionEffect(settingsMenu)
+    val menuClosing=quickMenu.awaitingAction || settingsMenu?.awaitingAction==true
     fun navigateFromMenu(destination:String) {
-        quickMenu.targetState=false
-        menuGeneration++
-        onGo(destination)
+        quickMenu.select { onGo(destination) }
     }
     Box(Modifier.fillMaxWidth().graphicsLayer {
         translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,!drawerVisible && !motion.gesturing,if(scene.back) "返回" else "打开导航",onLeft,
+        FixedHeaderDisc(fill,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back) "返回" else "打开导航",onLeft,
             Modifier.align(Alignment.TopStart)) {
             HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{motion.value { if(it.header.back) 1f else 0f }},ink)
         }
         if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
             val label=when(right) {
-                HeaderRight.Plus -> if(quickMenu.targetState) "收起快捷操作" else "展开快捷操作"
+                HeaderRight.Plus -> if(quickMenu.state.targetState) "收起快捷操作" else "展开快捷操作"
                 HeaderRight.Info -> "应用菜单"
                 HeaderRight.AuthInfo -> "认证错误码说明"
                 null -> ""
             }
-            FixedHeaderDisc(fill,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible &&
+            FixedHeaderDisc(fill,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
                 (right==HeaderRight.Plus || settings!=null),label,{
                     when(right) {
-                        HeaderRight.Plus -> quickMenu.targetState=!quickMenu.targetState
+                        HeaderRight.Plus -> quickMenu.state.targetState=!quickMenu.state.targetState
                         HeaderRight.Info -> settings?.showInfo?.invoke()
                         HeaderRight.AuthInfo -> settings?.openSection?.invoke("认证错误码说明")
                         null -> Unit
                     }
                 },Modifier.graphicsLayer { alpha=rightOpacity() }) {
-                HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{minus.value},{infoProgress()},ink)
+                HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{quickReveal.value},{infoProgress()},ink)
             }
             if(right==HeaderRight.Plus && menuEligible) {
-                key(menuGeneration) { CampusOverflowMenu(quickMenu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置"))) {
+                CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置")),revealState=quickReveal) {
                     FloatingMenuRow("扫一扫",scanGlyph,ink,first=true) {
                         navigateFromMenu("scanner")
                     }
                     FloatingMenuRow("设置",Icons.Outlined.Settings,ink,last=true) {
                         navigateFromMenu("settings")
                     }
-                } }
-            } else if(right==HeaderRight.Info && settings!=null && !motion.busy) {
-                CampusOverflowMenu(settings.menu,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
+                }
+            } else if(settingsEligible && settings!=null) {
+                CampusOverflowMenu(settings.menu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) {
-                        settings.menu.targetState=false;settings.open("https://github.com/ChenDNDN/campus-assistant/issues")
+                        settings.menu.select { settings.open("https://github.com/ChenDNDN/campus-assistant/issues") }
                     }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) {
-                        settings.menu.targetState=false;settings.open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md")
+                        settings.menu.select { settings.open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                     }
-                    FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { settings.menu.targetState=false;settings.openSection("使用条款") }
-                    FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { settings.menu.targetState=false;settings.openSection("隐私政策") }
-                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink,last=true) { settings.menu.targetState=false;settings.openSection("开源许可") }
+                    FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { settings.menu.select { settings.openSection("使用条款") } }
+                    FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { settings.menu.select { settings.openSection("隐私政策") } }
+                    FloatingMenuRow("开源许可",SettingsGlyphs.code,ink,last=true) { settings.menu.select { settings.openSection("开源许可") } }
                 }
             }
         }

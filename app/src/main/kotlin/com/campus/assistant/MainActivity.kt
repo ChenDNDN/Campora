@@ -442,8 +442,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         val tapFeedback=rememberCampusTapFeedback()
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
-                alpha=if(motion.from.settings!=null && motion.to.settings!=null) 0f else 1f
-                translationX=size.width*PageMotion.distance*motion.mainOffset()
+                translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
             }) {
             // The panel enters from the left at exactly the same speed as the page.
             if(drawerVisible) Box(Modifier.fillMaxHeight().fillMaxWidth(PushDrawerMotion.fraction)
@@ -480,7 +479,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 // All tab hosts stay measured. Place the new root in the same frame, without alpha layers.
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
                 Layout(
-                    modifier=Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
+                    modifier=Modifier.fillMaxSize().imePadding().graphicsLayer {
+                        alpha=motion.planeAlpha(CampusPagePlane.Main)
+                    }.background(MaterialTheme.colorScheme.background),
                     content={
                         tabs.forEach { (tab,controller) ->
                             key(tab,scopeGeneration) {
@@ -563,8 +564,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(bottomShowing) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
-                            alpha=motion.value { if(it.bottom) 1f else 0f }
-                            translationX=-size.width*PageMotion.distance*motion.mainOffset()
+                            alpha=motion.contentVisibility { it.bottom }
+                            translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
                             CampusBottomNav(activeTab,design) { key ->
                                 if(key!=activeTab) switchTab(key)
@@ -618,8 +619,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             CampusPredictiveBack(canPreview,motion,previousScene) { commitBack() }
             if(settingsShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha=motion.value { if(it.settings!=null) 1f else 0f }
-                    translationX=size.width*PageMotion.distance*motion.settingsOffset()
+                    alpha=motion.planeAlpha(CampusPagePlane.Settings)
+                    translationX=size.width*motion.planeOffset(CampusPagePlane.Settings)
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
                 }) {
@@ -633,7 +634,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
             if(scannerShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha=motion.value { if(it.scanner) 1f else 0f }
+                    alpha=motion.planeAlpha(CampusPagePlane.Scanner)
+                    translationX=size.width*motion.planeOffset(CampusPagePlane.Scanner)
                 }) {
                     CampusScanner(active=scannerOpen,onBack={scannerOpen=false},onOpen=::open,
                         onHeaderCameraVisible={scannerCameraVisible=it})

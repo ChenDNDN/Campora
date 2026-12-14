@@ -1,3 +1,7 @@
+# 1.2.14 / 71
+
+[Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31)：所有者选择 Campus Motion 2.1 方案 B，保持全局单控制器，普通页面 5% 位移与 42% fade-through 交接，不透明预测返回；主页、设置右上角卡片先收回后跳转，访问作用域隔离。上版 1.2.13 main #144 已完成正式签名构建。新版 CI、签名、真机验收待确认。
+
 # 1.2.13 / 70
 
 [Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)：Campus Motion 2.0 和快捷卡片生命周期修复。上版 1.2.12 main CI #141 成功。首轮 CI #142 通过。同一 PR #30 追加全局 CampusMotionController、真实前页预测返回、共享固定顶/底栏进度；替换普通 NavHost/设置 AnimatedContent 的页面级独立时钟，保留业务作用域和各标签独立栈。追加提交的 CI、正式签名、设备验收待确认。

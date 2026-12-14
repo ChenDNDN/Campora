@@ -5,11 +5,11 @@ import org.junit.Test
 
 class CampusMotionTest {
     @Test fun noBounceAndReducedTravel() {
-        assertEquals(.1f,PageMotion.distance,.00001f)
+        assertEquals(.05f,PageMotion.distance,.00001f)
         assertEquals(400f,PageMotion.stiffness,.00001f)
         assertEquals(1f,PageMotion.damping,.00001f)
-        assertEquals(108,PageMotion.offset(1080,true))
-        assertEquals(-108,PageMotion.offset(1080,false))
+        assertEquals(54,PageMotion.offset(1080,true))
+        assertEquals(-54,PageMotion.offset(1080,false))
     }
 
     @Test fun predictiveProgressIsBoundedAndReversible() {
@@ -33,21 +33,77 @@ class CampusMotionTest {
         assertFalse(detail.bottom)
     }
 
-    @Test fun pushPopShareReversibleOpaqueLowerLayer() {
+    @Test fun fadeThroughNeverOverlapsContentInEitherDirection() {
         val root=CampusMotionScene("home",CampusMainPage("home",1))
         val detail=root.copy(page=CampusMainPage("weather",2))
+        val settings=root.copy(settings=listOf(""))
+        val scanner=root.copy(scanner=true)
         val push=CampusMotionLeg(root,detail)
         val pop=CampusMotionLeg(detail,root)
         assertTrue(push.forward)
         assertFalse(pop.forward)
-        listOf(0f,.2f,.5f,.8f,1f).forEach { p ->
-            assertEquals(1f,push.pageAlpha(false,p),.00001f)
-            assertEquals(1f,pop.pageAlpha(false,p),.00001f)
-            assertEquals(push.pageAlpha(true,p),pop.pageAlpha(true,1f-p),.00001f)
-            assertEquals(push.pageOffset(true,p),pop.pageOffset(true,1f-p),.00001f)
-            assertEquals(push.pageOffset(false,p),pop.pageOffset(false,1f-p),.00001f)
-            assertEquals(p,push.fractionFor(0f,1f,p),.00001f)
+        assertEquals(.42f,PageMotion.handoff,.00001f)
+        assertEquals(1f,PageMotion.outgoingAlpha(0f),.00001f)
+        assertEquals(0f,PageMotion.incomingAlpha(0f),.00001f)
+        assertEquals(0f,PageMotion.outgoingAlpha(PageMotion.handoff),.00001f)
+        assertEquals(0f,PageMotion.incomingAlpha(PageMotion.handoff),.00001f)
+        assertEquals(1f,PageMotion.incomingAlpha(1f),.00001f)
+        for(i in 0..100) {
+            val p=i/100f
+            for(leg in listOf(push,pop)) {
+                assertEquals(0f,leg.pageAlpha(false,p)*leg.pageAlpha(true,p),.00001f)
+                assertEquals(p,leg.fractionFor(0f,1f,p),.00001f)
+            }
+            for(leg in listOf(CampusMotionLeg(root,settings),CampusMotionLeg(settings,root),
+                CampusMotionLeg(root,scanner),CampusMotionLeg(scanner,root))) {
+                assertEquals(0f,leg.planeAlpha(leg.from.plane,p)*leg.planeAlpha(leg.to.plane,p),.00001f)
+            }
         }
+        assertEquals(1f,push.pageAlpha(false,0f),.00001f)
+        assertEquals(1f,push.pageAlpha(true,1f),.00001f)
+        assertEquals(1f,pop.pageAlpha(true,0f),.00001f)
+        assertEquals(1f,pop.pageAlpha(false,1f),.00001f)
+    }
+
+    @Test fun predictivePagesStayOpaqueAndTravelToTheEdge() {
+        val root=CampusMotionScene("home",CampusMainPage("home",1))
+        val detail=root.copy(page=CampusMainPage("weather",2))
+        val settings=root.copy(settings=listOf(""))
+        val pop=CampusMotionLeg(detail,root,predictive=true)
+        val cross=CampusMotionLeg(settings,root,predictive=true)
+        for(p in listOf(0f,.25f,.5f,1f)) {
+            assertEquals(1f,pop.pageAlpha(true,p),.00001f)
+            assertEquals(1f,pop.pageAlpha(false,p),.00001f)
+            assertEquals(p,pop.pageOffset(true,p)*PageMotion.distance,.00001f)
+            assertEquals(1f,cross.planeAlpha(CampusPagePlane.Settings,p),.00001f)
+            assertEquals(1f,cross.planeAlpha(CampusPagePlane.Main,p),.00001f)
+            assertEquals(p,cross.planeOffset(CampusPagePlane.Settings,p),.00001f)
+        }
+        val ordinaryScanner=CampusMotionLeg(root,root.copy(scanner=true))
+        assertEquals(0f,ordinaryScanner.planeOffset(CampusPagePlane.Scanner,.5f),.00001f)
+    }
+
+    @Test fun menuActionWaitsForRealCloseAndRunsOnlyOnce() {
+        val queue=CampusOverflowActionQueue()
+        var calls=0
+        assertFalse(queue.offer(false) { calls++ })
+        assertTrue(queue.offer(true) { calls++ })
+        assertFalse(queue.offer(true) { calls+=10 })
+        queue.dispatch(false)
+        assertEquals(0,calls)
+        assertTrue(queue.awaitingAction)
+        queue.dispatch(true)
+        queue.dispatch(true)
+        assertEquals(1,calls)
+        assertFalse(queue.awaitingAction)
+        assertTrue(queue.offer(true) { calls++ })
+        queue.discard()
+        queue.dispatch(true)
+        assertEquals(1,calls)
+        assertFalse(queue.awaitingAction)
+        val returned=CampusOverflowSelection()
+        assertFalse(returned.isOpenOrClosing)
+        assertFalse(returned.select { calls++ })
     }
 
     @Test fun tabStacksAreIndependentAndPreviewDoesNotPop() {
