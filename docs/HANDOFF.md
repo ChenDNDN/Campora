@@ -1,3 +1,11 @@
+# Campora 签名方案交接（待 CI）
+
+- 所有者已确认 Release APK 使用 V2 + V3：V1=false、V2=true、V3=true、V4=false。项目真实 minSdk=31。AGP 9.4.1 支持这些 SigningConfig 属性。
+- 计划使用新的长期 Campora JKS：JKS 格式、Alias campora、RSA 4096、SHA256withRSA、CN/O=Campora。新证书会改变签名身份；所有者需本机生成并安全备份，随后更新 GitHub Actions Secrets 和 QQ 互联登记。
+- CI 将用 apksigner 验证四个 scheme 状态，并校验 SHA-256 与由 Secret 提供的 QQ MD5。当前旧 MD5 硬编码已移除。
+- 包名和显示名尚未修改；等待所有者确定永久 applicationId。不要提前合并触发旧证书正式发布。新版本候选 1.2.16 / 73。
+- 本分支基于 main 2c33ce7；CI 与 PR 链接待创建。正式 APK 与真机验证未完成。
+
 # 1.2.15 / 72
 
 分支 `chatgpt/mirrored-motion-1.2.15` 基于 `f030452`，[Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)。PageMotion 从原 400/1.0 弹簧获取规范时间曲线，反向使用 1-f(1-t)，保持同一时长；CampusMotionLeg 统一方向、42%/58% 交接，页内和跨层透明度与位移镜像，手势使用相同视觉函数，打断/手势收尾沿用弹簧。扫码覆盖层 220ms 原位淡变、底页不透明，手势也不位移；顶栏固定与卡片收回机制未改。101 点单测覆盖镜像、预测与扫码。新版 CI 和实机尚未验证；上版正式构建 [#146](https://github.com/ChenDNDN/campus-assistant/actions/runs/49205470777) 通过。Auto-merge 仓库开关已启用，PR 仍须满足 CI。

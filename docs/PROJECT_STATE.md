@@ -1,3 +1,7 @@
+# 1.2.16 / 73（Campora 签名方案 PR 待验收）
+
+[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35)：所有者已确认正式品牌 Campora，并选择 Release APK 使用 V2 + V3（V1/V4 关闭）。分支实现 Gradle 签名开关、apksigner CI 逐项断言、SHA-256/QQ MD5 均改为受保护 Secrets。当前 main 仍为 1.2.15 / 72，正式包名、JKS、QQ 互联及应用显示名尚未迁移；PR 通过 CI 后暂不自动合并，等待所有者完成新 JKS 与永久包名决策，再整合 Campora 全量更名。
+
 # 1.2.15 / 72
 
 [Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)：普通页退出严格逆向采样进入曲线，42%/58% 内容交接；预测返回共用视觉规则；扫一扫恢复 220ms 原地覆盖淡入淡出。单一控制器、卡片关闭后导航保留。上版 1.2.14 main #146 已完成正式签名构建。新版 CI、签名及实机验收待确认。所有者已启用 GitHub Auto-merge，满足 CI 保护要求后自动合并。

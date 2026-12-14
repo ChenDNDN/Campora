@@ -1,3 +1,9 @@
+# 1.2.16 (versionCode 73)
+
+- Campora 正式签名配置确定为 V2 + V3：V1、V4 关闭；CI 对 APK 签名方案进行逐项验证。
+- 固定签名证书 SHA-256 与 QQ 互联 MD5 均由受保护的 GitHub Actions Secrets 校验，移除旧证书 MD5 硬编码，为 Campora 新签名证书迁移做准备。
+- 当前包名、应用显示名称、签名 Secrets 和正式发布尚未迁移；等待所有者生成 Campora JKS、确定永久包名并更新 QQ 互联配置后再合并发布。详见 [Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35)。
+
 # 1.2.15 (versionCode 72)
 
 - 普通页面恢复严格镜像的进退转场：保留 5% 位移、400/1.0 弹簧轨迹与统一 CampusMotionController；进入在 42% 内容交接，退出在 58% 交接，正常完整退出按同一时间曲线反向采样。预测返回与按钮返回使用相同位移和透明度规则，取消或中断仍使用原弹簧续接。

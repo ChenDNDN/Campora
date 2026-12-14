@@ -50,8 +50,8 @@
 - 每一批交付给用户的实际修改默认递增补丁版本，1.0.0 → 1.0.1 → … → 1.0.9 → 1.0.10；补丁号是整数，不按小数或十进制进位。只有所有者明确要求才切换主/次版本。
 - 每个新交付版本的 versionCode 在上一个已合并版本基础上 +1，不得重复使用或回退；同一版本修复 CI 的重试不重复递增。维护文档/CI 而不交付新 APK 时可保持版本。
 - 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campus-Assistant-<versionName>.apk。
-- applicationId 固定为 com.campus.assistant，所有正式交付 APK 使用同一份持久签名密钥。签名证书 SHA-256 必须与已固定基准一致，不能自动生成或替换签名。
-- 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
+- 当前 main 的 applicationId 为 com.campus.assistant；Campora 永久 applicationId 待所有者最终确认，未经确认不得修改。Campora 新签名证书启用后，所有正式 APK 使用同一份持久签名密钥。正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证 scheme 状态及证书 SHA-256、QQ MD5。
+- 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。Campora 新密钥启用前，不得合并会触发正式签名发布的迁移提交。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 
 ## 文档与版本
