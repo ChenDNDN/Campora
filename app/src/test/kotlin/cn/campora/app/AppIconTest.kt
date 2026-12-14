@@ -17,6 +17,9 @@ class AppIconTest {
     @Test fun allMarksUseTheSameVisibleCanvasAndPaths() {
         fun logo(name: String, background: Boolean): List<String> {
             val root = xml("res/drawable/$name.xml")
+            val intrinsic = if (background) "48dp" else "24dp"
+            assertEquals(intrinsic, root.getAttribute("android:width"))
+            assertEquals(intrinsic, root.getAttribute("android:height"))
             assertEquals("512", root.getAttribute("android:viewportWidth"))
             assertEquals("512", root.getAttribute("android:viewportHeight"))
             assertEquals(0, root.getElementsByTagName("group").length)
@@ -52,25 +55,25 @@ class AppIconTest {
         }
     }
 
-    @Test fun packageAndRoundIconsReuseLauncherResources() {
+    @Test fun systemUsesFullCanvasAndOnlyLauncherAliasesUseAdaptiveLayers() {
         fun checkIcons(node: Element, resource: String) {
-            assertEquals("@mipmap/$resource", node.getAttribute("android:icon"))
-            assertEquals("@mipmap/$resource", node.getAttribute("android:roundIcon"))
+            assertEquals(resource, node.getAttribute("android:icon"))
+            assertEquals(resource, node.getAttribute("android:roundIcon"))
         }
         val app = xml("AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
-        checkIcons(app, "ic_launcher")
+        checkIcons(app, "@drawable/icon_preview_dark")
         val aliases = app.getElementsByTagName("activity-alias")
         val expected = mapOf(".LauncherDark" to "ic_launcher", ".LauncherLight" to "ic_launcher_light")
         assertEquals(expected.size, aliases.length)
         for (i in 0 until aliases.length) {
             val alias = aliases.item(i) as Element
-            checkIcons(alias, expected.getValue(alias.getAttribute("android:name")))
+            checkIcons(alias, "@mipmap/" + expected.getValue(alias.getAttribute("android:name")))
         }
     }
 
-    @Test fun superXIconTracksLauncherStyle() {
-        assertEquals(R.mipmap.ic_launcher, AppIconOption.DARK.launcherRes)
-        assertEquals(R.mipmap.ic_launcher_light, AppIconOption.LIGHT.launcherRes)
+    @Test fun superXUsesOriginalArtworkForBothStyles() {
+        assertEquals(R.drawable.icon_preview_dark, AppIconOption.DARK.artworkRes)
+        assertEquals(R.drawable.icon_preview_light, AppIconOption.LIGHT.artworkRes)
     }
 
     @Test fun fromIdDefaultsToDark() {

@@ -1,3 +1,7 @@
+# Campora 1.2.23 / 80
+
+分支 `chatgpt/origin-notification-artwork-1.2.23` 基于 `8f0a724`。1.2.22 在 OriginOS 17 真机复现两处彩色标志偏大。系统图标改用原始矢量，保留桌面别名。上版 [构建 #183](https://github.com/ChenDNDN/campora/actions/runs/49295923139) 通过。提交、PR、构建与安装验证跟踪 [#42](https://github.com/ChenDNDN/campora/issues/42)。
+
 # Campora 1.2.22 / 79 交接状态
 
 main 基于 `84ccb5b`，采用已核对的图标快照 `a12a730`。按深浅色桌面图标统一标志比例。APK 和圆形入口复用现有桌面图标，通知、菜单、关于页与主题图标共用单色矢量。应用图标资源由 19 个文件精简为 8 个。
