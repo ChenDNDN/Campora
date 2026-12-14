@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 import org.junit.Assert.*
 import org.junit.Test
 class SchoolCasTest {

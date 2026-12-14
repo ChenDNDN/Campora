@@ -1,4 +1,4 @@
-package com.campus.assistant.benchmark.tests
+package cn.campora.app.benchmark.tests
 
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
