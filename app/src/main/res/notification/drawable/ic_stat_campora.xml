@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 24dp alpha-only notification small icon. 768x768 centered viewport (+128 shift) matches the 108dp Adaptive Icon full-canvas proportion (512/768 = 72/108 = 66.67%) with exact 180-degree central symmetry around (384, 384). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 328.353 236 L 253.892 310.461 A 105 105 0 0 0 402.385 458.953 L 412 449.338 L 412 372.971 L 364.201 420.77 A 51 51 0 0 1 292.076 348.645 L 404.721 236 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 439.647 532 L 514.108 457.539 A 105 105 0 0 0 365.615 309.047 L 356 318.662 L 356 395.029 L 403.799 347.23 A 51 51 0 0 1 475.924 419.355 L 363.279 532 Z" />
+</vector>

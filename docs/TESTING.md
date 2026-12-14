@@ -1,19 +1,16 @@
-# 测试与自动化验证总览（Campora 1.2.23）
+# 测试与自动化验证总览（Campora 1.2.24）
 
 ## 自动化 CI 门禁（`.github/workflows/build-apk.yml`）
 - 校验 `third_party/glasmio` 固定子模块提交与官方 QQ SDK 3.5.20 SHA-256。
-- 执行单元测试、阻断式 Lint、Debug 构建与运行时许可证扫描：
+- 执行单元测试（含 `AppIconTest` 6 域资源结构、命名前缀、色值令牌、`ic_stat_campora` 1:1 比例与中心对称断言）、阻断式 Lint、Debug 构建与运行时许可证扫描：
   `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:scanRuntimeLicenses`
 - 校验 SFCompose 按需打包资产（`scripts/verify_sfcompose_assets.py`）。
 - PR 仅执行上述 Debug 与门禁校验（修改 `app/` 时强制检查 `versionCode +1` 与 `versionName` 递增）；`main` 发布分支额外构建 Release APK，显式执行 V2 + V3（关闭 V1/V4）`apksigner` 签名与 API 24+/平台双范围校验，核验 `cn.campora.app`、证书 SHA-256 与 QQ MD5、ZIP 完整性并上传产物。
 - 可选本地性能测试：`gradlew.bat -PcampusBenchmark=true :macrobenchmark:connectedBenchmarkAndroidTest`（需真机，不纳入常规 CI）。
 
-## 当前状态（截至 1.2.23 / 80）
-| 项目 | 结果 |
-|---|---|
-| 单元测试 / 阻断式 Lint / Debug & Release 构建 / SFCompose 校验 / 许可证清单 | 通过（`main@5934dfd`，[Actions #49302116783](https://github.com/ChenDNDN/campora/actions/runs/49302116783)） |
-| 固定签名 V2 + V3 与证书 SHA-256 / QQ MD5 校验 | 通过（Campora JKS，Alias `campora`） |
-| iQOO 13（Android 16 / OriginOS）真机功能、1.2.23 图标/通知、转场与升级验收 | 以真机实测为准，未经实测项一律不标为通过 |
+## 1.2.24 验收重点
+- 自动验证：`AppIconTest` 校验 6 域 `res/` 结构与前缀、`<application>` 与 `.LauncherDark` 1:1 共用 `@mipmap/ic_launcher`、`ic_stat_campora.xml`（`768×768`、`+128` 平移、180° 中心对称）及 `ReminderEngine` 接线。
+- 真机验收（待测）：从 1.2.23 覆盖升级安装 1.2.24，核对原生状态栏小图标、通知中心图标、桌面图标与文件管理器 APK 图标四处标志占比一致性，并核对关于页、设置图标预览与菜单品牌标志无回归。
 
 ---
 

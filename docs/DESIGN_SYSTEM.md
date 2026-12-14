@@ -1,12 +1,16 @@
-# Campora Design System（当前 1.2.23 总览）
+# Campora Design System（当前 1.2.24 总览）
 
 - **双设计主题**：经典（Classic）与 Liquid Glass（固定 `third_party/glasmio` v0.1.6 子模块）；深色模式共用方案 A 石墨灰（`#181818` 背景、`#242424` 卡片、`#303030` 悬浮控件、`#3A3A3A` 选中、`#2C2C2C` 浮层），浅色模式为白/浅灰体系。
 - **导航与固定顶栏**：四个独立返回栈主标签（`主页 / 日常 / 功能 / 我的`）；左右 48dp 固定顶栏槽位 + `CampusMorph` 连续矢量形变；左上角按钮打开 80% 宽侧推面板（不支持主页横滑打开）；右上角 `+` 快捷卡片提供扫一扫与设置入口。
 - **转场动效**：全局唯一 `CampusMotionController`（Campus Motion 2.1，5% 位移、400/1.0 弹簧、42%/58% 镜像 fade-through、不透明预测返回）；扫一扫采用 220ms 原地淡入淡出覆盖层。
-- **图标体系（1.2.23）**：品牌图标采用深色 `#101917`（默认）与浅色 `#F6F4EF` 两套 Campora 矢量；仅桌面别名带自适应图层与单色层，包级与 SuperX 使用原图矢量，标准通知/关于页/菜单使用透明底 `campora_mark`。
+- **图标体系与资源目录（1.2.24）**：资源按 `res/{brand,launcher,notification,school,theme,system}` 6 域存放（见 [RESOURCES.md](RESOURCES.md)）；品牌色值统一于 `@color/brand_*`；`<application>`（APK 包图标）与 `.LauncherDark` 共用 `@mipmap/ic_launcher`（`<adaptive-icon>`，四边 `16.6667%` 内缩）；原生状态栏与通知中心 `setSmallIcon` 使用独立 `24dp` 纯白矢量 `ic_stat_campora.xml`（`768×768` 居中视口，标志占比与 `108dp` Adaptive Icon 全画布 1:1 相等，零误差 180° 中心对称）；关于页、菜单与桌面 `<monochrome>` 复用 `512×512` `brand_mark_mono.xml`。
 - **设置结构**：独立全屏设置覆盖层（`账户` | `常规` [触觉反馈/外观/设计主题/应用图标] / `通知` / `权限管理` | `数据管理` | `关于`），顶部溢出菜单含问题反馈/帮助/使用条款/隐私政策/开源许可/版本，底部配 IME 联动搜索框；学校管理位于「我的」标签页。
 
 ---
+
+## 1.2.24 原生四处图标统一与 `res/` 域重构
+
+`<application>` 与默认桌面别名共用 `@mipmap/ic_launcher`，确保 APK 安装器与桌面图标 1:1 同源同比例；状态栏与通知中心 `setSmallIcon` 改用独立 `ic_stat_campora.xml`（`768×768` 视口、`+128` 居中平移、`16.6667%` 四边留白），避免在原生通知与状态栏中偏大。资源目录与命名规范见 [RESOURCES.md](RESOURCES.md)。
 
 ## 1.2.23 系统与桌面共用原始图案
 

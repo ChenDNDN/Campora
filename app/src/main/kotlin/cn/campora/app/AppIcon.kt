@@ -20,13 +20,13 @@ enum class AppIconOption(
         id = "dark",
         label = "深色",
         aliasClassName = "cn.campora.app.LauncherDark",
-        artworkRes = R.drawable.icon_preview_dark
+        artworkRes = R.drawable.brand_artwork_dark
     ),
     LIGHT(
         id = "light",
         label = "浅色",
         aliasClassName = "cn.campora.app.LauncherLight",
-        artworkRes = R.drawable.icon_preview_light
+        artworkRes = R.drawable.brand_artwork_light
     );
 
     companion object {

@@ -91,7 +91,7 @@ internal object ReminderEngine {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
     private fun base(c:Context,opt:ReminderOptions,tap:PendingIntent)=Notification.Builder(c,channel)
-        .setSmallIcon(R.drawable.campora_mark).setContentIntent(tap)
+        .setSmallIcon(R.drawable.ic_stat_campora).setContentIntent(tap)
         .setCategory(Notification.CATEGORY_REMINDER)
         .setVisibility(if(opt.privateLock) Notification.VISIBILITY_SECRET else Notification.VISIBILITY_PUBLIC)
         .setOnlyAlertOnce(true)

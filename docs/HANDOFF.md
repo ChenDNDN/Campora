@@ -1,3 +1,12 @@
+# Campora 1.2.24 / 81（图标比例统一与 `res/` 域目录重构）
+
+2026-12-14 | Claude（按所有者确认方案与授权流程） | `claude/icon-scale-res-rules-1.2.24` -> PR CI 通过后合并 `main` 并删除临时分支
+- 基于 `main` `92ec087`；按所有者确认递增至 `1.2.24` / `versionCode = 81`。
+- 修改内容：
+  - 统一原生四处图标比例：`<application android:icon / roundIcon>` 恢复与 `.LauncherDark` 1:1 共用 `@mipmap/ic_launcher`（`<adaptive-icon>`）；新增原生通知专用 `24dp` 单色矢量 `ic_stat_campora.xml`（`768×768` 视口，将 `512` 路径精确平移 `+128` 居于 `(384, 384)`，四边留白 `16.6667%`，与 `108dp` Adaptive Icon 全画布标志占比 1:1 相等，零误差 180° 中心对称），`ReminderEngine` 改用 `R.drawable.ic_stat_campora`。`brand_mark_mono`（原 `campora_mark`）与 `VivoReminder` 槽位策略保持不变。
+  - 重构 `app/src/main/res/` 存储结构：通过 `app/build.gradle.kts` 的 `sourceSets.named("main").res.setSrcDirs(...)` 拆分为 `brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/` 6 个域目录；统一 `brand_*` / `launcher_*` / `ic_launcher*` / `ic_stat_*` / `school_*` 命名前缀；抽离品牌色令牌至 `res/brand/values/brand_colors.xml`；新增 [docs/RESOURCES.md](RESOURCES.md) 并在 `AppIconTest` 中加入目录、前缀、色值令牌、平移缩放与中心对称强校验。
+- 实际测试结果：以本次 PR 与合并后 `main` 的 GitHub Actions CI 结果为准；真机状态栏、通知中心、桌面与 APK 安装器显示效果**未测试**。
+
 # 文档校对与分支清理（1.2.23 / 80，仅维护文档）
 
 2026-12-14 | Claude（按所有者明确指令） | 临时分支 `claude/docs-reconcile-1.2.23` -> PR 合并 `main` 后删除

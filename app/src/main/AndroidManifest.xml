@@ -13,11 +13,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
-    <!-- Keep the package artwork flat for System UI. Only launcher aliases need adaptive layers. -->
+    <!-- Share the default adaptive launcher icon with the package icon so APK and desktop match 1:1. -->
     <application
         android:label="Campora"
-        android:icon="@drawable/icon_preview_dark"
-        android:roundIcon="@drawable/icon_preview_dark"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"

@@ -1,6 +1,6 @@
-# Campora 架构总览（1.2.23）
+# Campora 架构总览（1.2.24）
 
-当前工程采用单主模块 `:app` + Git 子模块组合构建 `third_party/glasmio`（固定 `v0.1.6`）+ 可选本地 `:macrobenchmark` 模块；Android Application ID、Gradle namespace、全部 Kotlin 源码与测试包统一为 `cn.campora.app`。1.2 业务隔离与权限边界细则另见 [ARCHITECTURE_1_2.md](ARCHITECTURE_1_2.md)。
+当前工程采用单主模块 `:app` + Git 子模块组合构建 `third_party/glasmio`（固定 `v0.1.6`）+ 可选本地 `:macrobenchmark` 模块；Android Application ID、Gradle namespace、全部 Kotlin 源码与测试包统一为 `cn.campora.app`。`app/src/main/res/` 按 6 个职责域目录组织，详见 [RESOURCES.md](RESOURCES.md)；1.2 业务隔离与权限边界细则另见 [ARCHITECTURE_1_2.md](ARCHITECTURE_1_2.md)。
 
 ## 主要分层与核心文件（`app/src/main/kotlin/cn/campora/app/`）
 
