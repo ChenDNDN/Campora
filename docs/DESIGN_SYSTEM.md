@@ -1,3 +1,15 @@
+## 1.2.25 视觉识别与 Liquid Glass
+
+- UI 颜色令牌集中在 CampusPalette.kt；品牌图标资源色值仍由 brand_colors.xml 管理，二者职责分离。
+- 浅色：#F6F4EF 背景、#FFFFFF 卡片、#F0EEE8 次级表面、#E7E3DA 边界、#20211F 正文、#0E4F43 品牌 accent。
+- 深色：#181818 背景、#242724 卡片、#2D312E 浮层、#333A35 控件、#303A35 选中、#F2F2F2 正文、#2EC492 品牌 accent。
+- Material 3 primary / secondary / tertiary 使用 Campora 翡翠 accent；错误、危险、学校官方标识与服务方品牌色保留各自语义。
+- Liquid Glass 仅在 selected-content accent 使用翡翠色；玻璃表面保持 Glasmio 原生中性材质。固定 Glasmio 0.1.6 的默认 Regular diffusion（0.5），开启 adaptiveColorScheme，保留原生 backdrop、折射、Control Lens 和弹簧动画。
+- 「减少透明度」默认关闭并持久化，仅在 Liquid Glass 模式出现；减少动态效果遵循 Android / Compose 系统动画缩放。
+- 任何布局、尺寸、页面路由、Classic 标签栏、Campus Motion 或 Glasmio 内部动画均不因本次配色调整而被重写。
+
+---
+
 # Campora Design System（当前 1.2.24 总览）
 
 - **双设计主题**：经典（Classic）与 Liquid Glass（固定 `third_party/glasmio` v0.1.6 子模块）；深色模式共用方案 A 石墨灰（`#181818` 背景、`#242424` 卡片、`#303030` 悬浮控件、`#3A3A3A` 选中、`#2C2C2C` 浮层），浅色模式为白/浅灰体系。

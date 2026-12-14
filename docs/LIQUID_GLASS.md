@@ -1,3 +1,16 @@
+## 1.2.25 — 原生 Liquid Glass 与无障碍适配
+
+- 固定 Glasmio 0.1.6，不升级上游依赖。
+- 使用 Glasmio 原生 Regular 扩散配方：glassDiffusion 默认值 0.5；启用 adaptiveColorScheme。
+- 玻璃表面保持原生中性材质，不叠加翡翠色滤镜；翡翠色仅作为 selected-content accent。
+- 保留原生 backdrop sampling、Control Lens、真实折射、边缘高光、按压抬升、拖动形变、滚动响应与弹簧动画。
+- 新增持久化「减少透明度」无障碍偏好（默认关闭），由 Glasmio GlassAppearance.reduceTransparency 处理。
+- 减少动态效果遵循 Android / Compose 系统动画缩放；不添加未接入 Glasmio 内部 motion clock 的虚假应用内开关。
+- 不改变底栏尺寸、布局、四标签、触控区域、Classic 标签栏或页面转场。
+- iQOO 13 / OriginOS 真机视觉、背景采样和性能仍待验收；不宣称与 Apple 原生引擎像素级一致。
+
+---
+
 > **当前状态（1.2.23）**：1.0.31–1.0.32 的自定义 Haze/AGSL 实现已被 1.0.33+ 的官方 `third_party/glasmio`（`v0.1.6`）子模块方案取代并正式合入 `main`（`minSdk 31`）。以下保留为早期技术演进记录。
 
 # 1.0.33 Glasmio theme migration candidate

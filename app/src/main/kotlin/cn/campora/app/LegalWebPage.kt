@@ -22,7 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
     key(asset,dark) {
         AndroidView(factory={ ctx ->
             WebView(ctx).apply {
-                setBackgroundColor(if(dark) CampusPalette.darkBackground.toArgb() else android.graphics.Color.WHITE)
+                setBackgroundColor(CampusPalette.background(dark).toArgb())
                 settings.javaScriptEnabled=false
                 settings.domStorageEnabled=false
                 settings.allowFileAccess=false

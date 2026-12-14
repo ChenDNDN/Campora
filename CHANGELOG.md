@@ -1,3 +1,19 @@
+# 1.2.25 / 82（候选）
+
+## 新增与调整
+- 全局 UI 语义色升级为「翡翠绿 + 石墨灰 + 象牙白」：浅色采用温润象牙白底色与白色卡片，深色保留石墨灰层级并增加克制的绿灰倾向。
+- Material 3 primary / secondary / tertiary 语义色统一为 Campora 翡翠品牌色；选中导航、开关、进度、学校认证与确认操作使用克制的品牌强调色。
+- Liquid Glass 基于固定 Glasmio 0.1.6：使用默认 Regular 扩散配方（0.5），启用自适应内容明暗；仅设置 selected-content accent，不给玻璃表面染色。
+- 保留 Glasmio 原生玻璃背景采样、折射、Control Lens、边缘光学表现和弹簧动画；不改导航尺寸、页面布局、Classic 标签栏或页面转场。
+- 新增持久化「减少透明度」设置，默认关闭，仅在 Liquid Glass 模式显示。
+- 保留品牌图标资源中的既有颜色，UI 主题色与图标色分别管理。
+
+## 验证
+- 自动化 CI 与 Release 构建：待 PR 检查。
+- iQOO 13 / OriginOS 真机视觉与性能：待测试，不以 CI 代替。
+
+---
+
 # 1.2.24 (versionCode 81)
 
 - 统一原生状态栏、通知中心、桌面图标与 APK 图标四处视觉占比：`<application android:icon / roundIcon>` 恢复与 `.LauncherDark` 共用同一套 `@mipmap/ic_launcher`（`<adaptive-icon>`），确保 APK 安装包与默认桌面图标 1:1 同源同大；新增原生通知专用 `24dp` 纯白透明底矢量 `ic_stat_campora.xml`（`768×768` 视口，将 `512` 品牌路径精确平移 `+128` 居于 `(384, 384)`，四边留白 `16.6667%`，标志占画布比与 `108dp` Adaptive Icon 全画布 1:1 相等，零误差 180° 中心对称），`ReminderEngine` 切换至 `R.drawable.ic_stat_campora`。原 `brand_mark_mono`（原 `campora_mark`）继续供桌面 `<monochrome>`、关于页与菜单使用，暂不改动 `VivoReminder` 厂商原子通知槽位。
