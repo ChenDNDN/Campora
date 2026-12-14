@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize

@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import org.json.JSONObject
 import org.junit.Assert.*
