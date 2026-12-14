@@ -102,16 +102,32 @@ jobs:
           for key in CAMPUS_KEYSTORE_BASE64 CAMPUS_KEYSTORE_PASSWORD CAMPUS_KEY_ALIAS CAMPUS_KEY_PASSWORD CAMPUS_SIGNING_CERT_SHA256 CAMPUS_SIGNING_CERT_MD5; do
             if [ -z "${!key}" ]; then echo "::error::Missing fixed signing configuration: $key"; exit 1; fi
           done
-          export CAMPUS_KEYSTORE_PATH="$RUNNER_TEMP/campus-release.jks"
-          trap 'rm -f "$CAMPUS_KEYSTORE_PATH"' EXIT
+          KEYSTORE_PATH="$RUNNER_TEMP/campus-release.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
           umask 077
-          printf "%s" "$CAMPUS_KEYSTORE_BASE64" | base64 --decode > "$CAMPUS_KEYSTORE_PATH"
+          printf "%s" "$CAMPUS_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          # Build an unsigned Release APK, then explicitly apply both required schemes
+          # with apksigner. This avoids AGP packaging silently omitting the V2 block.
+          unset CAMPUS_KEYSTORE_PATH || true
           ./gradlew :app:assembleRelease -Pglasmio.sfcompose.sourceRoots=.gradle/ci-sfcompose-sources \
             --build-cache --daemon --no-configuration-cache --stacktrace --profile
           BT="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p output
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$UNSIGNED"
           OUT="output/Campora-${VERSION_NAME}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          "$BT/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-type JKS \
+            --ks-key-alias "$CAMPUS_KEY_ALIAS" \
+            --ks-pass env:CAMPUS_KEYSTORE_PASSWORD \
+            --key-pass env:CAMPUS_KEY_PASSWORD \
+            --v1-signing-enabled false \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out "$OUT" \
+            "$UNSIGNED"
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | tee output/apk-signature.txt
           expected=$(printf '%s' "$CAMPUS_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
           expected_md5=$(echo -n "$CAMPUS_SIGNING_CERT_MD5" | tr -d ':' | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
