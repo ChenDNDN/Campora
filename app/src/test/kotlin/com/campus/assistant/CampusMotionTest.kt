@@ -33,54 +33,101 @@ class CampusMotionTest {
         assertFalse(detail.bottom)
     }
 
-    @Test fun fadeThroughNeverOverlapsContentInEitherDirection() {
+    @Test fun fadeThroughIsAnExactReverseWithoutContentOverlap() {
         val root=CampusMotionScene("home",CampusMainPage("home",1))
         val detail=root.copy(page=CampusMainPage("weather",2))
         val settings=root.copy(settings=listOf(""))
-        val scanner=root.copy(scanner=true)
-        val push=CampusMotionLeg(root,detail)
-        val pop=CampusMotionLeg(detail,root)
-        assertTrue(push.forward)
-        assertFalse(pop.forward)
+        val child=settings.copy(settings=listOf("","常规"))
+        val pairs=listOf(root to detail,settings to child,root to settings)
         assertEquals(.42f,PageMotion.handoff,.00001f)
         assertEquals(1f,PageMotion.outgoingAlpha(0f),.00001f)
         assertEquals(0f,PageMotion.incomingAlpha(0f),.00001f)
         assertEquals(0f,PageMotion.outgoingAlpha(PageMotion.handoff),.00001f)
         assertEquals(0f,PageMotion.incomingAlpha(PageMotion.handoff),.00001f)
         assertEquals(1f,PageMotion.incomingAlpha(1f),.00001f)
-        for(i in 0..100) {
-            val p=i/100f
-            for(leg in listOf(push,pop)) {
-                assertEquals(0f,leg.pageAlpha(false,p)*leg.pageAlpha(true,p),.00001f)
-                assertEquals(p,leg.fractionFor(0f,1f,p),.00001f)
-            }
-            for(leg in listOf(CampusMotionLeg(root,settings),CampusMotionLeg(settings,root),
-                CampusMotionLeg(root,scanner),CampusMotionLeg(scanner,root))) {
-                assertEquals(0f,leg.planeAlpha(leg.from.plane,p)*leg.planeAlpha(leg.to.plane,p),.00001f)
+        for((a,b) in pairs) {
+            val push=CampusMotionLeg(a,b)
+            val pop=CampusMotionLeg(b,a)
+            val gesture=CampusMotionLeg(b,a,predictive=true)
+            assertTrue(push.forward)
+            assertFalse(pop.forward)
+            assertEquals(0f,pop.contentAlpha(true,.58f),.00001f)
+            assertEquals(0f,pop.contentAlpha(false,.58f),.00001f)
+            for(i in 0..100) {
+                val p=i/100f
+                for(leg in listOf(push,pop,gesture)) {
+                    assertEquals(0f,leg.pageAlpha(false,p)*leg.pageAlpha(true,p),.00001f)
+                }
+                for(upper in listOf(true,false)) {
+                    assertEquals(push.pageAlpha(upper,p),pop.pageAlpha(upper,1f-p),.00001f)
+                    assertEquals(push.pageOffset(upper,p),pop.pageOffset(upper,1f-p),.00001f)
+                    assertEquals(pop.pageAlpha(upper,p),gesture.pageAlpha(upper,p),.00001f)
+                    assertEquals(pop.pageOffset(upper,p),gesture.pageOffset(upper,p),.00001f)
+                    assertTrue(kotlin.math.abs(pop.pageOffset(upper,p))<=1f)
+                }
+                for(plane in CampusPagePlane.entries) {
+                    assertEquals(push.planeAlpha(plane,p),pop.planeAlpha(plane,1f-p),.00001f)
+                    assertEquals(push.planeOffset(plane,p),pop.planeOffset(plane,1f-p),.00001f)
+                    assertEquals(pop.planeAlpha(plane,p),gesture.planeAlpha(plane,p),.00001f)
+                    assertEquals(pop.planeOffset(plane,p),gesture.planeOffset(plane,p),.00001f)
+                }
+                if(a.plane!=b.plane) {
+                    assertEquals(0f,push.planeAlpha(a.plane,p)*push.planeAlpha(b.plane,p),.00001f)
+                    assertEquals(0f,pop.planeAlpha(a.plane,p)*pop.planeAlpha(b.plane,p),.00001f)
+                }
             }
         }
-        assertEquals(1f,push.pageAlpha(false,0f),.00001f)
-        assertEquals(1f,push.pageAlpha(true,1f),.00001f)
-        assertEquals(1f,pop.pageAlpha(true,0f),.00001f)
-        assertEquals(1f,pop.pageAlpha(false,1f),.00001f)
     }
 
-    @Test fun predictivePagesStayOpaqueAndTravelToTheEdge() {
+    @Test fun uninterruptedTimeCurvesAreMirroredIncludingScanner() {
+        for(scanner in listOf(false,true)) {
+            assertEquals(0f,PageMotion.timeProgress(0f,true,scanner),.00001f)
+            assertEquals(1f,PageMotion.timeProgress(1f,false,scanner),.00001f)
+            for(i in 0..100) {
+                val t=i/100f
+                val push=PageMotion.timeProgress(t,true,scanner)
+                val pop=PageMotion.timeProgress(1f-t,false,scanner)
+                assertEquals(1f,push+pop,.00001f)
+            }
+        }
         val root=CampusMotionScene("home",CampusMainPage("home",1))
         val detail=root.copy(page=CampusMainPage("weather",2))
-        val settings=root.copy(settings=listOf(""))
-        val pop=CampusMotionLeg(detail,root,predictive=true)
-        val cross=CampusMotionLeg(settings,root,predictive=true)
-        for(p in listOf(0f,.25f,.5f,1f)) {
-            assertEquals(1f,pop.pageAlpha(true,p),.00001f)
-            assertEquals(1f,pop.pageAlpha(false,p),.00001f)
-            assertEquals(p,pop.pageOffset(true,p)*PageMotion.distance,.00001f)
-            assertEquals(1f,cross.planeAlpha(CampusPagePlane.Settings,p),.00001f)
-            assertEquals(1f,cross.planeAlpha(CampusPagePlane.Main,p),.00001f)
-            assertEquals(p,cross.planeOffset(CampusPagePlane.Settings,p),.00001f)
+        val push=CampusMotionLeg(root,detail)
+        val pop=CampusMotionLeg(detail,root)
+        for(i in 0..100) {
+            val t=i/100f
+            val p=PageMotion.timeProgress(t,true)
+            val q=PageMotion.timeProgress(1f-t,false)
+            for(upper in listOf(true,false)) {
+                assertEquals(push.pageAlpha(upper,p),pop.pageAlpha(upper,q),.0001f)
+                assertEquals(push.pageOffset(upper,p),pop.pageOffset(upper,q),.0001f)
+            }
         }
-        val ordinaryScanner=CampusMotionLeg(root,root.copy(scanner=true))
-        assertEquals(0f,ordinaryScanner.planeOffset(CampusPagePlane.Scanner,.5f),.00001f)
+    }
+
+    @Test fun scannerIsAStationaryCoverIncludingPredictiveReturn() {
+        val root=CampusMotionScene("home",CampusMainPage("home",1))
+        val settings=root.copy(settings=listOf(""))
+        for(base in listOf(root,settings)) {
+            val scanner=base.copy(scanner=true)
+            val enter=CampusMotionLeg(base,scanner)
+            val exit=CampusMotionLeg(scanner,base)
+            val gesture=CampusMotionLeg(scanner,base,predictive=true)
+            for(i in 0..100) {
+                val p=i/100f
+                assertEquals(p,enter.planeAlpha(CampusPagePlane.Scanner,p),.00001f)
+                assertEquals(1f-p,exit.planeAlpha(CampusPagePlane.Scanner,p),.00001f)
+                assertEquals(1f-p,gesture.planeAlpha(CampusPagePlane.Scanner,p),.00001f)
+                for(leg in listOf(enter,exit,gesture)) {
+                    assertEquals(1f,leg.planeAlpha(base.plane,p),.00001f)
+                    for(plane in CampusPagePlane.entries) {
+                        assertEquals(0f,leg.planeOffset(plane,p),.00001f)
+                    }
+                    assertEquals(0f,leg.pageOffset(true,p),.00001f)
+                    assertEquals(0f,leg.pageOffset(false,p),.00001f)
+                }
+            }
+        }
     }
 
     @Test fun menuActionWaitsForRealCloseAndRunsOnlyOnce() {

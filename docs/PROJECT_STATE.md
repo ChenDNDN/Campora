@@ -1,3 +1,7 @@
+# 1.2.15 / 72
+
+[Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)：普通页退出严格逆向采样进入曲线，42%/58% 内容交接；预测返回共用视觉规则；扫一扫恢复 220ms 原地覆盖淡入淡出。单一控制器、卡片关闭后导航保留。上版 1.2.14 main #146 已完成正式签名构建。新版 CI、签名及实机验收待确认。所有者已启用 GitHub Auto-merge，满足 CI 保护要求后自动合并。
+
 # 1.2.14 / 71
 
 [Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31)：所有者选择 Campus Motion 2.1 方案 B，保持全局单控制器，普通页面 5% 位移与 42% fade-through 交接，不透明预测返回；主页、设置右上角卡片先收回后跳转，访问作用域隔离。上版 1.2.13 main #144 已完成正式签名构建。新版 CI、签名、真机验收待确认。
