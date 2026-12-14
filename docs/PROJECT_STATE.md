@@ -1,3 +1,12 @@
+# 当前主线状态（Campora 1.2.23 / VersionCode 80）
+
+- **仓库与分支**：`https://github.com/ChenDNDN/campora`；仅保留 `main` 主分支（历史 18 个已合并/过时开发分支已按所有者指令清理）。
+- **基准与工具链**：应用名 **Campora**，`applicationId` / `namespace` / Kotlin 包统一为 `cn.campora.app`；`versionName = "1.2.23"`、`versionCode = 80`；`minSdk = 31`、`targetSdk = 36`、`compileSdk = 37.1`、AGP 9.4.1 / Gradle 9.6 / JDK 21；`third_party/glasmio` 固定在 `v0.1.6`。
+- **最新构建与签名**：`main@5934dfd` 的 [Build Campora APK #49302116783](https://github.com/ChenDNDN/campora/actions/runs/49302116783) 全量通过（单测、阻断式 Lint、Debug/Release 编译、SFCompose 资源校验、许可证清单、V2+V3 固定签名及 SHA-256 / QQ MD5 校验）。固定签名 Alias 为小写 `campora`，六项仓库 Secrets 与 QQ 互联配置均已生效。
+- **功能与验收**：功能现状见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)；iQOO 13 / OriginOS 真机验收（含 1.2.23 通知与系统图标、原子通知、转场与登录端到端）持续跟踪中，未经真机实测的项目不标为通过。
+
+---
+
 # 1.2.23 / 80 通知图标
 
 [#42](https://github.com/ChenDNDN/campora/issues/42) 跟踪 OriginOS 系统图标与原子通知改用原始矢量，桌面样式和单色标志不变。系统负责图标外框及遮罩，需对照真实通知验收。
@@ -28,7 +37,7 @@ AppIconTest 校验图案路径、留白、填色以及应用级和桌面图标�
 
 # 1.2.16 / 73（Campora 品牌与 Android 全量身份迁移）
 
-[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35) / [PR #36](https://github.com/ChenDNDN/campus-assistant/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace、全部 Kotlin 源码与测试包已统一迁移为 `cn.campora.app`。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。完整 Kotlin / 测试 / Macrobenchmark 包迁移已提交：58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部完成。CI #164 已通过单元测试、Lint、Debug APK 与 SFCompose 资源校验；PR Release 步骤按规则跳过。新 JKS 已由所有者生成，Alias `Campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导入与导出均严格限定 `cn.campora.app`，拒绝其他应用标识，不提供旧版备份迁移。**GitHub Actions 六项签名 Secrets 与 QQ 互联控制台仍待所有者更新，完成前不合并 main、不发布正式 APK。**
+[Issue #35](https://github.com/ChenDNDN/campora/issues/35) / [PR #36](https://github.com/ChenDNDN/campora/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace、全部 Kotlin 源码与测试包已统一迁移为 `cn.campora.app`。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。完整 Kotlin / 测试 / Macrobenchmark 包迁移已提交：58 个主程序 Kotlin 文件、33 个单元测试文件、1 个 Macrobenchmark 文件全部完成。新 JKS 已由所有者生成，Alias 小写 `campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。备份导入与导出均严格限定 `cn.campora.app`，拒绝其他应用标识，不提供旧版备份迁移。后续所有者已完成六项签名 Secrets 与 QQ 互联控制台更新，PR #36 已合并入 `main`（`5215391`）并自 1.2.16 起通过固定签名 Release CI。
 
 # 1.2.15 / 72
 

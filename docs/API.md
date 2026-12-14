@@ -16,7 +16,7 @@
 | /student/termGPA | POST | semester, type=1 |
 | /todayClassrooms | GET | campusId=01（西土城）/02（沙河） |
 
-登录响应 code=1、data.token；查询使用 Token 请求头。实时教务实验页面仅在内存保留令牌和查询结果，退出页面销毁，不写入备份，不替换现有正式业务页的数据。真实接口字段和空数据语义仍待设备验证；不得将失败视为无记录。
+登录响应 code=1、data.token；查询使用 Token 请求头。当前版本（1.2.x）在校验通过的 BUPT 账户作用域下于内存中保留移动教务会话令牌与查询结果并投影至对应 BUPT 业务页，不写入本机备份或 Room 持久化数据库；退出登录、切换学校/账户或进程重启后清空，不与离线归档混显。真实接口字段和空数据语义仍待真机账号持续验证；不得将失败视为无记录。
 
 课程作业属于教学云。公开实现参考路径 /ykt-site/site/list/student/current、/ykt-site/work/student/list，详情接口线索 /ykt-site/work/detail 尚未验证。必须使用获学校授权的 OAuth 客户端及教学云用户标识，禁止借用第三方客户端密钥；暂保留官方教学云入口，不宣称已经同步作业。
 

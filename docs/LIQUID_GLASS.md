@@ -1,3 +1,5 @@
+> **当前状态（1.2.23）**：1.0.31–1.0.32 的自定义 Haze/AGSL 实现已被 1.0.33+ 的官方 `third_party/glasmio`（`v0.1.6`）子模块方案取代并正式合入 `main`（`minSdk 31`）。以下保留为早期技术演进记录。
+
 # 1.0.33 Glasmio theme migration candidate
 
 - Actual Glasmio 0.1.6 upstream, source reference 8cd9a9416a3a57dad41dc43f5d4c4137d9006e13. Replaces custom Haze/AGSL bottom bar, deletes GlassMotion/GlassAgslLens/LiquidGlassBottomNav and their tests. Classic UI remains selectable. Theme labels: 经典 / Liquid Glass. Appearance (system/light/dark) remains independent.

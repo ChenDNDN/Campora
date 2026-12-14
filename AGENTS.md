@@ -22,22 +22,22 @@
 
 ## 技术约束
 - Kotlin + Jetpack Compose + Material 3 + Navigation Compose，MVVM / Repository / StateFlow / Coroutines；按实际需要使用 Retrofit、OkHttp、DataStore、Room、Coil
-- 禁止 WebView、HTML/CSS/JS 渲染、Electron、Ionic、Capacitor、Cordova 等网页套壳；外部链接与认证流程使用系统浏览器 / Custom Tabs
+- 业务与主体界面禁止 WebView、HTML/CSS/JS 渲染、Electron、Ionic、Capacitor、Cordova 等网页套壳（仅内置离线法律文档使用受限本地 WebView）；外部链接与网页认证流程使用系统浏览器 / Custom Tabs
 - 禁止继续使用“基础 ZIP + Python 字符串补丁”开发模式，直接修改 Kotlin / Gradle / 资源
 - 不引入不必要的依赖；不在主线程做网络或磁盘耗时操作
 
 ## 设计（Campus Design System）
-- 以 ChatGPT 官方 Android 客户端为视觉与交互参考（不复制品牌标识），具体以所有者提供的截图/录屏为准
-- 悬浮顶栏与底栏、真实原生渐变模糊（RenderEffect 高斯模糊 + RuntimeShader 渐变合成，不得仅降低透明度冒充）
-- 全屏侧滑菜单：模糊随进度从右向左加深，菜单仅文字附近可点击
-- 独立全屏设置页（隐藏主导航，返回恢复进入前页面与侧滑菜单状态）；设置搜索框随 IME 上移、缩短并出现圆形关闭按钮
-- Edge-to-Edge：内容可绘制到系统栏后方，仅对交互控件保留安全间距；系统栏图标随主题切换
-- 物理弹簧动画，支持中断与连续操作；未经实测不得宣称稳定 120FPS
+- 以 ChatGPT 官方 Android 客户端及原生液态玻璃交互为视觉参考（不复制品牌标识），具体以所有者提供的截图/录屏为准
+- 双设计主题：经典（Classic）与 Liquid Glass（基于 `third_party/glasmio` v0.1.6 子模块）；深色模式采用方案 A 石墨灰语义色（`#181818` / `#242424` / `#303030`），浅色采用白/浅灰体系
+- 四个独立返回栈主标签（主页、日常、功能、我的）；顶部左右 48dp 固定槽位配合 `CampusMorph` 连续矢量形变；左上角按钮打开 80% 宽侧推面板（平移主页面并带半透明遮罩，不支持内容页横向滑出）；右上角 `+` 快捷卡片提供扫一扫与设置入口
+- 独立全屏设置页（隐藏主导航，包含顶部溢出菜单与随 IME 联动的底部搜索框）；学校管理与认证入口位于「我的」标签页
+- 页面转场由全局唯一 `CampusMotionController`（Campus Motion 2.1）驱动，支持镜像进退与不透明预测返回；Edge-to-Edge 全屏绘制且系统栏图标随主题同步
+- 物理弹簧动画支持中断与连续操作；未经实测不得宣称稳定 120FPS
 
 ## 多高校架构
-- 通用模块与学校专属模块解耦，通过 `UniversityProvider` 类适配器接入学校
-- 当前仅北京邮电大学（BUPT）真实可用，不得虚构其他学校
-- 不得无差别删除 BUPT / 北邮标识：真实接口域名、校园地图、校区资料、认证协议及官方业务来源字段必须保留；但不保留旧应用身份或旧备份兼容。
+- 通用模块与学校专属模块通过 `CampusSchools`、`SchoolProviders` 与 `CampusBusinessPolicy` 解耦
+- 当前支持「未选择」、北京邮电大学（BUPT：实验性原生认证、实验性移动教务会话查询、离线地图/班车/参考通知与官方外链）及天津科技大学（TUST：实验性原生 CAS + 二次认证与滨海/河西校区选择，教务及校园服务尚未接入）；不得虚构其他高校或未实现的业务接口
+- 不得无差别删除 BUPT / 北邮、TUST / 天科大等学校真实标识：真实接口域名、校园地图、校区资料、认证协议及官方业务来源字段必须保留；但不保留旧应用身份或旧备份兼容。
 
 ## 诚信与安全
 - 明确区分：已实现 / 部分实现 / 离线展示 / 未迁移 / 未验证；不得虚构接口、数据或无作用的按钮
@@ -50,7 +50,7 @@
 - 每一批交付给用户的实际修改默认递增补丁版本，1.0.0 → 1.0.1 → … → 1.0.9 → 1.0.10；补丁号是整数，不按小数或十进制进位。只有所有者明确要求才切换主/次版本。
 - 每个新交付版本的 versionCode 在上一个已合并版本基础上 +1，不得重复使用或回退；同一版本修复 CI 的重试不重复递增。维护文档/CI 而不交付新 APK 时可保持版本。
 - 版本以 app/build.gradle.kts 为唯一来源，关于页读取 BuildConfig.VERSION_NAME；APK 文件名 Campora-<versionName>.apk。
-- 当前 Campora `applicationId` / Gradle `namespace` / Kotlin 包统一为 `cn.campora.app`。所有正式 APK 使用所有者的固定 Campora JKS（Alias `Campora`），正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证 scheme 状态及证书 SHA-256、QQ MD5。
+- 当前 Campora `applicationId` / Gradle `namespace` / Kotlin 包统一为 `cn.campora.app`。所有正式 APK 使用所有者的固定 Campora JKS（Alias 小写 `campora`），正式 Release APK 固定 V2 + V3（V1/V4 关闭），CI 必须验证六项签名 Secrets（`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`）、scheme 状态及证书 SHA-256、QQ MD5。
 - 私钥、密码只存所有者安全保管处和 GitHub Actions Secrets；不得提交、输出、分享。Campora 新密钥与 QQ 互联控制台配置未由所有者完成前，不得合并会触发正式签名发布的迁移提交。PR 只执行 Debug 编译/测试，不交付临时签名 APK；main 的发布构建签名校验不通过或 Secrets 未配置时必须失败，不上传 APK。
 - 检查升级兼容性及数据迁移，不擅自清除数据；真机覆盖安装未验证时必须说明。现有随机 Debug 签名版本若无法取得其原私钥，迁移至固定签名时需要先备份并一次性卸载旧版。
 
