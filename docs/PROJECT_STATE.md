@@ -11,7 +11,7 @@
 
 # 当前主线状态（Campora 1.2.24 / VersionCode 81）
 
-- **仓库与分支**：`https://github.com/ChenDNDN/campora`；仅保留 `main` 主分支。
+- **仓库与分支**：`https://github.com/ChenDNDN/campora`；`main` 为唯一长期主分支，1.2.25 视觉升级在临时分支 `chatgpt/visual-identity-liquid-glass-1.2.25` 通过 PR #47 验证后再按保护规则合并。
 - **基准与工具链**：应用名 **Campora**，`applicationId` / `namespace` / Kotlin 包统一为 `cn.campora.app`；`versionName = "1.2.24"`、`versionCode = 81`；`minSdk = 31`、`targetSdk = 36`、`compileSdk = 37.1`、AGP 9.4.1 / Gradle 9.6 / JDK 21；`third_party/glasmio` 固定在 `v0.1.6`。
 - **最新改动（1.2.24）**：统一 `<application>` 与 `.LauncherDark` 共用 `@mipmap/ic_launcher`（APK 与桌面 1:1）；新增 `768×768` 居中 `24dp` 原生通知小图标 `ic_stat_campora.xml` 并接入 `ReminderEngine`；将 `app/src/main/res/` 重构为 `brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/` 6 域目录并固化于 [RESOURCES.md](RESOURCES.md) 与 `AppIconTest`。
 - **构建与签名**：固定签名 Alias 为小写 `campora`，六项仓库 Secrets 与 QQ 互联配置均已生效；1.2.24 的 PR CI、正式 V2+V3 Release 构建与真机测试以对应 Actions 运行结果与设备实测为准。
