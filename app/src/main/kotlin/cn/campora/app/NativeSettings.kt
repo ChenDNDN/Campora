@@ -540,7 +540,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                         horizontalAlignment=Alignment.CenterHorizontally
                                     ) {
                                         Image(
-                                            painter=painterResource(option.previewRes),
+                                            painter=painterResource(option.artworkRes),
                                             contentDescription="${option.label}应用图标",
                                             contentScale=ContentScale.Crop,
                                             modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(1.dp,outline.copy(alpha=0.6f),RoundedCornerShape(22.dp))

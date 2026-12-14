@@ -1,3 +1,7 @@
+## 1.2.23 系统与桌面共用原始图案
+
+应用级图标直接引用 icon_preview_dark，SuperX 和设置使用所选样式的 icon_preview_dark 或 icon_preview_light。只给桌面别名加自适应图层。两份原图保留原有画布、路径和背景。标准通知的透明底小图标仍用 campora_mark。
+
 ## 应用图标统一尺寸
 
 深浅色桌面入口分别使用 `ic_launcher` 与 `ic_launcher_light`，圆形入口与各自的普通入口共用资源，应用级图标复用深色入口。设置预览沿用两套原画。标准通知、关于页和菜单使用透明底 `campora_mark`，桌面主题单色层复用同一矢量。
