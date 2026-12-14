@@ -1,4 +1,4 @@
-# Campus Assistant — Claude 辅助开发入口
+# Campora — Claude 辅助开发入口
 
 @AGENTS.md
 

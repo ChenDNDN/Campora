@@ -1,10 +1,12 @@
-# Campora 签名方案交接（待 CI）
+# Campora 1.2.16 / 73 交接状态
 
-- 所有者已确认 Release APK 使用 V2 + V3：V1=false、V2=true、V3=true、V4=false。项目真实 minSdk=31。AGP 9.4.1 支持这些 SigningConfig 属性。
-- 计划使用新的长期 Campora JKS：JKS 格式、Alias campora、RSA 4096、SHA256withRSA、CN/O=Campora。新证书会改变签名身份；所有者需本机生成并安全备份，随后更新 GitHub Actions Secrets 和 QQ 互联登记。
-- CI 将用 apksigner 验证四个 scheme 状态，并校验 SHA-256 与由 Secret 提供的 QQ MD5。当前旧 MD5 硬编码已移除。
-- 包名和显示名尚未修改；等待所有者确定永久 applicationId。不要提前合并触发旧证书正式发布。新版本候选 1.2.16 / 73。
-- 本分支基于 main 2c33ce7；CI 与 PR 链接待创建。正式 APK 与真机验证未完成。
+- Android 品牌名与桌面显示名：Campora；Android Application ID：`cn.campora.app`。未来 iOS Bundle ID 规划 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，两个原生工程未建立。
+- Gradle namespace / Kotlin 内部源码包仍为 `com.campus.assistant`，相对 Manifest 组件名及 `AppIcon` activity-alias 继续依赖此 namespace；不要为了对外包名更改而盲目移动所有 Kotlin 文件。
+- 已接入所有者上传的原版品牌矢量图标：浅色/深色 Adaptive Icon、单色图层、设置页预览；深浅色应用图标切换逻辑保留。iOS AppIcon.appiconset 与 Web 图标仍保留在所有者原始 `campus-assistant-brand.zip`，待对应工程创建时导入/适配。
+- Android applicationId 迁移、QQ callback scheme（APP ID 1906666851）保留；QQ 互联控制台需由所有者把包名改为 `cn.campora.app`、MD5 改为 `8E778710CE00A4D606AC87D13274001D`，更新后再做真机登录验收。CAS App Links 如获批域名上线，assetlinks 使用新包名和 SHA-256 `25:19:1F:14:2E:75:BF:BF:EF:31:AE:5A:43:27:39:B2:F9:2C:43:7A:F8:1F:32:75:C4:07:58:ED:33:46:4E:15`。
+- Release APK 固定 V2 + V3：V1=false、V2=true、V3=true、V4=false。JKS `campora-release.jks`，Alias `Campora`，RSA 4096 / SHA256withRSA；指纹见 `docs/SIGNING.md`。JKS/密码不进入仓库。
+- GitHub Actions 需要所有者更新六项 Secrets：`CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、`CAMPUS_KEY_ALIAS=Campora`、`CAMPUS_KEY_PASSWORD`、`CAMPUS_SIGNING_CERT_SHA256`、`CAMPUS_SIGNING_CERT_MD5`。在 Secrets 与 QQ 控制台完成前，不合并 main，避免 main 发布任务用旧凭据失败。
+- PR #36 分支 `chatgpt/campora-signing-v2-v3`；上一提交 `ba02ccd` 的 CI #149 Debug 测试/Lint/Debug APK 成功，Release 步骤在 PR 中跳过。本次品牌与包名修改提交后需等待新 CI。未构建正式 Release APK，未做 iQOO 13 真机验证。
 
 # 1.2.15 / 72
 

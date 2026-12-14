@@ -1,8 +1,10 @@
 # 1.2.16 (versionCode 73)
 
-- Campora 正式签名配置确定为 V2 + V3：V1、V4 关闭；CI 对 APK 签名方案进行逐项验证。
-- 固定签名证书 SHA-256 与 QQ 互联 MD5 均由受保护的 GitHub Actions Secrets 校验，移除旧证书 MD5 硬编码，为 Campora 新签名证书迁移做准备。
-- 当前包名、应用显示名称、签名 Secrets 和正式发布尚未迁移；等待所有者生成 Campora JKS、确定永久包名并更新 QQ 互联配置后再合并发布。详见 [Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35)。
+- 正式品牌更名为 Campora；Android `applicationId` 改为 `cn.campora.app`，Gradle namespace / Kotlin 内部源码包暂保留 `com.campus.assistant`，避免无必要的全源码包迁移。工程名、桌面显示名、关于页和法律文案同步更名。
+- 接入所有者提供的 Campora 原版图标：深浅色 Adaptive Icon、单色图层、设置页预览均采用原始矢量路径与配色；保留现有深浅色图标切换机制。
+- 未来 iOS Bundle ID 规划为 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`。两个平台工程尚未建立。
+- Release 固定 V2 + V3（V1/V4 关闭）；CI 验证四种 scheme，并校验新证书 SHA-256 与 QQ MD5。新证书指纹已登记在 `docs/SIGNING.md`。
+- **发布阻塞**：所有者仍需更新 GitHub Actions 六项签名 Secrets 和 QQ 互联控制台中的 Android 包名/MD5；完成前不合并 main、不触发正式签名 APK。PR Debug CI 与设备验收待本次提交验证。
 
 # 1.2.15 (versionCode 72)
 

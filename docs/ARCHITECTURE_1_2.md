@@ -1,4 +1,4 @@
-# Campus Assistant 1.2 architecture foundation (1.2.0)
+# Campora 1.2 architecture foundation (1.2.0)
 
 ## Design boundary
 Maintain Kotlin + Compose, the classic and Liquid Glass tab bars, the four independent tab stacks, the existing school authentication and official network clients. This phase changes capability, state, data projection, and routing contracts. It does not claim new TUST, teaching-cloud assignments, marketplace, weather or real-time campus endpoints, or introduce cloud synchronization.

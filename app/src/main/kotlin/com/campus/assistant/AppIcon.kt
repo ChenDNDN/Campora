@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.annotation.DrawableRes
 
 /**
- * Supported launcher icon styles for Campus Assistant.
+ * Supported launcher icon styles for Campora.
  */
 enum class AppIconOption(
     val id: String,

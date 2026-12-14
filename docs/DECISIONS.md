@@ -1,3 +1,11 @@
+# 2026-12-14 Campora 品牌与跨平台应用身份
+
+- 所有者确认品牌名为 Campora，Android Application ID 固定为 `cn.campora.app`。
+- 未来 iOS Bundle Identifier 采用 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`，正式上架前核验可用性与平台规则。
+- Gradle namespace / Kotlin 内部源码包暂保留 `com.campus.assistant`，避免无必要地迁移所有源码与测试；Android 对外应用身份由 applicationId 决定。
+- 所有者提供的品牌图标资源用于 Android：深浅色两套 Adaptive Icon、单色图层与设置页预览。浅色 `#F6F4EF` / `#0E4F43` / `#299D7C`；深色 `#101917` / `#2EC492` / `#F4F1E8`。iOS AppIcon 资源待 iOS 工程建立时导入；鸿蒙图标待原生工程建立时适配。
+- 正式 APK 使用 V2 + V3，关闭 V1/V4；签名身份固定为所有者生成的 Campora JKS，Alias `Campora`。新证书 MD5 与 SHA-256 已记录于 `docs/SIGNING.md`。GitHub Secrets 与 QQ 互联控制台更新完成前不合并触发正式发布。
+
 # 1.2.15 动画镜像与扫码
 
 所有者确认普通页退出为进入逆过程，5% 位移、42%/58% 交接，正常完整进退时间曲线严格镜像；手势也复用视觉函数。扫码恢复原地覆盖淡入淡出，底页固定。所有页面共用 CampusMotionController；菜单收回规则不改。启用 GitHub Auto-merge 以 CI 通过为前提，不绕过保护或失败检查。

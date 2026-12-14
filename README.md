@@ -1,8 +1,9 @@
-# Campus Assistant（校园助手）
+# Campora（校园助手）
 
 面向高校学生的原生 Android 校园服务应用，已建立多学校业务适配框架。北京邮电大学支持实验性移动教务查询；天津科技大学支持实验性身份认证及校区管理，其他校园服务待接入。
 
-- Application ID：`com.campus.assistant`
+- Application ID：`cn.campora.app`
+- Gradle Namespace / Kotlin 内部源码包：`com.campus.assistant`（有意保留，与对外 Application ID 分离）
 - 版本以 `app/build.gradle.kts` 为准
 - 技术栈：Kotlin、Jetpack Compose、Material 3；仅本地法律文档采用受限 WebView，业务页面为原生 UI
 
@@ -25,7 +26,7 @@ CI 使用仓库 Secrets `CAMPUS_KEYSTORE_BASE64`、`CAMPUS_KEYSTORE_PASSWORD`、
 
 生成密钥示例（密钥文件切勿提交）：
 ```
-keytool -genkeypair -v -keystore campus-release.jks -alias campus -keyalg RSA -keysize 4096 -validity 36500
+keytool -genkeypair -v -keystore campora-release.jks -alias Campora -keyalg RSA -keysize 4096 -validity 36500
 base64 -w0 campus-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
 ```
 

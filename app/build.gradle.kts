@@ -6,7 +6,7 @@ android {
     namespace = "com.campus.assistant"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "com.campus.assistant"
+        applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
         versionCode = 73

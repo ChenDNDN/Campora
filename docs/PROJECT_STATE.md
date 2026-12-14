@@ -1,6 +1,6 @@
-# 1.2.16 / 73（Campora 签名方案 PR 待验收）
+# 1.2.16 / 73（Campora 品牌与 Android 身份迁移候选）
 
-[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35)：所有者已确认正式品牌 Campora，并选择 Release APK 使用 V2 + V3（V1/V4 关闭）。分支实现 Gradle 签名开关、apksigner CI 逐项断言、SHA-256/QQ MD5 均改为受保护 Secrets。当前 main 仍为 1.2.15 / 72，正式包名、JKS、QQ 互联及应用显示名尚未迁移；PR 通过 CI 后暂不自动合并，等待所有者完成新 JKS 与永久包名决策，再整合 Campora 全量更名。
+[Issue #35](https://github.com/ChenDNDN/campus-assistant/issues/35) / [PR #36](https://github.com/ChenDNDN/campus-assistant/pull/36)：所有者已确认品牌 Campora、Android applicationId `cn.campora.app`、iOS Bundle ID 规划 `cn.campora.app`、HarmonyOS bundleName 暂定 `cn.campora.harmony`。Gradle namespace / Kotlin 源码包保留 `com.campus.assistant` 作为内部命名空间。已接入所有者上传的深浅色品牌矢量图标与单色图层，桌面名/关于页/法律文案更新；QQ 与学校 App Links 文档切换至新包名和证书指纹。Release V2+V3，V1/V4 关闭。PR #36 前一提交 CI #149 Debug tests/Lint/Debug APK 成功，Release 步骤按 PR 规则跳过；本次新增提交需重新跑 CI。新 JKS 已由所有者生成，Alias `Campora`，MD5/SHA-256 记录于 `docs/SIGNING.md`。**GitHub Actions 六项签名 Secrets 与 QQ 互联控制台仍待所有者更新，完成前不合并 main、不发布正式 APK。**
 
 # 1.2.15 / 72
 

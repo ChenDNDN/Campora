@@ -15,7 +15,7 @@ class PageMotionBenchmark {
     @get:Rule val benchmark=MacrobenchmarkRule()
 
     @Test fun settingsRoundTrip()=benchmark.measureRepeated(
-        packageName="com.campus.assistant.benchmark",
+        packageName="cn.campora.app.benchmark",
         metrics=listOf(FrameTimingMetric()),
         compilationMode=CompilationMode.None(),
         iterations=5,
