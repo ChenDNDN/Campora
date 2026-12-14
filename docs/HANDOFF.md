@@ -1,3 +1,7 @@
+# 1.2.15 / 72
+
+分支 `chatgpt/mirrored-motion-1.2.15` 基于 `f030452`，[Issue #33](https://github.com/ChenDNDN/campus-assistant/issues/33)。PageMotion 从原 400/1.0 弹簧获取规范时间曲线，反向使用 1-f(1-t)，保持同一时长；CampusMotionLeg 统一方向、42%/58% 交接，页内和跨层透明度与位移镜像，手势使用相同视觉函数，打断/手势收尾沿用弹簧。扫码覆盖层 220ms 原位淡变、底页不透明，手势也不位移；顶栏固定与卡片收回机制未改。101 点单测覆盖镜像、预测与扫码。新版 CI 和实机尚未验证；上版正式构建 [#146](https://github.com/ChenDNDN/campus-assistant/actions/runs/49205470777) 通过。Auto-merge 仓库开关已启用，PR 仍须满足 CI。
+
 # 1.2.14 / 71
 
 分支 `chatgpt/campus-motion-2.1-1.2.14` 基于 `0d3c540`。[Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31)。PageMotion 5%/400/1.0、42% 交接；CampusMotionLeg 对页内和跨 Main/Settings/Scanner 平面采用相同互斥透明度规则，预测返回改为不透明上下页（上层随手势滑到屏外）；CampusMotionController 仍是唯一导航时钟。CampusOverflowSelection 与动作队列等待 MutableTransitionState 真实 closed/idle 后执行一次；两处右上角菜单绑定有效访问周期，离开时丢弃待执行动作。主页加减号读取同一浮层 reveal。新增单测，CI 与真机未验证；正式签名构建依 main 发布规则。[上版正式构建 #144](https://github.com/ChenDNDN/campus-assistant/actions/runs/49138010237) 成功。

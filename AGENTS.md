@@ -7,6 +7,7 @@
 - 每次任务先同步 main，阅读 AGENTS.md、docs/PROJECT_STATE.md、docs/HANDOFF.md、docs/DECISIONS.md、CHANGELOG.md、相关模块文档及未合并 PR / Issues / Actions。
 - ChatGPT 使用 chatgpt/*；Claude 使用 claude/*。不得擅自修改 main、强推、回退其他开发者成果或修改版本号、包名、品牌决策。Claude 提交 PR，由主开发者或所有者审查并在 CI 通过后合并。
 - GitHub 是共享状态的唯一来源；任务登记在 Issues，进展记录在 PR 与交接文档。修改同一模块前检查冲突；未完成、失败或阻塞也必须记录。交接必须包含分支、提交、PR、实际测试与构建链接、剩余问题。
+- 所有者授权后续 PR 使用 GitHub Auto-merge：提交后启用自动合并，确保 CI 必须通过后才允许进入 main；不绕过保护规则，自动合并不可用时先检查 CI 再合并。
 - 不得用 continue-on-error 掩盖必须通过的 Lint、单元测试或 APK 验证；未验证不得宣称成功。版本发布需要稳定签名、构建产物校验及明确真机测试状态。
 - 代码优先于过时文档；发现矛盾先核验再修正文档。
 
