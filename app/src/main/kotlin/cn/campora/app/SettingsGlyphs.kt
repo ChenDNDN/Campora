@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

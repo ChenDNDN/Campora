@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import okhttp3.Cookie
 import okhttp3.CookieJar

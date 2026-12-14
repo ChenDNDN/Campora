@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
-internal const val reminderAction="com.campus.assistant.REMINDER"
+internal const val reminderAction="cn.campora.app.REMINDER"
 private const val courseId=12701
 private const val channel="campus_local_events"
 private const val previewId=12702

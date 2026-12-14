@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import android.util.Base64
 import android.content.Context

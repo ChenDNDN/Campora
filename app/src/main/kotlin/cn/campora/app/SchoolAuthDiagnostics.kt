@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 /** Error codes deliberately contain no server payload, URL, credentials, tokens or cookies. */
 internal fun schoolNetworkMessage(stage:String,error:Exception):String {

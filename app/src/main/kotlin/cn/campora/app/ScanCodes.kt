@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import com.google.zxing.*
 import com.google.zxing.common.HybridBinarizer
