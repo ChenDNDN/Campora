@@ -1,3 +1,8 @@
+# 1.2.17 (versionCode 74)
+
+- 桌面 Adaptive Icon 前景尺寸恢复至 Campus Assistant 1.2.13：以旧 APK 的 432×432 前景资源 `res/_q.png` 为基准（可见图形边界 246×226 px），将深色、浅色及单色矢量前景校准为 `scale=0.1909`、`translate=5.1296`；设置页预览保持原始 512×512 品牌图形，不随桌面前景缩放。
+- 版本号递增至 1.2.17 / versionCode 74；应用包名、固定签名与其他功能保持不变。
+
 # 1.2.16 (versionCode 73)
 
 - Campora 身份彻底统一：Android `applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试包均为 `cn.campora.app`，所有 Kotlin 文件迁移至 `cn/campora/app` 目录；工程名、桌面显示名、关于页和法律文案同步更名。
