@@ -1,4 +1,15 @@
-# 当前主线状态（Campora 1.2.24 / VersionCode 81）
+## 1.2.25 候选：视觉识别与原生 Liquid Glass
+
+- 分支：chatgpt/visual-identity-liquid-glass-1.2.25；跟踪 Issue #46。基于 1.2.24 / VersionCode 81。
+- UI 语义色：浅色象牙白 #F6F4EF / 白卡片 #FFFFFF / 次级表面 #F0EEE8 / 边界 #E7E3DA / 正文 #20211F / 翡翠绿 #0E4F43；深色石墨底 #181818 / 绿灰卡片 #242724 / 浮层 #2D312E / 控件 #333A35 / 选中 #303A35 / 翡翠亮绿 #2EC492。
+- 图标资源的原有品牌色值保持不变；清理 UI 中遗留的北邮蓝 accent。
+- Liquid Glass 使用固定 Glasmio 0.1.6 默认 Regular 扩散配方（0.5），开启自适应内容明暗；只替换选中内容 accent，不染色玻璃表面，不重写 Control Lens、折射或弹簧动画。
+- 新增「减少透明度」偏好，默认关闭并持久化；Classic 模式不受该设置影响。减少动态效果继续遵循 Android / Compose 系统动画缩放。
+- PR CI 与 iQOO 13 真机视觉验收待完成；不得把 Glasmio 的 Android 实现宣称为 Apple 引擎像素级一致。
+
+---
+
+# 当前候选状态（Campora 1.2.25 / VersionCode 82）
 
 - **仓库与分支**：`https://github.com/ChenDNDN/campora`；仅保留 `main` 主分支。
 - **基准与工具链**：应用名 **Campora**，`applicationId` / `namespace` / Kotlin 包统一为 `cn.campora.app`；`versionName = "1.2.24"`、`versionCode = 81`；`minSdk = 31`、`targetSdk = 36`、`compileSdk = 37.1`、AGP 9.4.1 / Gradle 9.6 / JDK 21；`third_party/glasmio` 固定在 `v0.1.6`。

@@ -182,13 +182,14 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     }
     val savedTabStyle by vm.designTheme.collectAsStateWithLifecycle()
     val design=savedTabStyle ?: CampusDesignTheme.CLASSIC
+    val reduceTransparencyEnabled by vm.reduceTransparency.collectAsStateWithLifecycle()
     val dark=LocalCampusDark.current
-    val bg=if(dark) CampusPalette.darkBackground else Color.White
-    val panel=if(dark) CampusPalette.darkCard else Color(0xFFF3F3F3)
-    val floatingPanel=if(dark) CampusPalette.darkControl else panel
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
-    val ink=if(dark) CampusPalette.darkInk else Color(0xFF202020)
-    val muted=if(dark) CampusPalette.darkMuted else Color(0xFF6F6F6F)
+    val bg=CampusPalette.background(dark)
+    val panel=CampusPalette.panel(dark)
+    val floatingPanel=if(dark) CampusPalette.darkControl else CampusPalette.lightPanel
+    val outline=CampusPalette.outline(dark)
+    val ink=CampusPalette.ink(dark)
+    val muted=CampusPalette.muted(dark)
     var applyingTheme by remember { mutableStateOf(false) }
     fun back() {
         pendingInfoMenu=false
@@ -278,7 +279,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 减少透明度 背景折射 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -361,7 +362,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
                             Button(interactionSource=rememberCampusPressSource(),onClick={openSchoolPicker()},enabled=!schoolBusy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
+                                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.accent(dark),contentColor=CampusPalette.onAccent(dark))) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
@@ -507,6 +508,17 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 }
                             })
                     }
+                    if(design==CampusDesignTheme.LIQUID_GLASS) item(key="general-glass-reduce-transparency") {
+                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                            .toggleable(value=reduceTransparencyEnabled,role=Role.Switch,
+                                interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
+                                onValueChange={vm.reduceTransparency(it)})
+                            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            Text("减少透明度",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                            CampusToggle(reduceTransparencyEnabled)
+                        }
+                    }
                     item(key="general-icon") {
                         AccountCard(panel,outline) {
                             Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("应用图标") }
@@ -521,7 +533,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     }
                 }
                 "应用图标" -> item {
-                    val cardSurface=if(dark) CampusPalette.darkCard else Color.White
+                    val cardSurface=CampusPalette.card(dark)
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp)) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -573,7 +585,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             Text("请先完成统一身份认证",color=muted)
                             Button(interactionSource=rememberCampusPressSource(),onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
+                                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.accent(dark),contentColor=CampusPalette.onAccent(dark))) {
                                 Text("前往统一身份认证",fontSize=SchoolAuthButtonTextSize)
                             }
                         }

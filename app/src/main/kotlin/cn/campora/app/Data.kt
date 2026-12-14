@@ -99,6 +99,12 @@ class CampusRepository(private val context: Context) {
     internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("tab_bar_style")]=value.id; it.remove(stringPreferencesKey("design_theme")); it.remove(stringPreferencesKey("navigation_style")) } }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
+    internal val reduceTransparency = context.settings.data.map {
+        it[booleanPreferencesKey("liquid_glass_reduce_transparency")] ?: false
+    }
+    internal suspend fun setReduceTransparency(value:Boolean) {
+        context.settings.edit { it[booleanPreferencesKey("liquid_glass_reduce_transparency")]=value }
+    }
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
     suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
@@ -399,6 +405,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
+    val reduceTransparency = repo.reduceTransparency.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),false)
+    fun reduceTransparency(value:Boolean) = run { repo.setReduceTransparency(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()

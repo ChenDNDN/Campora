@@ -1,3 +1,16 @@
+# 2026-12-15 视觉识别与 Liquid Glass
+
+- 所有者确认 UI 方向为翡翠绿 + 石墨灰 + 象牙白，品牌色使用力度为克制点缀。
+- 浅色语义色：背景 #F6F4EF、卡片 #FFFFFF、次级表面 #F0EEE8、边界 #E7E3DA、正文 #20211F、accent #0E4F43。
+- 深色语义色：背景 #181818、卡片 #242724、浮层 #2D312E、控件 #333A35、选中 #303A35、正文 #F2F2F2、accent #2EC492。
+- 图标资产色值与 UI 语义色分开维护；本次将 UI 语义色迁移至新方案，不修改品牌图稿资源。
+- Liquid Glass 使用固定 Glasmio 0.1.6 默认 Regular 配方（diffusion 0.5）、adaptiveColorScheme、原生背景采样、折射、Control Lens 与弹簧动画；不染色玻璃本体，不重写上游引擎。
+- 新增可选「减少透明度」偏好，默认关闭；仅在 Liquid Glass 模式显示。
+- 减少动态效果遵循 Android / Compose 系统动画缩放。应用内单独开关需确认其覆盖范围，避免出现设置看似生效却不能控制 Glasmio 内部动画的假选项。
+- 保留现有布局、尺寸、经典标签栏、四主标签、Campus Motion 与 Glasmio 动画。
+
+---
+
 # 2026-12-14 Campora 品牌与跨平台应用身份
 
 - 所有者确认品牌名为 Campora，Android Application ID 固定为 `cn.campora.app`。

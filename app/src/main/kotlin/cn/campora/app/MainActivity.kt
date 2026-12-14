@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 val design=requireNotNull(savedDesign)
                 val dark=mode=="dark" || mode=="system" && isSystemInDarkTheme()
                 SideEffect {
-                    window.setBackgroundDrawable(ColorDrawable(if(dark) CampusPalette.darkBackground.toArgb() else android.graphics.Color.WHITE))
+                    window.setBackgroundDrawable(ColorDrawable(CampusPalette.background(dark).toArgb()))
                     themeReady=true
                 }
                 LaunchedEffect(mode) {
@@ -197,12 +197,16 @@ class MainActivity : ComponentActivity() {
         AppIconSwitcher.applyStagedIfNeeded(applicationContext)
     }
 }
-private val brand = Color(0xFF003399)
 private val routes = BusinessNavigation.titles
 private val weekdays = listOf("一","二","三","四","五","六","日")
 private fun campusName(value:String) = if(value == "xitucheng") "西土城路校区" else "沙河校区"
 private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
-@Composable private fun CampusTheme(mode:String, design:CampusDesignTheme, content:@Composable () -> Unit) {
+@Composable private fun CampusTheme(
+    mode:String,
+    design:CampusDesignTheme,
+    reduceTransparency:Boolean,
+    content:@Composable () -> Unit
+) {
     val dark = mode == "dark" || mode == "system" && isSystemInDarkTheme()
     val view = LocalView.current
     val activity = LocalActivity.current
@@ -218,8 +222,36 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             }
         }
     }
-    val colors = if(dark) darkColorScheme(primary=Color(0xFFB3CAFF),background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkCard,surfaceContainerLowest=CampusPalette.darkBackground,surfaceContainerLow=CampusPalette.darkCard,surfaceContainer=CampusPalette.darkCard,surfaceContainerHigh=CampusPalette.darkPopup,surfaceContainerHighest=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,outline=CampusPalette.darkOutline,outlineVariant=CampusPalette.darkOutline) else lightColorScheme(primary=brand,background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF4F4F4),onSurface=Color(0xFF202020),onBackground=Color(0xFF202020),onSurfaceVariant=Color(0xFF666666),outlineVariant=Color(0xFFE8E8E8))
-    CompositionLocalProvider(LocalCampusDesign provides CampusDesignTheme.CLASSIC,LocalCampusDark provides dark) {
+    val accent=CampusPalette.accent(dark)
+    val onAccent=CampusPalette.onAccent(dark)
+    val accentContainer=CampusPalette.accentContainer(dark)
+    val onAccentContainer=CampusPalette.onAccentContainer(dark)
+    val colors = if(dark) darkColorScheme(
+        primary=accent,onPrimary=onAccent,primaryContainer=accentContainer,onPrimaryContainer=onAccentContainer,
+        secondary=accent,onSecondary=onAccent,secondaryContainer=accentContainer,onSecondaryContainer=onAccentContainer,
+        tertiary=accent,onTertiary=onAccent,tertiaryContainer=accentContainer,onTertiaryContainer=onAccentContainer,
+        background=CampusPalette.darkBackground,surface=CampusPalette.darkBackground,surfaceVariant=CampusPalette.darkCard,
+        surfaceContainerLowest=CampusPalette.darkBackground,surfaceContainerLow=CampusPalette.darkCard,
+        surfaceContainer=CampusPalette.darkCard,surfaceContainerHigh=CampusPalette.darkPopup,
+        surfaceContainerHighest=CampusPalette.darkControl,onSurface=CampusPalette.darkInk,
+        onBackground=CampusPalette.darkInk,onSurfaceVariant=CampusPalette.darkMuted,
+        outline=CampusPalette.darkOutlineStrong,outlineVariant=CampusPalette.darkOutline,surfaceTint=accent
+    ) else lightColorScheme(
+        primary=accent,onPrimary=onAccent,primaryContainer=accentContainer,onPrimaryContainer=onAccentContainer,
+        secondary=accent,onSecondary=onAccent,secondaryContainer=accentContainer,onSecondaryContainer=onAccentContainer,
+        tertiary=accent,onTertiary=onAccent,tertiaryContainer=accentContainer,onTertiaryContainer=onAccentContainer,
+        background=CampusPalette.lightBackground,surface=CampusPalette.lightCard,surfaceVariant=CampusPalette.lightPanel,
+        surfaceContainerLowest=CampusPalette.lightBackground,surfaceContainerLow=CampusPalette.lightPanel,
+        surfaceContainer=CampusPalette.lightPanel,surfaceContainerHigh=CampusPalette.lightControl,
+        surfaceContainerHighest=CampusPalette.lightControl,onSurface=CampusPalette.lightInk,
+        onBackground=CampusPalette.lightInk,onSurfaceVariant=CampusPalette.lightMuted,
+        outline=CampusPalette.lightOutlineStrong,outlineVariant=CampusPalette.lightOutline,surfaceTint=accent
+    )
+    CompositionLocalProvider(
+        LocalCampusDesign provides design,
+        LocalCampusDark provides dark,
+        LocalCampusReduceTransparency provides reduceTransparency
+    ) {
         MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
     }
 }
@@ -254,6 +286,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
+    val reduceTransparencyEnabled by vm.reduceTransparency.collectAsStateWithLifecycle()
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
@@ -435,7 +468,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         goLatest(destination)
     }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
-    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
+    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design,reduceTransparencyEnabled) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
@@ -1013,8 +1046,8 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 @Composable private fun MyGroup(content:@Composable ColumnScope.()->Unit) {
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
-    val fill=if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFEEEEF0)
+    val fill=CampusPalette.card(dark)
+    val outline=CampusPalette.outline(dark)
     Column(Modifier.fillMaxWidth().clip(shape).background(fill).border(.5.dp,outline,shape),content=content)
 }
 

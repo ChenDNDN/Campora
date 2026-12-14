@@ -38,8 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
-    val fill=if(dark) CampusPalette.darkControl else Color.White
-    val buttonInk=if(dark) Color.Black else Color.White
+    val fill=CampusPalette.card(dark)
+    val buttonFill=CampusPalette.accent(dark)
+    val buttonInk=CampusPalette.onAccent(dark)
     val ready=state.account==account && !state.busy
     val canConnect=ready && password.isNotBlank()
     val connect:()->Unit={
@@ -56,8 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             Text("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",fontSize=13.sp,color=muted)
             Button(interactionSource=rememberCampusPressSource(),enabled=canConnect,onClick=connect,
                 modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
-                    disabledContainerColor=if(state.busy) ink else ink.copy(alpha=.35f),
+                colors=ButtonDefaults.buttonColors(containerColor=buttonFill,contentColor=buttonInk,
+                    disabledContainerColor=if(state.busy) buttonFill else buttonFill.copy(alpha=.35f),
                     disabledContentColor=if(state.busy) buttonInk else buttonInk.copy(alpha=.65f))) {
                 if(state.busy) CircularProgressIndicator(Modifier.size(20.dp),color=buttonInk,strokeWidth=2.dp)
                 else Text("连接移动教务",fontSize=SchoolAuthButtonTextSize)
@@ -88,7 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             }
             Button(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},
                 modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
+                colors=ButtonDefaults.buttonColors(containerColor=buttonFill,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
             AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
                 if(it) { savedInput="";passwordDialog=true } else repo.forgetPassword()
             }

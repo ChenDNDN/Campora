@@ -95,8 +95,8 @@ private fun Context.appPermissionSettings() {
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val granted=remember(current,revision) { context.cameraGranted() }
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
+    val panel=if(dark) CampusPalette.darkControl else CampusPalette.lightPanel
+    val outline=CampusPalette.outline(dark)
     val ink=MaterialTheme.colorScheme.onSurface
     val muted=MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {

@@ -134,7 +134,7 @@ internal object CampusHeaderGeometry {
         s==CampusHeaderScene.Scanner && cameraVisible -> Color(0xFF303030)
         dark -> CampusPalette.darkControl
         s==CampusHeaderScene.SettingsRoot || s==CampusHeaderScene.SettingsAuth ||
-            s==CampusHeaderScene.SettingsDetail -> Color(0xFFF3F3F3)
+            s==CampusHeaderScene.SettingsDetail -> CampusPalette.lightPanel
         else -> scheme.surfaceVariant
     }
     fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface

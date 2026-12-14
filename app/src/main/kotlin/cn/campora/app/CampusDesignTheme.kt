@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.defaultGlassColors
+import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.glass.*
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
@@ -32,6 +34,7 @@ internal enum class CampusDesignTheme(val id:String,val label:String) {
 }
 internal val LocalCampusDesign=staticCompositionLocalOf { CampusDesignTheme.CLASSIC }
 internal val LocalCampusDark=staticCompositionLocalOf { false }
+internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
 
 /** Only the home tab bar samples the real page. Keep app Material3 styles. */
 @Composable internal fun CampusPageLayers(modifier:Modifier,glassNavigation:Boolean=false,
@@ -42,7 +45,18 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
         val colors=MaterialTheme.colorScheme
         val shapes=MaterialTheme.shapes
         val typography=MaterialTheme.typography
-        GlasmioTheme(isDark=LocalCampusDark.current,appearance=GlassAppearance(glassDiffusion=0f)) {
+        val dark=LocalCampusDark.current
+        val glassAccent=CampusPalette.glassNavigationAccent(dark)
+        GlasmioTheme(
+            isDark=dark,
+            colorScheme=glasmioColorScheme(isDark=dark,accent=glassAccent),
+            colors=defaultGlassColors(isDark=dark,accent=glassAccent),
+            // Glasmio native Regular recipe: default diffusion 0.5, adaptive backdrop colors.
+            appearance=GlassAppearance(
+                reduceTransparency=LocalCampusReduceTransparency.current,
+                adaptiveColorScheme=true
+            )
+        ) {
             GlasmioBackdropHost(modifier=modifier,sampledContent={
                 MaterialTheme(colorScheme=colors,shapes=shapes,typography=typography) {
                     Box(Modifier.fillMaxSize().background(colors.background)) { sampled() }
@@ -77,9 +91,8 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
         }
     } }
     val colors=LocalGlassColors.current
-    // Opaque and distinct: the stock lens's hidden accent plane supplies
-    // the covered ink, while the ordinary plane uses normal ink. Do not
-    // collapse accent to content or recolor a glyph based on route.
+    // Keep inactive symbols muted and neutral; only the selected content uses brand accent.
+    // Glasmio's glass face, lens, refraction, and adaptive backdrop remain untouched.
     val navigationColors=colors.copy(
         content=CampusPalette.tabInk(colors.isDark,false,true,MaterialTheme.colorScheme.onSurface),
         accent=CampusPalette.glassNavigationAccent(colors.isDark)

@@ -61,7 +61,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val dark=LocalCampusDark.current
     val scheme=MaterialTheme.colorScheme
     val muted=scheme.onSurfaceVariant
-    val green=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val green=CampusPalette.accent(dark)
     val selected=CampusSchools.isSelected(school.id)
     val bupt=school.id=="bupt"
     // All data has already been scoped to this school/identity or the explicitly opened archive.
@@ -239,8 +239,8 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
 @Composable private fun HomeSurface(modifier:Modifier=Modifier,onClick:(()->Unit)?=null,content:@Composable ()->Unit) {
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
-    val fill=if(dark) Color(0xFF1F1F1) else Color(0xFFF4F4F5)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFEEEEF0)
+    val fill=CampusPalette.card(dark)
+    val outline=CampusPalette.outline(dark)
     val source=rememberCampusPressSource()
     val pressed by source.collectIsPressedAsState()
     val shade=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.065f)
