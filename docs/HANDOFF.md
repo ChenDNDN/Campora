@@ -1,3 +1,7 @@
+# 1.2.14 / 71
+
+分支 `chatgpt/campus-motion-2.1-1.2.14` 基于 `0d3c540`。[Issue #31](https://github.com/ChenDNDN/campus-assistant/issues/31)。PageMotion 5%/400/1.0、42% 交接；CampusMotionLeg 对页内和跨 Main/Settings/Scanner 平面采用相同互斥透明度规则，预测返回改为不透明上下页（上层随手势滑到屏外）；CampusMotionController 仍是唯一导航时钟。CampusOverflowSelection 与动作队列等待 MutableTransitionState 真实 closed/idle 后执行一次；两处右上角菜单绑定有效访问周期，离开时丢弃待执行动作。主页加减号读取同一浮层 reveal。新增单测，CI 与真机未验证；正式签名构建依 main 发布规则。[上版正式构建 #144](https://github.com/ChenDNDN/campus-assistant/actions/runs/49138010237) 成功。
+
 # 1.2.13 / 70
 
 分支 `chatgpt/campus-motion-1.2.13` 基于 `295404a`，关联 [Issue #29](https://github.com/ChenDNDN/campus-assistant/issues/29)。PageMotion 使用 10%/400/1.0 无回弹弹簧、双层交叠；正文、固定顶栏、底栏及覆盖层改由全局 CampusMotionController 的单个进度驱动；自有可保存路由栈与双层合成，预测返回显示真实前页，完成后提交栈，取消恢复；快速反向沿用当前双页与速度，第三个目标先完成当前过渡再进入。快捷菜单按 root visit 与 generation 重建，不保留未完成关闭状态。SpatialEffectCache 按尺寸/密度/输入缓存原生效果。首轮 CI #142 成功，追加架构提交需重新验收。可选 Macrobenchmark 模块与 debug JankStats 仅本地测量，尚未实测；签名与 CI 以最新 PR/Actions 为准。上版正式构建 [#141](https://github.com/ChenDNDN/campus-assistant/actions/runs/49115811962) 通过。

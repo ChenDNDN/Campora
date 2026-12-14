@@ -2,6 +2,9 @@ package com.campus.assistant
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -19,9 +22,11 @@ import kotlinx.coroutines.withContext
 
 /** Immutable screen identity; the actual stack is committed only after a
  * predictive back gesture completes. The same leg drives every visual slot. */
+internal enum class CampusPagePlane { Main, Settings, Scanner }
 internal data class CampusMainPage(val route:String,val depth:Int)
 internal data class CampusMotionScene(val tab:String,val page:CampusMainPage,
     val settings:List<String>?=null,val scanner:Boolean=false) {
+    val plane:CampusPagePlane get()=when { scanner -> CampusPagePlane.Scanner; settings!=null -> CampusPagePlane.Settings; else -> CampusPagePlane.Main }
     val depth:Int get()=page.depth+(settings?.size ?: 0)+(if(scanner) 1 else 0)
     val mainRoot:Boolean get()=CampusNavigationPolicy.showsMainChrome(tab,page.route)
     val bottom:Boolean get()=mainRoot && settings==null && !scanner
@@ -33,12 +38,34 @@ internal data class CampusMotionScene(val tab:String,val page:CampusMainPage,
         else -> null
     }
 }
-internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMotionScene) {
+internal data class CampusMotionLeg(val from:CampusMotionScene,val to:CampusMotionScene,val predictive:Boolean=false) {
     val forward:Boolean get()=to.depth>=from.depth && !(from.settings?.lastOrNull()=="切换学校" && to.settings?.lastOrNull()=="学校")
     val scannerFade:Boolean get()=from.scanner!=to.scanner
     fun fractionFor(fromValue:Float,toValue:Float,p:Float)=fromValue+(toValue-fromValue)*p.coerceIn(0f,1f)
-    fun pageOffset(upper:Boolean,p:Float):Float = if(upper) (if(forward) 1f-p else p) else (if(forward) -p else p-1f)
-    fun pageAlpha(upper:Boolean,p:Float):Float = if(!upper) 1f else if(forward) p else 1f-p
+    fun pageOffset(upper:Boolean,p:Float):Float {
+        // The gesture reveals a real, opaque previous page, rather than mixing ink.
+        if(predictive) return if(upper) p/PageMotion.distance else p-1f
+        return if(upper) (if(forward) 1f-p else p) else (if(forward) -p else p-1f)
+    }
+    fun pageAlpha(upper:Boolean,p:Float):Float =
+        if(predictive) 1f else if(upper==forward) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
+    fun planeAlpha(plane:CampusPagePlane,p:Float):Float {
+        if(from.plane==to.plane) return if(plane==from.plane) 1f else 0f
+        return when(plane) {
+            from.plane -> if(predictive) 1f else PageMotion.outgoingAlpha(p)
+            to.plane -> if(predictive) 1f else PageMotion.incomingAlpha(p)
+            else -> 0f
+        }
+    }
+    /** Width-normalized displacement, including a full opaque outgoing gesture. */
+    fun planeOffset(plane:CampusPagePlane,p:Float):Float {
+        if(from.plane==to.plane || (plane!=from.plane && plane!=to.plane)) return 0f
+        if(scannerFade && !predictive) return 0f
+        return when(plane) {
+            from.plane -> if(predictive) p else PageMotion.distance*(if(forward) -p else p)
+            else -> PageMotion.distance*(if(forward) 1f-p else p-1f)
+        }
+    }
 }
 internal class CampusMotionController(initial:CampusMotionScene) {
     var settled by mutableStateOf(initial)
@@ -56,11 +83,15 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         val a=project(from);val b=project(to)
         return a+(b-a)*fraction
     }
-    fun settingsOffset():Float {
-        val a=from.settings!=null; val b=to.settings!=null
-        return if(a==b) 0f else if(b) 1f-fraction else fraction
+    fun planeAlpha(plane:CampusPagePlane):Float =
+        leg?.planeAlpha(plane,fraction) ?: if(settled.plane==plane) 1f else 0f
+    fun planeOffset(plane:CampusPagePlane):Float = leg?.planeOffset(plane,fraction) ?: 0f
+    fun contentVisibility(project:(CampusMotionScene)->Boolean):Float {
+        val a=project(from);val b=project(to)
+        if(a==b) return if(a) 1f else 0f
+        return if(leg?.predictive==true) value { if(project(it)) 1f else 0f }
+            else if(a) PageMotion.outgoingAlpha(fraction) else PageMotion.incomingAlpha(fraction)
     }
-    fun mainOffset():Float = -value { if(it.settings!=null) 1f else 0f }
     private var generation=0
     private var lastVelocity=0f
     private suspend fun springTo(target:Float,initialVelocity:Float=lastVelocity) {
@@ -109,7 +140,7 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         if(busy || settled==target) return null
         val token=++generation
         progress.snapTo(0f)
-        leg=CampusMotionLeg(settled,target)
+        leg=CampusMotionLeg(settled,target,predictive=true)
         gesturing=true
         return token
     }
@@ -165,7 +196,8 @@ internal class CampusMotionController(initial:CampusMotionScene) {
 }
 
 /** The two real destination compositions share one progress. Stable keys
- * preserve the current screen on reversal; only one opaque lower page is drawn. */
+ * preserve the current screen on reversal. Ordinary legs use fade-through;
+ * predictive legs retain two opaque, physically separated pages. */
 @Composable internal fun <T:Any> CampusMotionLayers(motion:CampusMotionController,
     current:T,source:T?,destination:T?,modifier:Modifier=Modifier,content:@Composable (T)->Unit) {
     val stateHolder=rememberSaveableStateHolder()
@@ -174,7 +206,8 @@ internal class CampusMotionController(initial:CampusMotionScene) {
     val moving=motion.leg!=null && a!=b
     val forward=motion.leg?.forward ?: true
     val pages=if(moving) listOf(a,b) else listOf(a)
-    Box(modifier.fillMaxSize()) {
+    val backdrop=MaterialTheme.colorScheme.background
+    Box(modifier.fillMaxSize().clipToBounds()) {
         pages.forEach { page ->
             key(page) {
                 val upper=moving && (if(forward) page==b else page==a)
@@ -183,7 +216,7 @@ internal class CampusMotionController(initial:CampusMotionScene) {
                         val p=motion.fraction
                         translationX=if(!moving) 0f else size.width*PageMotion.distance*(motion.leg?.pageOffset(upper,p) ?: 0f)
                         alpha=if(!moving) 1f else motion.leg?.pageAlpha(upper,p) ?: 1f
-                    }.then(if(moving && page!=current) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    }.background(backdrop).then(if(moving && page!=current) Modifier.clearAndSetSemantics { } else Modifier)) {
                     stateHolder.SaveableStateProvider(page.toString()) { content(page) }
                 }
             }

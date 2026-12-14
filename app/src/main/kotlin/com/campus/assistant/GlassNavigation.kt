@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -200,15 +201,71 @@ internal class CampusPopupAnchor(private val margin:Int,private val belowGap:Int
     }
 }
 
-@Composable internal fun CampusOverflowMenu(
-    state:MutableTransitionState<Boolean>,belowTrigger:Boolean=false,
-    menuWidth:Dp=if(belowTrigger) 254.dp else 200.dp,content:@Composable ColumnScope.()->Unit
-) {
+/** A visit-scoped menu. Selection is single-shot and only runs once the
+ * actual closing transition has settled, never on a later visit. */
+internal class CampusOverflowActionQueue {
+    private var pending by mutableStateOf<(() -> Unit)?>(null)
+    val awaitingAction:Boolean get()=pending!=null
+    fun offer(openSettled:Boolean,action:()->Unit):Boolean {
+        if(!openSettled || awaitingAction) return false
+        pending=action
+        return true
+    }
+    fun ready(closedSettled:Boolean)=closedSettled && awaitingAction
+    fun dispatch(closedSettled:Boolean) {
+        if(!ready(closedSettled)) return
+        val action=pending
+        pending=null
+        action?.invoke()
+    }
+    fun discard() { pending=null }
+}
+internal class CampusOverflowSelection {
+    val state=MutableTransitionState(false)
+    private val actions=CampusOverflowActionQueue()
+    private val closedSettled:Boolean get()=!state.currentState && !state.targetState && state.isIdle
+    val isOpenOrClosing:Boolean get()=!closedSettled || awaitingAction
+    val awaitingAction:Boolean get()=actions.awaitingAction
+    fun select(action:()->Unit):Boolean {
+        if(!actions.offer(state.targetState && state.currentState && state.isIdle,action)) return false
+        state.targetState=false
+        return true
+    }
+    fun ready():Boolean=actions.ready(closedSettled)
+    fun dispatchIfClosed() { actions.dispatch(closedSettled) }
+    fun discard() {
+        actions.discard()
+        state.targetState=false
+    }
+}
+
+@Composable internal fun CampusOverflowSelectionEffect(selection:CampusOverflowSelection) {
+    // Wait for the composed popup to actually finish, not a guessed delay.
+    LaunchedEffect(selection) {
+        snapshotFlow { selection.ready() }.collect { ready ->
+            if(ready) {
+                withFrameNanos { }
+                selection.dispatchIfClosed()
+            }
+        }
+    }
+    DisposableEffect(selection) { onDispose { selection.discard() } }
+}
+
+@Composable internal fun campusOverflowReveal(state:MutableTransitionState<Boolean>):State<Float> {
     val transition=updateTransition(state,label="floating overflow")
-    val reveal by transition.animateFloat(
+    return transition.animateFloat(
         transitionSpec={tween(if(targetState) 200 else 160,easing=FastOutSlowInEasing)},
         label="overflow reveal"
     ) { if(it) 1f else 0f }
+}
+
+@Composable internal fun CampusOverflowMenu(
+    state:MutableTransitionState<Boolean>,belowTrigger:Boolean=false,
+    menuWidth:Dp=if(belowTrigger) 254.dp else 200.dp,
+    revealState:State<Float>?=null,content:@Composable ColumnScope.()->Unit
+) {
+    val reveal by (revealState ?: campusOverflowReveal(state))
     if(state.currentState || state.targetState || !state.isIdle) {
         val padding=23.dp
         val density=androidx.compose.ui.platform.LocalDensity.current
