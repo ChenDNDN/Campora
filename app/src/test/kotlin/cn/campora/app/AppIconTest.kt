@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

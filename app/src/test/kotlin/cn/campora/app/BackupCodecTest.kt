@@ -1,4 +1,4 @@
-package com.campus.assistant
+package cn.campora.app
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -9,7 +9,7 @@ class BackupCodecTest {
     @Test fun acceptsCamporaAndLegacyPackageIds() {
         val appIds = listOf(
             "cn.campora.app",
-            "com.campus.assistant",
+            "cn.campora.app",
             "cn.bupt.assistant",
             "com.bupt.assistant",
             "cn.bupt.assistant.nativepreview"
