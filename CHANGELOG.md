@@ -5,7 +5,7 @@
 - 未来 iOS Bundle ID 规划为 `cn.campora.app`；HarmonyOS `bundleName` 暂定 `cn.campora.harmony`。两个平台工程尚未建立。
 - 备份导出与导入均严格限定 `app=cn.campora.app`（schemaVersion 1）；拒绝其他应用标识，不提供旧应用备份兼容。
 - Release 固定 V2 + V3（V1/V4 关闭）；CI 验证四种 scheme，并校验新证书 SHA-256 与 QQ MD5。新证书指纹已登记在 `docs/SIGNING.md`。
-- **发布阻塞**：所有者仍需更新 GitHub Actions 六项签名 Secrets 和 QQ 互联控制台中的 Android 包名/MD5；完成前不合并 main、不触发正式签名 APK。PR Debug CI 与设备验收待本次提交验证。
+- **发布阻塞**：所有者仍需更新 GitHub Actions 六项签名 Secrets 和 QQ 互联控制台中的 Android 包名/MD5；完成前不合并 main、不触发正式签名 APK。PR CI #164 的单测、Lint、Debug APK、SFCompose 资源校验均已通过；正式 Release 按 PR 规则跳过，iQOO 13 真机验收待进行。
 
 # 1.2.15 (versionCode 72)
 
