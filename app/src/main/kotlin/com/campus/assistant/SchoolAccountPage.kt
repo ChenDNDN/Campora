@@ -115,7 +115,7 @@ import androidx.compose.ui.unit.sp
     }
     if(confirmClear) SchoolConfirmationCard(
         title="退出学校认证？",
-        message="将清除本机保存的学校身份和会话凭据。不会影响 Campus Assistant 独立账户，也不会注销系统浏览器中的学校会话。",
+        message="将清除本机保存的学校身份和会话凭据。不会影响 Campora 独立账户，也不会注销系统浏览器中的学校会话。",
         confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
         onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }

@@ -626,7 +626,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }) {
                     NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campus-Assistant-备份-${today()}.json")},::open,::exitSettings,
+                        {export.launch("Campora-备份-${today()}.json")},::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
                         onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})

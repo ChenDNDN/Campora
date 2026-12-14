@@ -46,7 +46,7 @@ import androidx.compose.ui.platform.LocalContext
                         .memoryCachePolicy(CachePolicy.DISABLED).build(),contentDescription="QQ 头像",
                     modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             }
-            Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "Campus Assistant",fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "Campora",fontSize=26.sp,fontWeight=FontWeight.SemiBold,color=ink)
             Text(if(profile!=null) "QQ 已授权 · 本机账户" else "未登录",fontSize=15.sp,color=muted)
         }
         if(profile==null) {

@@ -296,7 +296,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal fun beginSchoolAuth(renew:Boolean=false,launchBrowser:(String)->Unit) {
         if(selectedSchool.value.id!="bupt") return
         if(!SchoolCas.configured) {
-            _schoolStatus.value="尚未配置学校批准的 Campus Assistant 回调地址。"
+            _schoolStatus.value="尚未配置学校批准的 Campora 回调地址。"
             return
         }
         if(_schoolBusy.value) return
