@@ -7,8 +7,8 @@
     android:viewportHeight="512">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M 200.353 108 L 125.892 182.461 A 105 105 0 0 0 274.385 330.953 L 284 321.338 L 284 244.971 L 236.201 292.77 A 51 51 0 0 1 164.076 220.645 L 276.721 108 Z" />
+        android:pathData="@string/brand_path_mark_left" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M 311.647 404 L 386.108 329.539 A 105 105 0 0 0 237.615 181.047 L 228 190.662 L 228 267.029 L 275.799 219.23 A 51 51 0 0 1 347.924 291.355 L 235.279 404 Z" />
+        android:pathData="@string/brand_path_mark_right" />
 </vector>

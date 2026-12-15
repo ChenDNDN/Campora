@@ -1,3 +1,10 @@
+## 1.2.32 验收
+
+- 自动化校验：`AppIconTest`（7 域目录/前缀、30 个 `ui_ic_*.xml`、`brand_paths.xml` 单一真源、`ic_stat_campora.xml` 居中平移对称、`assets/school/bupt/`）、`CampusPaletteTest`（`theme_colors.xml` 与 `CampusPalette` 1:1 一致）、`DailyServicesTest`、阻塞式 `lintDebug`、Release APK `aapt2 dump resources` 确认第三方冗余贴纸与无用资源已剔除。
+- 真机待验（未测试）：iQOO 13 从 1.2.31 直接覆盖升级至 1.2.32，核对状态栏/通知中心小图标、设置页与底栏全部 30 个矢量图标、高清校区地图缩放、扫码器、QQ 登录与 Liquid Glass / 经典双模式表现。
+
+---
+
 ## 1.2.31 验收
 
 核对应用源码、测试及子模块引用与 1.2.29 一致。真机从 1.2.30 覆盖安装，检查深浅色、选中透镜、滑动回弹和经典模式。

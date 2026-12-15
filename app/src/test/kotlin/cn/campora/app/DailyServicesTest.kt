@@ -7,7 +7,7 @@ import java.io.File
 
 class DailyServicesTest {
     @Test fun busDaysAndDirectionsUseActualAsset() {
-        val file=File("src/main/assets/campus_reference.json")
+        val file=File("src/main/assets/school/bupt/campus_reference.json")
         val schedule=JSONObject(file.readText()).getJSONObject("busSchedule")
         val west=schedule.getJSONArray("xitucheng")
         val north=schedule.getJSONArray("shahe")
@@ -21,7 +21,7 @@ class DailyServicesTest {
     }
 
     @Test fun noticeTablesCoverBothPeriodsAndEveryWeekday() {
-        val schedule=JSONObject(File("src/main/assets/campus_reference.json").readText()).getJSONObject("busSchedule")
+        val schedule=JSONObject(File("src/main/assets/school/bupt/campus_reference.json").readText()).getJSONObject("busSchedule")
         fun matrix(origin:String)=noticeRows(schedule.getJSONArray(origin),origin,false)
             .map { it.time+" "+it.counts.joinToString("") }
         assertEquals(listOf("06:50 2222100","07:50 1111100","08:30 1111111","12:00 2222300",

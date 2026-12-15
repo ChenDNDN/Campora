@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 88
-        versionName = "1.2.31"
+        versionCode = 89
+        versionName = "1.2.32"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -42,7 +42,12 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             if (!System.getenv("CAMPUS_KEYSTORE_PATH").isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -58,12 +63,14 @@ android {
     }
     sourceSets {
         named("main") {
-            res.setSrcDirs(
+            res.directories.clear()
+            res.directories.addAll(
                 listOf(
                     "src/main/res/brand",
                     "src/main/res/launcher",
                     "src/main/res/notification",
                     "src/main/res/school",
+                    "src/main/res/ui",
                     "src/main/res/theme",
                     "src/main/res/system"
                 )

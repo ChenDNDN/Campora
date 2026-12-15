@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -15,7 +16,7 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Share the default adaptive launcher icon with the package icon so APK and desktop match 1:1. -->
     <application
-        android:label="Campora"
+        android:label="@string/brand_app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
@@ -53,7 +54,7 @@
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.qq.fileprovider"
             android:exported="false" android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/qq_file_paths" />
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/system_qq_file_paths" />
         </provider>
         <activity android:name=".SchoolAuthCallbackActivity" android:exported="true" android:noHistory="true">
             <intent-filter android:autoVerify="true">
@@ -88,5 +89,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Campora renders its own Compose scanner with BarcodeView; drop ZXing's unused CaptureActivity. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            tools:node="remove" />
     </application>
 </manifest>

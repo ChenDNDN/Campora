@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.window.Popup
@@ -169,18 +170,8 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     }
 }
 
-internal val scanGlyph:ImageVector by lazy {
-    ImageVector.Builder("Scan",24.dp,24.dp,24f,24f).apply {
-        path(stroke=SolidColor(Color.Black),strokeLineWidth=1.8f,strokeLineCap=StrokeCap.Round,
-            strokeLineJoin=androidx.compose.ui.graphics.StrokeJoin.Round) {
-            moveTo(3f,8f);lineTo(3f,4f);lineTo(8f,4f)
-            moveTo(16f,4f);lineTo(21f,4f);lineTo(21f,8f)
-            moveTo(21f,16f);lineTo(21f,20f);lineTo(16f,20f)
-            moveTo(8f,20f);lineTo(3f,20f);lineTo(3f,16f)
-            moveTo(3f,12f);lineTo(21f,12f)
-        }
-    }.build()
-}
+internal val scanGlyph:ImageVector
+    @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_scan_frame)
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
 /** Both menus open below the trigger. Shadow margins do not

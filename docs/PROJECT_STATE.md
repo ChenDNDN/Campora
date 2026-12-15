@@ -1,3 +1,9 @@
+## 1.2.32 / 89
+
+基于 main 89f118b。完成 7 域 `res/` 单一真源（`brand_paths.xml`、`*_strings.xml`、`theme_colors.xml`、`system_keep.xml`）、30 个静态 Kotlin UI 矢量迁入 `res/ui/drawable/`、`assets/school/bupt/` 按域归类，以及 Release 无混淆仅裁剪 R8 资源瘦身（保留 AAPT2 路径缩短，剔除 2.2MB+ 第三方无用资源）。规范详见 [RESOURCES.md](RESOURCES.md)。
+
+---
+
 ## 1.2.31 / 88
 
 Liquid Glass 回到 1.2.29 的效果，直接引用未修改的 Glasmio 0.1.6。版本与交付记录见 [#57](https://github.com/ChenDNDN/campora/issues/57)。

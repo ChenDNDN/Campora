@@ -126,7 +126,7 @@ class CampusRepository(private val context: Context) {
     }
     suspend fun setAppIcon(value:AppIconOption) { context.settings.edit { it[stringPreferencesKey("app_icon")] = value.id } }
     suspend fun load() = withContext(Dispatchers.IO) { mutex.withLock { if (file.baseFile.exists()) _data.value = BackupCodec.decode(file.readFully()) } }
-    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
+    suspend fun reference(): JSONObject = withContext(Dispatchers.IO) { context.assets.open("school/bupt/campus_reference.json").bufferedReader().use { JSONObject(it.readText()) } }
     suspend fun readImport(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192)

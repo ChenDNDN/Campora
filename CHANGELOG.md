@@ -1,3 +1,13 @@
+# 1.2.32 / 89（资源架构 7 域单一真源与 Release 冗余资源裁剪）
+
+- **7 域资源架构与单一数据源**：`app/src/main/res/` 扩展为 `brand`、`launcher`、`notification`、`school`、`ui`、`theme`、`system` 7 域并严格绑定文件前缀；品牌 512×512 路径唯一抽入 `brand_paths.xml`，`ic_stat_campora.xml` 通过 `<group translateX/Y="128">` 直接复用同一路径；应用名、图标名与通知渠道文案收归各域 `*_strings.xml`；`theme_colors.xml` 与 `1.2.31` `CampusPalette` 30 项色板令牌强校验一致。
+- **30 个静态 UI 矢量图标迁入 `res/ui/drawable/`**：将原手写在 Kotlin 中的 `SettingsGlyphs`（22）、`ClassicTabVectors`（4）、`ScannerGlyphs` 与 `scanGlyph`（4）全部导出为标准 `ui_ic_*.xml` 矢量资源并通过 `vectorResource` 加载，保留现有视觉几何与 Clear Liquid Glass 底栏表现。
+- **`assets/` 同步按域归类**：北邮高清地图与参考数据整理至 `assets/school/bupt/`（`campus_reference.json`、`map_shahe.png`、`map_xitucheng.jpg`），法务页面保留在 `assets/legal/`。
+- **Release 无混淆仅裁剪瘦身**：保留 AGP 默认 AAPT2 路径缩短优化；开启 `isMinifyEnabled = true`、`isShrinkResources = true` 配合无混淆/无字节码改写规则（`app/proguard-rules.pro`）与 `res/system/raw/system_keep.xml`，并移除未使用的 ZXing `CaptureActivity`，剔除 Glasmio 贴纸（2.21 MB+）等 55+ 个第三方冗余资源。
+- **测试与验证**：`AppIconTest`、`CampusPaletteTest`、`DailyServicesTest` 覆盖 7 域结构、单一路径真源、30 项色板一致性与 `assets/school/bupt/`；真机 UI 视觉、扫码、QQ 登录与覆盖升级仍待 iQOO 13 实测。
+
+---
+
 # 1.2.31 / 88（恢复 1.2.29 的标签栏）
 
 - 恢复 1.2.29 的 Liquid Glass 玻璃材质、背景采样、选中透镜和交互，保留蓝色选中图文与原有深浅配色。

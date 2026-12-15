@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 
 /**
  * Supported launcher icon styles for Campora.
@@ -12,6 +13,7 @@ import androidx.annotation.DrawableRes
 enum class AppIconOption(
     val id: String,
     val label: String,
+    @StringRes val labelRes: Int,
     val aliasClassName: String,
     // Original, full-canvas artwork shared by the settings preview and SuperX.
     @DrawableRes val artworkRes: Int
@@ -19,12 +21,14 @@ enum class AppIconOption(
     DARK(
         id = "dark",
         label = "深色",
+        labelRes = R.string.launcher_icon_dark,
         aliasClassName = "cn.campora.app.LauncherDark",
         artworkRes = R.drawable.brand_artwork_dark
     ),
     LIGHT(
         id = "light",
         label = "浅色",
+        labelRes = R.string.launcher_icon_light,
         aliasClassName = "cn.campora.app.LauncherLight",
         artworkRes = R.drawable.brand_artwork_light
     );
