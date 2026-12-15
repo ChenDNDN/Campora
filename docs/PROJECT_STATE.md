@@ -1,3 +1,9 @@
+## 1.2.29 / 86
+
+基于 main 0a99db9，Liquid Glass 两种外观共用 Clear 扩散量。构建与测试见 [#53](https://github.com/ChenDNDN/campora/issues/53)。
+
+---
+
 ## 1.2.28 / 85
 
 基于 main 831e3af。按用户参考图取消玻璃底栏的全宽渐进模糊，使用分模式的固定前景色、蓝色选中项和两档玻璃扩散量。保留四个标签和经典模式。[#51](https://github.com/ChenDNDN/campora/issues/51) 跟踪验证。

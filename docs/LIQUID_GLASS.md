@@ -1,4 +1,10 @@
-## 1.2.28 当前实现
+## 1.2.29 当前实现
+
+Glasmio 0.1.6 的 Clear 扩散端点为 `glassDiffusion = 0f`。标签栏从 GlasmioTheme 继承唯一的 glassBarAppearance，移除旧的分模式覆盖。两种模式保留 1.2.28 的前景色、静止选中区域、实时页面采样及透镜交互。Clear 调整扩散参数，保留组件本身的光学处理。
+
+---
+
+## 1.2.28 历史实现
 
 - 删除 GlassScrollEdge，包括 Android 13+ 底部渐进模糊及 Android 12 / 12L 渐隐层。胶囊外不再单独处理页面。Glasmio 0.1.6 仍直接采样真实页面并处理透镜、按压、横拖和回弹。
 - 仅在 GlasmioNavigationBar 内覆盖颜色和材质。关闭这一层的自适应明暗，不再额外采集亮度。外观由 LocalCampusDark 决定。
