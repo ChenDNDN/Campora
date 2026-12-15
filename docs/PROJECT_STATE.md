@@ -187,7 +187,7 @@ PR #26 同版包含深色 accent 与首轮 Campus Morph，尚未宣称 CI / 真�
 
 # 项目状态
 
-当前基准：Campora 1.2.16 / VersionCode 73，包名与 namespace `cn.campora.app`。主开发者 ChatGPT，辅助开发者 Claude。
+当前基准：Campora 1.2.16 / VersionCode 73，包名与 namespace `cn.campora.app`。
 历史验证基准：`2c5f0a4d297eb568f63a836ea6d86882cd26f8fb`，[Actions 48246103170](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170)。
 - 单元测试通过；Debug APK 构建、签名、包名和版本、ZIP 完整性验证通过；[Artifact](https://github.com/ChenDNDN/campus-assistant/actions/runs/48246103170/artifacts/16256004717)。
 - 实际 Lint 失败：MainActivity.kt 的 Scaffold content padding 未使用。历史 workflow 设置非阻断，故总体绿色不等于全部检查通过。
