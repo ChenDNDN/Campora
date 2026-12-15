@@ -130,7 +130,7 @@ internal class TustLogin(context:Context) {
     }
     private fun fingerprint(referer:String) {
         if(fingerprintValue.isEmpty()) fingerprintValue=MessageDigest.getInstance("SHA-256")
-            .digest(("CampusAssistant:TUST:"+deviceSeed()+":"+account).toByteArray(Charsets.UTF_8))
+            .digest(("Campora:TUST:"+deviceSeed()+":"+account).toByteArray(Charsets.UTF_8))
             .take(16).joinToString("") { "%02X".format(it.toInt() and 255) }
         request((base+"/bfp/info").toHttpUrl().newBuilder().addQueryParameter("bfp",fingerprintValue)
             .addQueryParameter("_",System.currentTimeMillis().toString()).build().toString(),referer=referer)

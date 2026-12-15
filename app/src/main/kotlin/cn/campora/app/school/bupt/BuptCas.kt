@@ -21,8 +21,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 internal object SchoolCas {
     const val officialPortal = "https://auth.bupt.edu.cn/authserver/login"
     private const val casNs = "http://www.yale.edu/tp/cas"
-    const val callbackPath = "/campus-assistant/cas"
-    val configured: Boolean get() = BuildConfig.CAMPUS_CAS_HOST != "campus-assistant.invalid"
+    const val callbackPath = "/campora/cas"
+    val configured: Boolean get() = BuildConfig.CAMPUS_CAS_HOST != "campora.invalid"
 
     fun matchesCallback(uri: Uri): Boolean =
         configured && uri.scheme == "https" && uri.host == BuildConfig.CAMPUS_CAS_HOST &&

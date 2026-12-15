@@ -1,3 +1,10 @@
+## 1.3.2 验收
+
+- 自动化校验：新增 `DailyChannelPolicyTest` 覆盖 5 频道标准化、去重、顺序持久化编码、增减与「至少保留 1 个频道」兜底边界；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、30 `xml/` 折叠混淆、0 UI `drawable/`）与固定 V2+V3 签名校验通过。
+- 真机待验（未测试）：iQOO 13 从 `1.3.1` 覆盖升级至 `1.3.2`，实测学校/认证/教务三页滚动后进入/返回时的校徽无位移表现、课程表不透明盖线与全显课程名地点、新「关于」页排版、深浅色 A–Z 首字母气泡与设置搜索框边缘一致性、「我的」页绿色状态、认证/教务转圈打勾动效、「日常」顶栏左滑渐显箭头与右侧模糊、以及长按顶栏/设置常规管理 5 频道排序与增减。
+
+---
+
 ## 1.3.1 验收
 
 - 自动化校验：新增 `BuptUcloudAndSessionTest` 覆盖 `school/bupt/` 与 `school/tust/` 目录分包、`BuptWebSessionBridge` 域名白名单与 Cookie 格式化、`PersistedSsoCookie` 序列化与过期过滤、`BuptUcloudClient` 课程/作业/详情解析与快照生成；更新 `CampusBusinessTest` 覆盖北邮实时作业门禁与 `bupt_web/*` 权限隔离；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产与 Release APK `aapt2` / V2+V3 签名校验通过。

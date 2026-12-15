@@ -36,7 +36,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     }
 }
 
-@Composable internal fun MobileAcademicPage(repo:MobileAcademicRepository,account:String,campus:String,bg:Color,panel:Color,outline:Color,ink:Color,muted:Color) {
+@Composable internal fun MobileAcademicPage(
+    repo:MobileAcademicRepository,account:String,campus:String,bg:Color,panel:Color,outline:Color,ink:Color,muted:Color,
+    school:CampusSchool?=null,hideHeader:Boolean=false
+) {
     val state by repo.state.collectAsStateWithLifecycle()
     var password by remember(account) { mutableStateOf("") }
     var rememberPassword by remember(account) { mutableStateOf(false) }
@@ -47,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     val dark=bg==CampusPalette.darkBackground
     val fill=if(dark) CampusPalette.darkControl else Color.White
     val buttonInk=if(dark) Color.Black else Color.White
-    val ready=state.account==account && !state.busy
+    val ready=state.account==account && !state.busy && !state.loginSucceeded
     val canConnect=ready && password.isNotBlank()
     val connect:()->Unit={
         if(canConnect) {
@@ -57,18 +60,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        if(school!=null) {
+            SchoolIdentityHeader(school,panel,ink,invisible=hideHeader)
+        }
         if(!state.connected || state.account!=account) {
             SchoolCredentialField(password,{password=it},"教务密码",true,ready,fill,outline,ink,muted,connect)
             AcademicToggle("保存教务密码",rememberPassword,ready,panel,outline,ink) { rememberPassword=it }
             Text("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",fontSize=13.sp,color=muted)
-            Button(interactionSource=rememberCampusPressSource(),enabled=canConnect,onClick=connect,
-                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
-                    disabledContainerColor=if(state.busy) ink else ink.copy(alpha=.35f),
-                    disabledContentColor=if(state.busy) buttonInk else buttonInk.copy(alpha=.65f))) {
-                if(state.busy) CircularProgressIndicator(Modifier.size(20.dp),color=buttonInk,strokeWidth=2.dp)
-                else Text("连接移动教务",fontSize=SchoolAuthButtonTextSize)
-            }
+            CampusActionSpinnerButton(
+                idleLabel="连接移动教务",
+                busyLabel="连接中",
+                busy=state.busy,
+                succeeded=state.loginSucceeded,
+                enabled=canConnect,
+                containerColor=ink,
+                contentColor=buttonInk,
+                onClick=connect
+            )
             if(state.savedPassword && state.account==account) {
                 OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("使用已保存密码重试") }
                 TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick=repo::forgetPassword) { Text("删除已保存密码") }

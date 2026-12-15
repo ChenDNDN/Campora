@@ -100,6 +100,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val activity=androidx.activity.compose.LocalActivity.current
+    val scrollMemory=LocalScrollMemory.current
+    val scrollAtTop=remember { mutableStateMapOf<String,Boolean>() }
+    val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
     var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var applyingIcon by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
@@ -125,7 +128,13 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         if(waitForIme) pendingStack=value else changeStack(value)
     }
     fun openSection(value:String) {
-        if(section!=value) requestStack(sectionStack+value)
+        if(section!=value) {
+            if(value=="统一身份认证" || value=="教务查询") {
+                scrollMemory?.clear("settings/$value")
+                scrollAtTop[value]=true
+            }
+            requestStack(sectionStack+value)
+        }
     }
     fun openInfoMenu() {
         if(!infoEligible || pendingStack!=null || infoMenu.awaitingAction) return
@@ -187,7 +196,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val dark=LocalCampusDark.current
     val bg=CampusPalette.background(dark)
     val panel=CampusPalette.panel(dark)
-    val floatingPanel=if(dark) CampusPalette.darkControl else CampusPalette.lightPanel
     val outline=CampusPalette.divider(dark)
     val ink=CampusPalette.ink(dark)
     val muted=CampusPalette.muted(dark)
@@ -283,7 +291,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -323,10 +331,13 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         !searching && hadSoftIme -> 0f
         else -> openProgress
     }.coerceIn(0f,1f)
+    val schoolHeaderPages=setOf("学校","统一身份认证","教务查询")
+    val fromSection=motion.from.settings?.lastOrNull()
+    val toSection=motion.to.settings?.lastOrNull()
     val sharedSchoolHeader=hasSchool && motion.leg!=null &&
         motion.from.plane==CampusPagePlane.Settings && motion.to.plane==CampusPagePlane.Settings &&
-        motion.from.settings?.lastOrNull() in setOf("学校","统一身份认证") &&
-        motion.to.settings?.lastOrNull() in setOf("学校","统一身份认证")
+        fromSection in schoolHeaderPages && toSection in schoolHeaderPages &&
+        (scrollAtTop[fromSection] ?: true) && (scrollAtTop[toSection] ?: true)
     Box(Modifier.fillMaxSize().background(bg)) {
         CampusMotionLayers(motion,sectionStack.toList(),motion.from.settings,motion.to.settings) { stack ->
         val pageSection=stack.last()
@@ -339,6 +350,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         Box(Modifier.fillMaxSize().background(bg)) {
         val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
+        LaunchedEffect(pageSection,pageListState) {
+            snapshotFlow { pageListState.firstVisibleItemIndex==0 && pageListState.firstVisibleItemScrollOffset==0 }
+                .collect { scrollAtTop[pageSection]=it }
+        }
         val indexScope=rememberCoroutineScope()
         CampusPageLayers(Modifier.fillMaxSize().imePadding(),sampled={
         val legalAsset=when(pageSection) {
@@ -537,8 +552,20 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
                             }
+                            SettingsCapsuleDivider()
+                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+                            }
                         }
                     }
+                }
+                "日常频道" -> item(key="daily-channel-manager") {
+                    DailyChannelManagerContent(dailyChannels,panel,outline,ink,muted,vm::setDailyChannels)
                 }
                 "应用图标" -> item {
                     val cardSurface=CampusPalette.card(dark)
@@ -587,13 +614,17 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "权限管理" -> item { PermissionManagement() }
                 "通知" -> item { ReminderSettings(vm,panel,outline,ink,muted) }
-                "教务查询" -> item {
+                "教务查询" -> item(key="mobile-academic") {
                     val verified=identity
                     if(selectedSchool.id!="bupt") {
-                        Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                            if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
+                            Text("当前移动教务接口仅适用于北京邮电大学。",color=muted)
+                        }
                     } else if(verified==null || verified.schoolId!=selectedSchool.id) {
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                            if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
                             Text("请先完成统一身份认证",color=muted)
                             Button(interactionSource=rememberCampusPressSource(),onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
@@ -602,7 +633,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                     } else key(verified.studentId) {
-                        MobileAcademicPage(vm.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted)
+                        MobileAcademicPage(vm.mobileAcademic,verified.studentId,campus,bg,panel,outline,ink,muted,
+                            school=selectedSchool,hideHeader=sharedSchoolHeader)
                     }
                 }
                 "数据管理" -> item {
@@ -612,28 +644,43 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     ),panel,outline,ink,muted)
                 }
                 "关于" -> {
-                    item(key="about-brand") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(top=12.dp,bottom=8.dp),
+                    item(key="about-hero") {
+                        Column(Modifier.fillMaxWidth().padding(top=14.dp,bottom=4.dp),
                             horizontalAlignment=Alignment.CenterHorizontally) {
-                            Icon(painterResource(R.drawable.brand_mark_mono),
-                                contentDescription="Campora 品牌标识",tint=ink,
-                                modifier=Modifier.size(82.dp))
+                            Image(
+                                painter=painterResource(appIcon.artworkRes),
+                                contentDescription="Campora 应用图标",
+                                contentScale=ContentScale.Crop,
+                                modifier=Modifier.size(88.dp)
+                                    .campusShadow(CampusElevation.Content,22.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .border(.5.dp,outline,RoundedCornerShape(22.dp))
+                            )
                             Spacer(Modifier.height(16.dp))
-                            Text("Campora",fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.SemiBold,
-                                color=ink,textAlign=TextAlign.Center)
-                            Spacer(Modifier.height(6.dp))
-                            Text("Version "+BuildConfig.VERSION_NAME,fontSize=14.sp,color=muted,textAlign=TextAlign.Center)
-                            Spacer(Modifier.height(18.dp))
-                            Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Medium,
+                            Text("Campora",fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.Bold,
                                 color=ink,textAlign=TextAlign.Center)
                             Spacer(Modifier.height(8.dp))
-                            Text("Campora 是一款独立开发的校园助手，集学校身份认证、课程表、教务查询与校园服务于一体。支持多学校业务框架，按学校提供已接入的功能，让日常学习与校园生活更加便捷。",
-                                color=muted,fontSize=14.sp,lineHeight=22.sp,textAlign=TextAlign.Center)
+                            Box(Modifier.clip(RoundedCornerShape(50))
+                                .background(CampusPalette.control(dark))
+                                .border(.5.dp,outline,RoundedCornerShape(50))
+                                .padding(horizontal=12.dp,vertical=4.dp)) {
+                                Text("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                    fontSize=12.sp,fontWeight=FontWeight.Medium,color=muted)
+                            }
+                        }
+                    }
+                    item(key="about-intro") {
+                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)
+                            .padding(horizontal=20.dp,vertical=18.dp),
+                            verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                            Text("Campora 是一款独立开发的原生 Android 校园助手，集学校统一身份认证、课程表、教务查询与日常校园服务于一体。基于多学校业务架构，按学校提供已接入的真实服务。",
+                                color=muted,fontSize=14.sp,lineHeight=21.sp)
                         }
                     }
                     item(key="about-links") {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                            AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
+                            AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/Campora/blob/main/README.md") }
                             SettingsCapsuleDivider()
                             AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
                             SettingsCapsuleDivider()
@@ -641,6 +688,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             SettingsCapsuleDivider()
                             AboutMenuRow("开源许可",ink,muted) { openSection("开源许可") }
                         }
+                    }
+                    item(key="about-footer") {
+                        Text("Campora · 独立原生 Android 校园助手",
+                            modifier=Modifier.fillMaxWidth().padding(top=2.dp,bottom=6.dp),
+                            fontSize=12.sp,color=muted.copy(alpha=.7f),textAlign=TextAlign.Center)
                     }
                 }
             }
@@ -655,6 +707,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             val indexTop=safeTop+80.dp
             val indexBottom=safeBottom+if(schoolPicker) 100.dp else 24.dp
             val currentLetter=pressedLetter
+            val bubbleFill=if(dark) CampusPalette.darkPopup else CampusPalette.lightCard
+            val bubbleStroke=CampusPalette.outlineStrong(dark)
+            val railActiveBg=CampusPalette.accent(dark)
+            val railActiveInk=CampusPalette.onAccent(dark)
             if(currentLetter!=null) BoxWithConstraints(Modifier.align(Alignment.CenterEnd)
                 .padding(end=37.dp,top=indexTop,bottom=indexBottom).width(66.dp).fillMaxHeight()) {
                 // Allow the bubble to extend into the padding at A/Z so its tip stays on the letter.
@@ -672,11 +728,12 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             cubicTo(-9.2f*unit,55f*unit,-9.2f*unit,0f,27.5f*unit,0f)
                             close()
                         }
-                        drawPath(path,if(dark) Color(0xFF525252) else Color(0xFF8B8B8B))
+                        drawPath(path,bubbleFill)
+                        drawPath(path,bubbleStroke,style=androidx.compose.ui.graphics.drawscope.Stroke(width=.75.dp.toPx()))
                     }
                     Box(Modifier.size(55.dp),contentAlignment=Alignment.Center) {
-                        Text(currentLetter.toString(),fontSize=28.sp,lineHeight=32.sp,maxLines=1,
-                            fontWeight=FontWeight.Medium,color=Color.White)
+                        Text(currentLetter.toString(),fontSize=26.sp,lineHeight=30.sp,maxLines=1,
+                            fontWeight=FontWeight.Bold,color=ink)
                     }
                 }
             }
@@ -712,9 +769,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
                     },contentAlignment=Alignment.Center) {
                         Box(Modifier.size(minOf(maxHeight,maxWidth,21.dp)).clip(CircleShape)
-                            .background(if(selected) Color(0xFF07C160) else Color.Transparent),
+                            .background(if(selected) railActiveBg else Color.Transparent),
                             contentAlignment=Alignment.Center) {
-                            Text(letter.toString(),fontSize=10.sp,color=if(selected) Color.White else if(available) ink else muted.copy(alpha=.4f))
+                            Text(letter.toString(),fontSize=10.sp,
+                                fontWeight=if(selected) FontWeight.Bold else if(available) FontWeight.Medium else FontWeight.Normal,
+                                color=if(selected) railActiveInk else if(available) ink.copy(alpha=.78f) else muted.copy(alpha=.30f))
                         }
                     }
                 }
@@ -755,49 +814,56 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
             }
         }
-        if(pageSection.isEmpty()) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
-            .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
-            verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).height(48.dp)
-                .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(floatingPanel)
-                .border(1.dp,outline,RoundedCornerShape(50)).padding(horizontal=17.dp),
+        if(pageSection.isEmpty()) {
+            val searchSurface=CampusPalette.card(dark)
+            val searchBorder=if(dark) CampusPalette.cardBorder(true) else Color.Black.copy(alpha=.06f)
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
+                .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
-                Spacer(Modifier.width(14.dp))
-                BasicTextField(query,{query=it},singleLine=true,
-                    modifier=Modifier.weight(1f).onFocusChanged {
-                        if(it.isFocused && pageSection==section && !searching) {
-                            imePeak=0; hadSoftIme=false; closeRequested=false; searchHadFocus=true; searching=true
-                        }
-                        else if(searchHadFocus && searching && keyboardExtent==0 && !hadSoftIme) closeSearch()
-                    },
-                    textStyle=TextStyle(color=ink,fontSize=17.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={closeSearch()}),
-                    decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
-                if(query.isNotEmpty()) {
-                    Box(Modifier.size(36.dp).campusClickable(role=Role.Button){query=""},
-                        contentAlignment=Alignment.Center) {
-                        Box(Modifier.size(22.dp).clip(CircleShape)
-                            .background(if(dark) Color(0xFF777777) else Color(0xFF999999)),
+                Row(Modifier.weight(1f).height(48.dp)
+                    .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(searchSurface)
+                    .border(.5.dp,searchBorder,RoundedCornerShape(50)).padding(horizontal=17.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
+                    Spacer(Modifier.width(14.dp))
+                    BasicTextField(query,{query=it},singleLine=true,
+                        modifier=Modifier.weight(1f).onFocusChanged {
+                            if(it.isFocused && pageSection==section && !searching) {
+                                imePeak=0; hadSoftIme=false; closeRequested=false; searchHadFocus=true; searching=true
+                            }
+                            else if(searchHadFocus && searching && keyboardExtent==0 && !hadSoftIme) closeSearch()
+                        },
+                        textStyle=TextStyle(color=ink,fontSize=17.sp),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                        keyboardActions=KeyboardActions(onSearch={closeSearch()}),
+                        decorationBox={inner->Box{if(query.isEmpty()) Text("搜索设置",fontSize=17.sp,color=muted);inner()}})
+                    if(query.isNotEmpty()) {
+                        Box(Modifier.size(36.dp).campusClickable(role=Role.Button){query=""},
                             contentAlignment=Alignment.Center) {
-                            Icon(Icons.Default.Close,"清空搜索文字",tint=Color.White,modifier=Modifier.size(15.dp))
+                            Box(Modifier.size(22.dp).clip(CircleShape)
+                                .background(if(dark) Color(0xFF777777) else Color(0xFF999999)),
+                                contentAlignment=Alignment.Center) {
+                                Icon(Icons.Default.Close,"清空搜索文字",tint=Color.White,modifier=Modifier.size(15.dp))
+                            }
                         }
                     }
                 }
-            }
-            Box(
-                Modifier.width(60.dp*searchExpansion).height(48.dp).clip(RoundedCornerShape(50)),
-                contentAlignment=Alignment.CenterEnd
-            ) {
-                Box(Modifier.requiredSize(48.dp).graphicsLayer {
-                        alpha=searchExpansion
-                        scaleX=0.85f+0.15f*searchExpansion
-                        scaleY=0.85f+0.15f*searchExpansion
-                    }.clip(CircleShape).background(floatingPanel).border(1.dp,outline,CircleShape)
-                    .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
-                    CampusMorphIcon(CampusMorphPair.SearchClose,{searchExpansion},ink,Modifier.size(28.dp),"收起键盘")
+                Box(
+                    Modifier.width(60.dp*searchExpansion).height(48.dp),
+                    contentAlignment=Alignment.CenterEnd
+                ) {
+                    if(searchExpansion>0.01f) {
+                        Box(Modifier.requiredSize(48.dp).graphicsLayer {
+                                alpha=searchExpansion
+                                scaleX=0.85f+0.15f*searchExpansion
+                                scaleY=0.85f+0.15f*searchExpansion
+                            }.campusShadow(CampusElevation.Floating,24.dp,strength=searchExpansion)
+                            .clip(CircleShape).background(searchSurface).border(.5.dp,searchBorder,CircleShape)
+                            .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
+                            CampusMorphIcon(CampusMorphPair.SearchClose,{searchExpansion},ink,Modifier.size(28.dp),"收起键盘")
+                        }
+                    }
                 }
             }
         }

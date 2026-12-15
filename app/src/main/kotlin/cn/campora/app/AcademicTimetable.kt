@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -100,7 +100,7 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
     val pointer = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
     val slots = MobileAcademicModels.slots
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val rowHeight = with(density) { maxOf(44.dp, 36.sp.toDp()).roundToPx().toDp() }
+    val rowHeight = with(density) { maxOf(54.dp, 44.sp.toDp()).roundToPx().toDp() }
     val height = rowHeight * slots.size
     val headerHeight = 48.dp
     val rail = with(density) { maxOf(36.dp, 30.sp.toDp()) }
@@ -199,45 +199,45 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
                                     val c = dayCourses.first { it.text("id") == block.id }
                                     val width = colWidth / block.lanes
                                     val color = courseColor(c.text("name"))
+                                    val blockFill = color.copy(alpha = if (dark) .24f else .15f).compositeOver(cardFill)
                                     val blockShape = RoundedCornerShape(10.dp)
+                                    val span = (block.end - block.start).coerceAtLeast(1)
+                                    val compact = !daily && span == 1
                                     Box(
-                                        Modifier.offset(x = width * block.lane + 2.dp, y = rowHeight * block.start + 2.dp)
-                                            .width((width - 4.dp).coerceAtLeast(1.dp))
-                                            .height((rowHeight * (block.end - block.start) - 4.dp).coerceAtLeast(1.dp))
+                                        Modifier.zIndex(1f)
+                                            .offset(x = width * block.lane + 1.5.dp, y = rowHeight * block.start + 1.5.dp)
+                                            .width((width - 3.dp).coerceAtLeast(1.dp))
+                                            .height((rowHeight * span - 3.dp).coerceAtLeast(1.dp))
                                             .clip(blockShape)
-                                            .background(color.copy(alpha = if (dark) .22f else .13f))
+                                            .background(blockFill)
                                             .campusClickable { onCourse(block.id) }
                                     ) {
                                         // 3dp left color accent stripe
                                         Box(
                                             Modifier.align(Alignment.CenterStart)
-                                                .padding(vertical = 4.dp, horizontal = 3.dp)
+                                                .padding(vertical = 3.dp, horizontal = 2.5.dp)
                                                 .width(3.dp).fillMaxHeight()
                                                 .clip(RoundedCornerShape(50))
                                                 .background(color)
                                         )
                                         Column(
-                                            Modifier.fillMaxSize().padding(start = 9.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            Modifier.fillMaxSize().padding(start = 8.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
+                                            verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
                                         ) {
                                             Text(
                                                 c.text("name"),
-                                                fontSize = if (daily) 15.sp else 11.sp,
+                                                fontSize = if (daily) 15.sp else if (compact) 9.5.sp else 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = ink,
-                                                maxLines = if (block.end - block.start == 1) 1 else if (daily) 2 else 3,
-                                                overflow = TextOverflow.Ellipsis,
-                                                lineHeight = if (daily) 19.sp else 13.sp
+                                                lineHeight = if (daily) 19.sp else if (compact) 11.sp else 12.5.sp
                                             )
                                             val room = c.text("room")
                                             if (room.isNotBlank()) {
                                                 Text(
                                                     room,
-                                                    fontSize = if (daily) 12.sp else 9.sp,
+                                                    fontSize = if (daily) 12.sp else if (compact) 8.5.sp else 9.sp,
                                                     color = muted,
-                                                    lineHeight = if (daily) 16.sp else 11.sp,
-                                                    maxLines = if (block.end - block.start == 1) 1 else 2,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    lineHeight = if (daily) 16.sp else if (compact) 10.sp else 11.sp
                                                 )
                                             }
                                             if (daily) {

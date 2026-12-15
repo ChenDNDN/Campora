@@ -288,6 +288,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
+    val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
+    var dailyChannelSheetOpen by rememberSaveable { mutableStateOf(false) }
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
@@ -300,7 +302,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     val route=nav.page.route
     val mainChrome=CampusNavigationPolicy.showsMainChrome(activeTab,route)
     var dailyVisit by rememberSaveable { mutableIntStateOf(0) }
-    val dailyPager=key(dailyVisit) { rememberPagerState(initialPage=0,pageCount={dailyDestinations.size}) }
+    val dailyChannelKey=dailyChannels.joinToString(",") { it.route }
+    val dailyPager=key(dailyVisit,dailyChannelKey) { rememberPagerState(initialPage=0,pageCount={dailyChannels.size.coerceAtLeast(1)}) }
     val activity=LocalActivity.current
     val context = LocalContext.current; val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -546,9 +549,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
                                         CampusPageHeaderBackdrop(headerHeight) {
                                             if(daily && tab==activeTab) {
-                                                DailyTabStrip(dailyPager.currentPage,dailyPager.settledPage) { page ->
-                                                    scope.launch { dailyPager.animateScrollToPage(page) }
-                                                }
+                                                DailyTabStrip(
+                                                    channels=dailyChannels,
+                                                    selected=dailyPager.currentPage,
+                                                    settled=dailyPager.settledPage,
+                                                    onSelect={ page -> scope.launch { dailyPager.animateScrollToPage(page) } },
+                                                    onLongPressManage={ dailyChannelSheetOpen=true }
+                                                )
                                             }
                                         }
                                     }
@@ -558,8 +565,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     CampusRouteHost(tab,controller,motion) {
                     campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
                     campusPage("schedule") {
-                        key(dailyVisit) {
-                            DailyPager(dailyPager) { dailyRoute ->
+                        key(dailyVisit,dailyChannelKey) {
+                            DailyPager(dailyPager,dailyChannels) { dailyRoute ->
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
                                     when(dailyRoute) {
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
@@ -734,6 +741,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
         sheetCourseId?.let { id ->
             key(id) { CourseSheet(data,id,onDismiss={ sheetCourseId=null }) }
+        }
+        if(dailyChannelSheetOpen) {
+            DailyChannelSheet(dailyChannels,vm::setDailyChannels) { dailyChannelSheetOpen=false }
         }
         if(archivePrompt) SchoolConfirmationCard(
             title="查看离线备份？",
@@ -956,9 +966,21 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 AcademicTimetable(courses,start,activeWeek,daily,day,now,onCourse={ go("course/"+Uri.encode(it)) })
             }
             item {
-                if(s.text("termId").isNotBlank()) Text(s.text("termId"),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(ruleCount>0) Text("已读取当前学期的 ${ruleCount} 条旧版课程隐藏规则。",fontSize=13.sp)
-                CacheNotice(s,"schedule",open)
+                val live=s.optBoolean("mobileLive")
+                val fetched=s.text("fetchedAt").ifBlank { "未提供" }
+                val meta=buildList {
+                    add(if(live) "学校移动教务 · 已查询" else "离线备份课表")
+                    if(s.text("termId").isNotBlank()) add(s.text("termId"))
+                    add("获取时间：$fetched")
+                    if(ruleCount>0) add("含 ${ruleCount} 条隐藏规则")
+                }.joinToString(" · ")
+                Text(
+                    "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
+                    fontSize=12.sp,
+                    lineHeight=18.sp,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier=Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=2.dp)
+                )
             }
         }
     }
@@ -1354,7 +1376,8 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     if(business.provider.supportsMobileAcademic) {
                         MyRowDivider()
                         MyRow(SettingsGlyphs.academic,"教务查询",
-                            status=if(academicConnected) "已连接" else "未连接",statusColor=muted,
+                            status=if(academicConnected) "已连接" else "未连接",
+                            statusColor=if(academicConnected) success else muted,
                             chevron=false,onClick={go("my/academic")})
                     }
                 }
