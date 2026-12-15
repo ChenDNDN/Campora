@@ -1,3 +1,9 @@
+## 1.3.2 / 96
+
+基于 main 298859a。统一清理遗留 `campus-assistant` 标识并将仓库/帮助链接更新为 `https://github.com/ChenDNDN/Campora`（QQ 加密 AAD 平滑双读迁移）；为「教务查询」顶部补齐校名校徽，并修复「学校」↔「统一身份认证」↔「教务查询」转场在列表未置顶时头部产生位移的问题；升级课程表课程块为不透明盖线并完整显示课程名与地点、去除底部大卡片提示改为附于课表下方的小字；按旗舰卡片层级重排「关于」页；更新学校/错误码页右侧 A–Z 首字母索引与水滴气泡适配深浅色；统一「我的」页已认证/已连接绿色状态；升级统一身份认证与连接移动教务共用自定义圆角转圈与打勾反馈按钮；重构「日常」顶栏左返箭头为无背景随滑渐显且边缘模糊右移，新增 5 频道（至少保留 1 个）排序与增减双入口（长按顶栏 + 设置 › 常规 › 日常频道）；统一深浅色下设置页搜索框与关闭圆钮边缘与阴影一致性。
+
+---
+
 ## 1.3.1 / 95
 
 基于 main 071cf70。完成学校专属 `.kt` 文件按英文缩写标准分包（`cn.campora.app.school.bupt` 与 `cn.campora.app.school.tust`）；针对北邮升级统一身份认证会话加密持久化（CAS `CASTGC` Cookie + 教学云会话含 `user_id` + 可选「保存统一认证密码」默认关闭），新增 `BuptWebSessionBridge` 与 `*.bupt.edu.cn` 免密校内网页查看器（直达教学云作业与官方通知，退出一键清空）；新增 `BuptUcloudClient` / `BuptUcloudRepository`（GitHub Actions Variables/Secrets 注入 OAuth 客户端配置、本机加密缓存），并打通「日常 › 作业」课程/状态双筛选、按需详情加载、首页待完成作业与 1 小时截止提醒。详见 [API.md](API.md) 与 [SCHOOL_AUTH.md](SCHOOL_AUTH.md)。

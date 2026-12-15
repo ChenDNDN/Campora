@@ -19,7 +19,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal data class MobileAcademicState(
-    val account:String?=null,val connected:Boolean=false,val busy:Boolean=false,val status:String="",
+    val account:String?=null,val connected:Boolean=false,val busy:Boolean=false,val loginSucceeded:Boolean=false,val status:String="",
     val schedule:JSONObject?=null,val grades:JSONObject?=null,val exams:JSONObject?=null,
     val rooms:Map<String,JSONObject> = emptyMap(),val terms:List<String> = emptyList(),
     val savedPassword:Boolean=false,val autoRefresh:Boolean=true,
@@ -162,7 +162,9 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
             catch(e:CancellationException) { throw e }
             catch(e:Exception) { api.clear();throw e }
             savedSecret=secret
-            _state.value=_state.value.copy(connected=true,savedPassword=savePassword)
+            _state.value=_state.value.copy(loginSucceeded=true,savedPassword=savePassword)
+            delay(650)
+            _state.value=_state.value.copy(loginSucceeded=false,connected=true,savedPassword=savePassword)
             if(_state.value.autoRefresh) syncAll() else _state.value=_state.value.copy(status="连接成功")
         }
     }

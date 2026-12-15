@@ -68,7 +68,8 @@ private class QqSession(val profile:QqProfile,val token:String,val expires:Long)
 private class QqSessionStore(context:Context) {
     private val prefs=context.getSharedPreferences("qq_account_v1",Context.MODE_PRIVATE)
     private val alias="campus.qq.session.v1"
-    private val aad="campus-assistant:qq:1906666851:v1".toByteArray()
+    private val aad="campora:qq:1906666851:v1".toByteArray()
+    private val legacyAad="campus-assistant:qq:1906666851:v1".toByteArray()
     private fun key():SecretKey {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(alias,null) as? SecretKey)?.let { return it }
@@ -91,10 +92,18 @@ private class QqSessionStore(context:Context) {
         val raw=prefs.getString("session",null) ?: return null
         val bytes=Base64.decode(raw,Base64.NO_WRAP)
         require(bytes.size in 29..32768)
-        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
-        cipher.updateAAD(aad)
-        return QqSession.parse(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8))
+        fun decryptWith(associated:ByteArray):String {
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
+            cipher.updateAAD(associated)
+            return String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)
+        }
+        val plain=runCatching { decryptWith(aad) }.getOrElse {
+            decryptWith(legacyAad).also {
+                runCatching { save(QqSession.parse(it)) }
+            }
+        }
+        return QqSession.parse(plain)
     }
     fun clear(withdraw:Boolean):Boolean {
         val edit=prefs.edit().remove("session")

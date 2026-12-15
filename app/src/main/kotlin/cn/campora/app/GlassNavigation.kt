@@ -329,15 +329,16 @@ private const val dailyEdgeMask="""
 uniform shader image;
 uniform float2 extent;
 uniform float edge;
+uniform float leftOffset;
 uniform float leftEnabled;
 uniform float rightEnabled;
 half4 main(float2 p) {
-    float l=leftEnabled*(1.0-smoothstep(0.0,edge,p.x));
+    float l=leftEnabled*(1.0-smoothstep(leftOffset,leftOffset+edge,p.x))*step(leftOffset,p.x);
     float r=rightEnabled*smoothstep(extent.x-edge,extent.x,p.x);
     return image.eval(p)*half(0.65*clamp(max(l,r),0.0,1.0));
 }
 """
-internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean):Modifier {
+internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean,leftOffsetPx:Float=0f):Modifier {
     if(Build.VERSION.SDK_INT<33 || (!left && !right)) return this
     return graphicsLayer {
         clip=true
@@ -345,6 +346,7 @@ internal fun Modifier.dailyEdgeBlur(left:Boolean,right:Boolean):Modifier {
             val mask=RuntimeShader(dailyEdgeMask)
             mask.setFloatUniform("extent",size.width,size.height)
             mask.setFloatUniform("edge",26.dp.toPx())
+            mask.setFloatUniform("leftOffset",leftOffsetPx.coerceAtLeast(0f))
             mask.setFloatUniform("leftEnabled",if(left) 1f else 0f)
             mask.setFloatUniform("rightEnabled",if(right) 1f else 0f)
             val radius=3.dp.toPx()

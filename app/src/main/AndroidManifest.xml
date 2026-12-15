@@ -61,7 +61,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="${campusCasHost}" android:path="/campus-assistant/cas" />
+                <data android:scheme="https" android:host="${campusCasHost}" android:path="/campora/cas" />
             </intent-filter>
         </activity>
         <activity-alias

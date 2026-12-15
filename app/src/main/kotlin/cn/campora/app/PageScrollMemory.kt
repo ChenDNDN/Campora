@@ -12,6 +12,7 @@ internal data class ScrollPosition(val index:Int=0,val offset:Int=0)
 internal class PageScrollMemory {
     private val positions=mutableMapOf<String,ScrollPosition>()
     fun clear() { positions.clear() }
+    fun clear(key:String) { positions.remove(key) }
     fun get(key:String)=positions[key]?:ScrollPosition()
     fun put(key:String,index:Int,offset:Int) { positions[key]=ScrollPosition(index,offset) }
 }
