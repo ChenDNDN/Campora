@@ -27,17 +27,17 @@ class AppIconTest {
         }
     }
 
-    @Test fun resourceTreeFollowsSevenDomainsWithCodegenOnlyUiDomain() {
+    @Test fun resourceTreeFollowsSevenDomainsWithNonDrawableUiGlyphXml() {
         val resRoot = File("src/main/res")
         val expectedDomains = setOf("brand", "launcher", "notification", "school", "ui", "theme", "system")
         val actualEntries = resRoot.listFiles()?.map { it.name }?.toSet().orEmpty()
         assertEquals(expectedDomains, actualEntries)
         assertTrue(resRoot.listFiles()?.all { it.isDirectory } == true)
 
-        // Ensure Gradle never registers res/ui as an Android resource directory so UI XMLs never enter APK res/.
+        // Ensure res/ui is registered as a standard Android resource domain, storing custom <glyph> XMLs under xml/.
         val gradleText = File("build.gradle.kts").readText()
-        assertFalse("src/main/res/ui must not be registered in Android res.directories", gradleText.contains("\"src/main/res/ui\""))
-        assertTrue(gradleText.contains("\"src/main/res/ui/drawable\""))
+        assertTrue("src/main/res/ui must be registered in Android res.directories", gradleText.contains("\"src/main/res/ui\""))
+        assertFalse("res/ui/drawable must not exist so UI glyphs cannot be previewed as VectorDrawable", File("src/main/res/ui/drawable").exists())
 
         fun assertPrefixes(dirPath: String, vararg prefixes: String): List<File> {
             val dir = File("src/main/$dirPath")
@@ -66,23 +66,27 @@ class AppIconTest {
         assertPrefixes("res/system/raw", "system_")
         assertPrefixes("res/system/xml", "system_")
 
-        // All 30 UI control vector XMLs live in res/ui/drawable for unified source management,
-        // and compile into CamporaUiVectors bytecode without entering APK res/.
-        val uiVectors = assertPrefixes("res/ui/drawable", "ui_ic_")
-        assertEquals(30, uiVectors.size)
-        uiVectors.forEach { file ->
-            val root = xml("res/ui/drawable/${file.name}")
-            assertEquals("vector", root.tagName)
-            assertEquals("24", root.getAttribute("android:viewportWidth"))
-            assertEquals("24", root.getAttribute("android:viewportHeight"))
+        // All 30 UI control icons live in res/ui/xml as custom <glyph> XML (packaged in APK res/, non-previewable as images).
+        val uiGlyphs = assertPrefixes("res/ui/xml", "ui_ic_")
+        assertEquals(30, uiGlyphs.size)
+        uiGlyphs.forEach { file ->
+            val root = xml("res/ui/xml/${file.name}")
+            assertEquals("glyph", root.tagName)
+            assertTrue(root.getAttribute("w").toFloat() > 0f)
+            assertTrue(root.getAttribute("h").toFloat() > 0f)
+            assertEquals("24", root.getAttribute("vw"))
+            assertEquals("24", root.getAttribute("vh"))
+            val paths = root.getElementsByTagName("path")
+            assertTrue("${file.name} must contain at least one <path>", paths.length >= 1)
+            for (i in 0 until paths.length) {
+                val d = (paths.item(i) as Element).getAttribute("d")
+                assertTrue("${file.name} path[$i] missing d", d.isNotBlank())
+            }
         }
-        assertNotNull(ClassicTabVectors.get("home"))
-        assertNotNull(ClassicTabVectors.get("schedule"))
-        assertNotNull(ClassicTabVectors.get("services"))
-        assertNotNull(ClassicTabVectors.get("my"))
-        assertNotNull(SettingsGlyphs.account)
-        assertNotNull(ScannerGlyphs.image)
-        assertNotNull(scanGlyph)
+        assertEquals(R.xml.ui_ic_tab_home, ClassicTabVectors.resId("home"))
+        assertEquals(R.xml.ui_ic_tab_schedule, ClassicTabVectors.resId("schedule"))
+        assertEquals(R.xml.ui_ic_tab_services, ClassicTabVectors.resId("services"))
+        assertEquals(R.xml.ui_ic_tab_my, ClassicTabVectors.resId("my"))
 
         val assetsRoot = File("src/main/assets")
         assertEquals(setOf("legal", "school"), assetsRoot.listFiles()?.map { it.name }?.toSet())

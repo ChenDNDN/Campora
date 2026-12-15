@@ -1,12 +1,12 @@
-# Campora Android 资源存储、编译期图标生成与保护规范
+# Campora Android 资源存储与防图像预览规范
 
-自 **1.2.35** 起，Campora 在源码 `app/src/main/res/` 下保持 **7 域统一归档**，但 Gradle Android `res.directories` 仅注册 6 个系统必需域，第 7 域 `res/ui/drawable/` 仅作为编译期代码生成输入源（**绝不打包进 APK `res/`**），兼顾源码统一管理与 APK 内控件图标防直接预览。
+自 **1.2.36** 起，Campora 在 `app/src/main/res/` 下按 **7 域统一归档** 并全部注册至 Gradle `res.directories`；其中 `res/ui/xml/` 采用**自定义 `<glyph>` 非 Drawable XML** 格式，使全部 30 个控件图标真实存放在 `APK/res/` 内、可查看 XML 结构，但无法被 APK 管理器或预览工具直接渲染为图像预览。
 
 ---
 
-## 一、`app/src/main/res/`（6 个系统必需域，APK `res/` 仅 12 个文件）
+## 一、`app/src/main/res/`（7 域目录，APK `res/` 共 42 个文件）
 
-通过 `app/build.gradle.kts` 的 `res.directories` 注册以下 6 个域；应用内 UI 控件图标**禁止**放进 `res/`：
+通过 `app/build.gradle.kts` 的 `res.directories` 注册全部 7 个域：
 
 ```text
 app/src/main/res/
@@ -39,35 +39,38 @@ app/src/main/res/
 │   │   └── school_emblem_bupt.xml
 │   └── drawable-nodpi/
 │       └── school_emblem_tust.png
-├── theme/                                       # 5. 窗口主题与深浅色板令牌
+├── ui/                                          # 5. 应用内 UI 控件图标（非 Drawable 自定义 <glyph> XML）
+│   └── xml/
+│       └── ui_ic_*.xml                          # 30 个控件图标（tab 4 + scan 4 + settings 22），R.xml.ui_ic_*
+├── theme/                                       # 6. 窗口主题与深浅色板令牌
 │   ├── values/
-│   │   ├── theme_colors.xml                     # 与 CampusPalette.kt 1:1 强校验一致的中性极简色板令牌
+│   │   ├── theme_colors.xml                     # 与 CampusPalette.kt 1:1 强校验一致的 Apple/ChatGPT 级中性色板令牌
 │   │   └── theme_styles.xml                     # 浅色 AppTheme（引用 @color/theme_light_background）
 │   └── values-night/
 │       └── theme_styles.xml                     # 深色 AppTheme（引用 @color/theme_dark_background）
-└── system/                                      # 6. 系统组件声明与 Release 资源裁剪规则
+└── system/                                      # 7. 系统组件声明与 Release 资源裁剪规则
     ├── raw/
-    │   └── system_keep.xml                      # tools:keep / tools:discard（仅资源压缩器消费，不打包进 APK）
+    │   └── system_keep.xml                      # tools:keep（含 @xml/ui_ic_*）与 tools:discard（不打包进 APK）
     └── xml/
         └── system_qq_file_paths.xml             # QQ SDK FileProvider 路径配置
 ```
 
 ---
 
-## 二、`app/src/main/res/ui/drawable/`（留在源码 `res/` 内，仅编译期代码生成，不打包进 APK `res/`）
+## 二、`app/src/main/res/ui/xml/`（APK 内可查看 XML、不可预览图像）
 
-30 个应用自研 UI 控件矢量图标（`ui_ic_tab_*.xml` 4 个、`ui_ic_scan_*.xml` 4 个、`ui_ic_settings_*.xml` 22 个）以标准 Android `<vector>` XML 统一归档于 `app/src/main/res/ui/drawable/`（**不注册到 Gradle `res.directories`**）：
-- **源码维护**：在源码 `res/` 体系内与其余 6 域整齐并列，IDE 中可直接可视化预览、增删和修改单个图标文件。
-- **编译期生成**：`app/build.gradle.kts` 中的缓存任务 `GenerateUiVectorsTask` 在编译期将 XML 路径命令直接生成为 `CamporaUiVectors.kt`（原生 Compose `ImageVector.Builder` 字节码，不产生任何 APK `res/` XML 文件）。
-- **APK 效果**：打包后的 Release APK 的 `res/` 中**0 个 UI 控件 XML**（仅保留上述 12 个系统必需文件），第三方无法在 APK 浏览器里直接预览应用控件图标。
+30 个应用自研 UI 控件图标（`ui_ic_tab_*.xml` 4 个、`ui_ic_scan_*.xml` 4 个、`ui_ic_settings_*.xml` 22 个）存放在标准 Android 资源目录 `app/src/main/res/ui/xml/` 下，采用自研 `<glyph>` XML 结构（根标签为 `<glyph w="24" h="24" vw="24" vh="24">`，子节点为 `<path d="..." fill="#000000" .../>`）：
+- **留在 `APK/res/` 内**：作为标准 Android `R.xml.ui_ic_*` 二进制 XML 打包进入 APK `res/`，可直接查看 XML 文本结构，无需额外编译期代码生成任务。
+- **无法被直接预览为图像**：既不在 `drawable/` 目录下，也不使用 `<vector>` 根标签，因此 MT 管理器、APK Analyzer、Android Studio 等工具均不会将其渲染为图标预览图。
+- **运行时高效缓存**：由 `UiGlyphLoader.kt` 通过 `resources.getXml(resId)` 解析并转换为原生 Compose `ImageVector` 后放入内存缓存，后续重组零开销复用。
 
 ---
 
-## 三、`app/src/main/assets/`（按域组织的流式大文件与法务页）
+## 三、`app/src/main/assets/`（按域组织的流式大文件与法务文档）
 
 ```text
 app/src/main/assets/
-├── legal/                                       # 法务与开源许可 HTML
+├── legal/                                       # 法务与开源许可文档（由 LegalWebPage.kt 原生 Compose 解析渲染）
 │   ├── licenses.html
 │   ├── privacy.html
 │   └── terms.html
@@ -89,7 +92,7 @@ app/src/main/assets/
 | `res/launcher/mipmap-anydpi-v26/` | `ic_launcher` | Android 标准启动器与包级图标入口 |
 | `res/notification/{drawable,values}/` | `ic_stat_`、`notif_` | 状态栏/通知中心小图标与通知渠道文案 |
 | `res/school/drawable*/` | `school_` | 按 `school_<类型>_<schoolId>` 命名 |
-| `res/ui/drawable/` | `ui_ic_` | 留在源码 `res/` 体系内但仅由编译期生成为 `CamporaUiVectors`，不进入 APK `res/` |
+| `res/ui/xml/` | `ui_ic_` | 自定义 `<glyph>` XML 控件图标，打包进 APK `res/` 但不可直接预览图像 |
 | `res/theme/values*/` | `theme_` | 主题色板令牌与深浅色窗口样式 |
 | `res/system/{raw,xml}/` | `system_` | FileProvider、资源裁剪规则等系统配置 |
 
@@ -97,6 +100,6 @@ app/src/main/assets/
 
 ## 五、Release 打包保护与瘦身策略
 
-- **UI 控件图标零暴露于 `APK/res/`**：30 个自研控件图标编入 DEX 字节码，不以 XML 形式存在于 APK `res/`。
-- **AAPT2 路径缩短 + 资源名折叠混淆**：对剩余 12 个系统必需文件保留 AGP 路径缩短（保留 `.xml`/`.png` 后缀以确保系统解码），并在签名流水线中执行 `aapt2 optimize --collapse-resource-names --deduplicate-entry-values` 与 `zipalign -P 16 -f 4`，将 `resources.arsc` 资源名全部折叠为 `0_resource_name_obfuscated`。
-- **无混淆仅裁剪 R8 资源瘦身**：通过 `app/proguard-rules.pro` 与 `res/system/raw/system_keep.xml` 剔除 55+ 个第三方无用依赖资源。
+- **UI 控件图标采用非 Drawable `<glyph>` XML**：30 个自研控件图标留在 `APK/res/`（`xml/` 类型），可查看 XML 不可预览图像，APK `res/` 共 42 个文件（12 个系统/校徽/FileProvider 文件 + 30 个 `xml/ui_ic_*`）。
+- **AAPT2 路径缩短 + 资源名折叠混淆**：保留 AGP 默认路径缩短（维持 `.xml`/`.png` 扩展名确保系统解码），并在签名流水线中执行 `aapt2 optimize --collapse-resource-names --deduplicate-entry-values` 与 `zipalign -P 16 -f 4`，将 `resources.arsc` 资源名全部折叠为 `0_resource_name_obfuscated`。
+- **无混淆仅裁剪 R8 资源瘦身**：通过 `app/proguard-rules.pro` 与 `res/system/raw/system_keep.xml` 保留 `@xml/ui_ic_*` 并剔除 55+ 个第三方无用依赖资源。

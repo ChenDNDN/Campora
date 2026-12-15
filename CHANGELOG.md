@@ -1,3 +1,18 @@
+# 1.2.36 / 93（自定义 `<glyph>` XML 资源、Apple/ChatGPT 级深浅色重构、学校页静止头部、原生模糊法务页与账户页重设计）
+
+- **30 个 UI 控件图标留在 `APK/res/` 且禁止直接预览图像**：将全部 30 个自研 UI 控件图标从 `res/ui/drawable/` `<vector>` 转为标准 Android `res/ui/xml/ui_ic_*.xml` 自定义 `<glyph>` XML（非 `drawable/`、非 `<vector>` 根标签），重新注册 `src/main/res/ui` 并移除 `GenerateUiVectorsTask`；打包后作为真实 `R.xml.*` 留在 `APK/res/` 中（共 42 文件，可看 XML 但不可直接转化为图像预览），运行时由 `UiGlyphLoader.kt` 解析并缓存为原生 Compose `ImageVector`。
+- **经典标签栏选中加深颜色更柔和**：`lightSelected` 调轻至 `#E5E5EC`（浅色 `#F2F2F7` 画布上柔和轻托）、`darkSelected` 调轻至 `#1E1E21`（纯黑 OLED `#000000` 上微浮起质感），保持点击即时同步高亮不变。
+- **「学校」页与「统一身份认证」页转场头部静止固定**：当已选学校且在「学校」↔「统一身份认证」间转场时，顶部 `SchoolIdentityHeader`（校徽与校名）固定在转场叠加层上方静止不动，底部列表与按钮按对称淡入淡出平滑切换。
+- **旗舰级深浅色配色重构（Apple iOS + ChatGPT 风格）**：
+  - 浅色模式升级为 `#F2F2F7` iOS Grouped 画布 + **无边框纯白 `#FFFFFF` 浮起卡片** + 7% 黑色 `0.5dp` 极细内部分割线；
+  - 深色模式升级为 **纯黑 OLED `#000000`** 画布 + `#1C1C1E` 卡片配合 `0.5dp` 6% 白色高光描边 + `#262629` 浮层 + `#2C2C2E` 控件 + 9% 白色内部分割线；
+  - 同步统一清理 `CampusHome.kt`（原硬编码 `#F4F4F5`/`#1F1F1F`）、`MainActivity.kt`、`SettingsCapsule.kt` 与 `res/theme/values/theme_colors.xml` 全部 30 项色板令牌。
+- **使用条款、隐私政策、开源许可内容更新 + 原生顶部渐进模糊**：更新 `assets/legal/{terms,privacy,licenses}.html` 至 `2026 年 12 月 15 日`（完整涵盖应用图标切换、Liquid Glass/经典主题、R8 资源裁剪与当前 SDK 依赖），并将 `LegalWebPage.kt` 从 `WebView` 重构为 **100% 原生 Jetpack Compose `LazyColumn` 阅读器**（基于 Jsoup 解析 HTML、支持可展开 `<details>` 许可卡片与 HTTPS 外链），统一接入与设置页相同的顶部 `.spatialBlur(1f, top = true, bottomEnabled = false)` 原生渐进模糊效果。
+- **账户页面重设计**：重构 `CampusAppAccountPage.kt`，采用顶部 84dp 圆形居中头像 + 登录状态徽章胶囊、腾讯品牌蓝 `#12B7F5` 主按钮 `使用 QQ 登录`、卡片化账号信息 / 账号管理 / 隐私与条款分组，以及底部克制红字卡片化 `退出登录`，彻底清除零散悬浮文字按钮。
+- **验证状态**：本地与 CI 全量单元测试、阻塞式 `lintDebug`、Release APK `aapt2` 42 文件（30 `xml/` + 12 系统文件，0 UI `drawable/`）审计与固定 V2+V3 签名校验通过；iQOO 13 真机观感、静止头部转场、原生法务阅读器顶部模糊与覆盖升级待实测（未测试）。
+
+---
+
 # 1.2.35 / 92（`res/ui` 编译期归位、返回动画一致化、经典底栏即时高亮与页面排版精修）
 
 - **30 个 UI 控件 XML 归位源码 `res/ui/drawable/` 且禁止 APK 预览**：将 30 个控件 XML 移回 `app/src/main/res/ui/drawable/` 统一管理，但不注册至 Gradle `res.directories`，继续由 `GenerateUiVectorsTask` 编译期生成 `CamporaUiVectors` 编入 DEX，确保打包后的 APK `res/` 仅保留 12 个系统必需文件（0 个可预览控件 XML）。

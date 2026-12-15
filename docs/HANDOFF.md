@@ -1,3 +1,11 @@
+# Campora 1.2.36 / 93
+
+claude/polish-res-theme-legal-account-1.2.36 · 基于 main 5f35a56（1.2.35 / 92）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。
+
+完成 30 个控件图标转 `res/ui/xml/` 非 Drawable `<glyph>` XML、经典底栏选中色柔和化、学校页转场静止头部、全站 Apple/ChatGPT 级纯黑 OLED 与无边框纯白卡深浅色重构、法务文档更新及原生 Compose 顶部模糊阅读器，以及账户页卡片化重设计。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.2.35 / 92
 
 claude/ux-polish-1.2.35 · 基于 main d4ca5e5（1.2.34 / 91）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。

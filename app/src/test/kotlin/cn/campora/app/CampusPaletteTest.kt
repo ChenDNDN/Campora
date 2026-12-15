@@ -11,18 +11,20 @@ import org.w3c.dom.Element
 
 class CampusPaletteTest {
     @Test fun lightAndDarkPalettesRemainNeutral() {
-        assertEquals(Color(0xFFEFEFF4),CampusPalette.lightBackground)
+        assertEquals(Color(0xFFF2F2F7),CampusPalette.lightBackground)
         assertEquals(Color.White,CampusPalette.lightCard)
         assertEquals(Color.White,CampusPalette.lightPanel)
-        assertEquals(Color(0xFFE3E3E8),CampusPalette.lightControl)
-        assertEquals(Color(0xFFDADAE0),CampusPalette.lightSelected)
+        assertEquals(Color(0xFFE5E5EA),CampusPalette.lightControl)
+        assertEquals(Color(0xFFE5E5EC),CampusPalette.lightSelected)
         assertEquals(Color(0xFF1C1C1E),CampusPalette.lightAccent)
-        assertEquals(Color(0xFF0E0E10),CampusPalette.darkBackground)
+        assertEquals(Color(0xFF000000),CampusPalette.darkBackground)
         assertEquals(Color(0xFF1C1C1E),CampusPalette.darkCard)
-        assertEquals(Color(0xFF262628),CampusPalette.darkPopup)
+        assertEquals(Color(0xFF262629),CampusPalette.darkPopup)
         assertEquals(Color(0xFF2C2C2E),CampusPalette.darkControl)
-        assertEquals(Color(0xFF3A3A3C),CampusPalette.darkSelected)
+        assertEquals(Color(0xFF1E1E21),CampusPalette.darkSelected)
         assertEquals(Color.White,CampusPalette.darkAccent)
+        assertEquals(Color.Transparent,CampusPalette.cardBorder(false))
+        assertEquals(Color.White.copy(alpha=.06f),CampusPalette.cardBorder(true))
         assertEquals(CampusPalette.darkSelected,CampusPalette.selected(CampusPalette.darkBackground))
         assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
     }
@@ -54,12 +56,12 @@ class CampusPaletteTest {
 
     @Test fun neutralSurfaceHierarchyRemainsOrderedAndAccessible() {
         assertTrue(CampusPalette.darkBackground.luminance()<CampusPalette.darkCard.luminance())
-        assertTrue(CampusPalette.darkCard.luminance()<CampusPalette.darkPopup.luminance())
+        assertTrue(CampusPalette.darkCard.luminance()<CampusPalette.darkSelected.luminance())
+        assertTrue(CampusPalette.darkSelected.luminance()<CampusPalette.darkPopup.luminance())
         assertTrue(CampusPalette.darkPopup.luminance()<CampusPalette.darkControl.luminance())
-        assertTrue(CampusPalette.darkControl.luminance()<CampusPalette.darkSelected.luminance())
         assertTrue(CampusPalette.lightCard.luminance()>CampusPalette.lightBackground.luminance())
-        assertTrue(CampusPalette.lightBackground.luminance()>CampusPalette.lightControl.luminance())
-        assertTrue(CampusPalette.lightControl.luminance()>CampusPalette.lightSelected.luminance())
+        assertTrue(CampusPalette.lightBackground.luminance()>CampusPalette.lightSelected.luminance())
+        assertTrue(CampusPalette.lightSelected.luminance()>=CampusPalette.lightControl.luminance())
         assertTrue((CampusPalette.darkMuted.luminance()+.05f)/(CampusPalette.darkCard.luminance()+.05f)>=4.5f)
         assertTrue((CampusPalette.lightCard.luminance()+.05f)/(CampusPalette.lightMuted.luminance()+.05f)>=4.5f)
     }

@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -40,8 +41,8 @@ import androidx.compose.ui.unit.sp
         Text(value,Modifier.weight(1f),fontSize=16.sp,color=ink,textAlign=TextAlign.End)
     }
 }
-@Composable internal fun SchoolIdentityHeader(school:CampusSchool,panel:Color,ink:Color,busy:Boolean=false) {
-    Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=10.dp),
+@Composable internal fun SchoolIdentityHeader(school:CampusSchool,panel:Color,ink:Color,busy:Boolean=false,invisible:Boolean=false) {
+    Column(Modifier.fillMaxWidth().alpha(if(invisible) 0f else 1f).padding(top=8.dp,bottom=10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
             val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
             Box(Modifier.size(82.dp).clip(CircleShape),contentAlignment=Alignment.Center) {
@@ -95,12 +96,12 @@ import androidx.compose.ui.unit.sp
 
 @Composable internal fun SchoolIdentityPage(
     school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
-    panel:Color,outline:Color,ink:Color,muted:Color,
+    panel:Color,outline:Color,ink:Color,muted:Color,hideHeader:Boolean=false,
     onForget:()->Unit
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-        SchoolIdentityHeader(school,panel,ink,busy)
+        SchoolIdentityHeader(school,panel,ink,busy,invisible=hideHeader)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AccountCard(panel,outline) {
                 AccountValue("姓名",identity?.name.orEmpty(),ink)

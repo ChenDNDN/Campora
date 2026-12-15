@@ -169,7 +169,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     }
 }
 
-internal val scanGlyph:ImageVector get() = CamporaUiVectors.uiIcScanFrame
+internal val scanGlyph:ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_frame)
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
 /** Both menus open below the trigger. Shadow margins do not
