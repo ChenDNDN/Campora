@@ -88,7 +88,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             }
             Button(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},
                 modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=buttonFill,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
+                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
             AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
                 if(it) { savedInput="";passwordDialog=true } else repo.forgetPassword()
             }

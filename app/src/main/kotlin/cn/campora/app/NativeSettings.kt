@@ -585,7 +585,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             Text("请先完成统一身份认证",color=muted)
                             Button(interactionSource=rememberCampusPressSource(),onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.accent(dark),contentColor=CampusPalette.onAccent(dark))) {
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("前往统一身份认证",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
