@@ -1,3 +1,11 @@
+# Campora 1.2.34 / 91
+
+claude/hide-ui-icons-from-apk-res-1.2.34 · 基于 main edfa9d3（1.2.33 / 90）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。
+
+将 30 个 UI 控件矢量 XML 迁至 `app/src/main/icons/ui/` 并新增 `GenerateUiVectorsTask` 编译期生成 `CamporaUiVectors` 编入 DEX，移除 `res/ui/` 使 APK `res/` 仅剩 12 个系统必需文件且无控件图标 XML 预览。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.2.33 / 90
 
 claude/palette-glass-polish-1.2.33 · 基于 main ece0f2b（1.2.32 / 89）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。

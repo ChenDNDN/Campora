@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -388,7 +387,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
 }
 
 internal object ScannerGlyphs {
-    val image: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_scan_image)
-    val torchOff: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_scan_torch_off)
-    val torchOn: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_scan_torch_on)
+    val image: ImageVector get() = CamporaUiVectors.uiIcScanImage
+    val torchOff: ImageVector get() = CamporaUiVectors.uiIcScanTorchOff
+    val torchOn: ImageVector get() = CamporaUiVectors.uiIcScanTorchOn
 }

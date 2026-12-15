@@ -82,16 +82,12 @@ internal fun glassBarColors(dark: Boolean) =
     ) }
     val feedback=rememberCampusTapFeedback()
     val expanded=remember { mutableFloatStateOf(0f) }
-    val homeTab = ClassicTabVectors.get("home")
-    val scheduleTab = ClassicTabVectors.get("schedule")
-    val servicesTab = ClassicTabVectors.get("services")
-    val myTab = ClassicTabVectors.get("my")
-    val resolver=remember(homeTab, scheduleTab, servicesTab, myTab) { GlasmioIconResolver { name ->
+    val resolver=remember { GlasmioIconResolver { name ->
         when(name) {
-            "house","house.fill" -> homeTab
-            "square.stack","square.stack.fill" -> scheduleTab
-            "ellipsis" -> servicesTab
-            "person","person.fill" -> myTab
+            "house","house.fill" -> ClassicTabVectors.get("home")
+            "square.stack","square.stack.fill" -> ClassicTabVectors.get("schedule")
+            "ellipsis" -> ClassicTabVectors.get("services")
+            "person","person.fill" -> ClassicTabVectors.get("my")
             else -> null
         }
     } }
