@@ -1,8 +1,9 @@
-## 1.2.25 视觉与 Liquid Glass 验收
+## 1.2.26 中性极简配色与 Liquid Glass 验收
 
-- 自动化：CampusPaletteTest 检查新语义色、深浅色层级与文字对比度；运行单测、阻断式 Lint、Debug 构建、SFCompose 资源与许可证检查。
-- 主题：浅色检查象牙白背景 / 白卡片 / 翡翠 accent；深色检查石墨灰层级与亮翡翠 accent；检查 Material 3 primary / secondary / tertiary 统一。
-- Liquid Glass：确认 GlassAppearance 使用默认 Regular diffusion（0.5）及 adaptiveColorScheme；玻璃表面不带品牌色滤镜；选中镜片保留 Glasmio 原生 Control Lens、折射、按压抬升和弹簧。
+- 自动化：CampusPaletteTest 检查黑白灰语义色、深浅色层级与选中内容中性状态；运行单测、阻断式 Lint、Debug 构建、SFCompose 资源与许可证检查。
+- 主题：浅色检查白色背景 / 浅灰表面 / 黑色主要操作；深色检查石墨灰层级 / 白色主要操作；Material 3 primary / secondary / tertiary 不出现翡翠品牌色或北邮蓝。
+- 交互：检查导航选中、开关、学校认证与主要确认按钮均为黑白灰；原始品牌图标、校徽和第三方服务品牌色保持不变。
+- Liquid Glass：确认 GlassAppearance 使用默认 Regular diffusion（0.5）及 adaptiveColorScheme；玻璃与选中内容均不带翡翠色滤镜；保留 Glasmio 原生 Control Lens、折射、按压抬升和弹簧。
 - 设置：切换「减少透明度」后即时生效，重启后保持；Classic 模式不受影响；默认关闭。
 - 减少动态效果：确认 Glasmio motion clock 遵循 Android / Compose 系统动画缩放设置。
 - 真机：iQOO 13 / OriginOS 检查深浅色、纯色与照片/动态内容背景、镜片拖动/按压、快速切换、系统导航区域、设置重启与无障碍减少透明度。CI 不替代真机验收；帧率与像素级一致性未经测量不得宣称。

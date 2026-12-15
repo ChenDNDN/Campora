@@ -1,12 +1,19 @@
-## 1.2.25 视觉识别与 Liquid Glass
+## 1.2.26 当前视觉基线：中性极简
 
-- UI 颜色令牌集中在 CampusPalette.kt；品牌图标资源色值仍由 brand_colors.xml 管理，二者职责分离。
-- 浅色：#F6F4EF 背景、#FFFFFF 卡片、#F0EEE8 次级表面、#E7E3DA 边界、#20211F 正文、#0E4F43 品牌 accent。
-- 深色：#181818 背景、#242724 卡片、#2D312E 浮层、#333A35 控件、#303A35 选中、#F2F2F2 正文、#2EC492 品牌 accent。
-- Material 3 primary / secondary / tertiary 使用 Campora 翡翠 accent；错误、危险、学校官方标识与服务方品牌色保留各自语义。
-- Liquid Glass 仅在 selected-content accent 使用翡翠色；玻璃表面保持 Glasmio 原生中性材质。固定 Glasmio 0.1.6 的默认 Regular diffusion（0.5），开启 adaptiveColorScheme，保留原生 backdrop、折射、Control Lens 和弹簧动画。
+- UI 颜色令牌集中维护于 CampusPalette.kt；浅色采用白底、浅灰次级表面与黑色正文，深色采用石墨黑底、深灰层级与白色正文。
+- Material 3 primary / secondary / tertiary、导航选中、开关和主要操作均为黑白灰，不使用独立翡翠品牌强调色，也不恢复北邮蓝。
+- 品牌图标资源色值仍由 brand_colors.xml 管理；原始品牌图稿、校徽与第三方服务品牌色保持独立。
+- Liquid Glass 使用固定 Glasmio 0.1.6 默认 Regular diffusion（0.5）与 adaptiveColorScheme；玻璃表面保持原生中性材质，选中内容也采用中性色。
 - 「减少透明度」默认关闭并持久化，仅在 Liquid Glass 模式出现；减少动态效果遵循 Android / Compose 系统动画缩放。
-- 任何布局、尺寸、页面路由、Classic 标签栏、Campus Motion 或 Glasmio 内部动画均不因本次配色调整而被重写。
+- 页面布局、尺寸、页面路由、Classic 标签栏、Campus Motion 与 Glasmio 内部动画保持不变。
+
+---
+
+## 1.2.25 翡翠特征色方案（历史记录，已撤销）
+
+- 此版本曾采用翡翠绿 + 石墨灰 + 象牙白语义色；现已由 1.2.26 中性配色取代。
+- Glasmio 0.1.6 的原生 Regular diffusion（0.5）、adaptiveColorScheme、backdrop、折射、Control Lens 和弹簧动画继续保留。
+- 「减少透明度」仍为默认关闭并持久化，仅在 Liquid Glass 模式出现。
 
 ---
 

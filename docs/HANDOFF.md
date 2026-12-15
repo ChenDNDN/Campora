@@ -1,4 +1,18 @@
-# Campora 1.2.25 / 82（视觉识别与原生 Liquid Glass 候选）
+# Campora 1.2.26 / 83（中性极简配色）
+
+2026-12-15 | ChatGPT | chatgpt/neutral-minimal-palette-1.2.26 -> PR CI 通过后按保护规则合并
+
+- 基于 main 1.2.25 / VersionCode 82。
+- 撤销翡翠绿 UI 特征色及象牙白 / 绿灰色调，恢复白、浅灰、石墨灰与黑白交互状态；不恢复北邮蓝。
+- 原始品牌图稿、应用图标、校徽与第三方服务品牌色保持不变。
+- 保留 Glasmio 0.1.6 原生 Regular diffusion（0.5）、adaptiveColorScheme、背景采样、Control Lens、折射与弹簧动画。
+- 保留 DataStore「减少透明度」偏好，默认关闭，仅在 Liquid Glass 模式显示。
+- 不改变页面布局、导航尺寸、四标签、Classic 标签栏或页面转场。
+- 自动化 CI 与固定签名 Release 构建待 PR 检查；iQOO 13 / OriginOS 真机验收待测试。
+
+---
+
+# Campora 1.2.25 / 82（历史版本：视觉识别与原生 Liquid Glass）
 
 2026-12-15 | ChatGPT | chatgpt/visual-identity-liquid-glass-1.2.25 -> PR CI 通过后按保护规则合并
 

@@ -65,9 +65,8 @@ internal class SchoolLoginDraft {
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
-    val fill=CampusPalette.card(dark)
-    val buttonFill=CampusPalette.accent(dark)
-    val buttonInk=CampusPalette.onAccent(dark)
+    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val buttonInk=if(dark) Color.Black else Color.White
     val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
@@ -115,8 +114,8 @@ internal class SchoolLoginDraft {
         }
         Button(interactionSource=rememberCampusPressSource(),onClick={submit()},enabled=canSubmit,shape=RoundedCornerShape(50),
             modifier=Modifier.schoolAuthButtonSize(),
-            colors=ButtonDefaults.buttonColors(containerColor=buttonFill,contentColor=buttonInk,
-                disabledContainerColor=if(busy || succeeded) buttonFill else buttonFill.copy(alpha=.28f),
+            colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk,
+                disabledContainerColor=if(busy || succeeded) ink else ink.copy(alpha=.28f),
                 disabledContentColor=if(busy || succeeded) buttonInk else buttonInk.copy(alpha=.65f)),
             ) {
             feedback(buttonInk)

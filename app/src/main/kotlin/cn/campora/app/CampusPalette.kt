@@ -2,39 +2,39 @@ package cn.campora.app
 
 import androidx.compose.ui.graphics.Color
 
-/** Campora's shared semantic palette: warm ivory light, graphite dark, restrained emerald accent. */
+/** Campora's restrained neutral palette: white, graphite, and grayscale interaction states. */
 internal object CampusPalette {
     // Light appearance
-    val lightBackground=Color(0xFFF6F4EF)
-    val lightCard=Color(0xFFFFFFFF)
-    val lightPanel=Color(0xFFF0EEE8)
-    val lightControl=Color(0xFFE8E6DF)
-    val lightSelected=Color(0xFFE6F0EC)
-    val lightInk=Color(0xFF20211F)
-    val lightMuted=Color(0xFF62665F)
-    val lightInactiveGlyph=Color(0xFF74786F)
-    val lightOutline=Color(0xFFE7E3DA)
-    val lightOutlineStrong=Color(0xFFD0CCC1)
-    val lightAccent=Color(0xFF0E4F43)
+    val lightBackground=Color.White
+    val lightCard=Color.White
+    val lightPanel=Color(0xFFF3F3F3)
+    val lightControl=Color(0xFFE8E8E8)
+    val lightSelected=Color(0xFFF4F4F4)
+    val lightInk=Color(0xFF202020)
+    val lightMuted=Color(0xFF666666)
+    val lightInactiveGlyph=Color(0xFF66666B)
+    val lightOutline=Color(0xFFE0E0E0)
+    val lightOutlineStrong=Color(0xFFBDBDBD)
+    val lightAccent=Color.Black
     val lightOnAccent=Color.White
-    val lightAccentContainer=Color(0xFFE6F0EC)
-    val lightOnAccentContainer=Color(0xFF153D35)
+    val lightAccentContainer=Color(0xFFF4F4F4)
+    val lightOnAccentContainer=Color(0xFF202020)
 
     // Dark appearance
     val darkBackground=Color(0xFF181818)
-    val darkCard=Color(0xFF242724)
-    val darkPopup=Color(0xFF2D312E)
-    val darkControl=Color(0xFF333A35)
-    val darkSelected=Color(0xFF303A35)
+    val darkCard=Color(0xFF242424)
+    val darkPopup=Color(0xFF2C2C2C)
+    val darkControl=Color(0xFF303030)
+    val darkSelected=Color(0xFF3A3A3A)
     val darkInk=Color(0xFFF2F2F2)
-    val darkMuted=Color(0xFFA8B1AA)
-    val darkInactiveGlyph=Color(0xFFBFC8C1)
-    val darkOutline=Color(0xFF3B443D)
-    val darkOutlineStrong=Color(0xFF59615B)
-    val darkAccent=Color(0xFF2EC492)
-    val darkOnAccent=Color(0xFF083326)
-    val darkAccentContainer=Color(0xFF203A31)
-    val darkOnAccentContainer=Color(0xFFB7F1DA)
+    val darkMuted=Color(0xFFA8A8A8)
+    val darkInactiveGlyph=Color(0xFFBFBFBF)
+    val darkOutline=Color(0xFF363636)
+    val darkOutlineStrong=Color(0xFF626262)
+    val darkAccent=Color.White
+    val darkOnAccent=Color.Black
+    val darkAccentContainer=Color(0xFF3A3A3A)
+    val darkOnAccentContainer=Color(0xFFF2F2F2)
 
     fun background(dark:Boolean)=if(dark) darkBackground else lightBackground
     fun card(dark:Boolean)=if(dark) darkCard else lightCard
@@ -50,15 +50,14 @@ internal object CampusPalette {
     fun accentContainer(dark:Boolean)=if(dark) darkAccentContainer else lightAccentContainer
     fun onAccentContainer(dark:Boolean)=if(dark) darkOnAccentContainer else lightOnAccentContainer
 
-    // Glasmio's accent is applied to selected content, never to the glass face itself.
-    fun glassNavigationAccent(dark:Boolean):Color=accent(dark)
+    // Selected glass content remains monochrome; the glass surface itself is not tinted.
+    fun glassNavigationAccent(dark:Boolean):Color=if(dark) Color.White else Color.Black
 
-    fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color = when {
-        selected -> accent(dark)
-        glass -> muted(dark)
-        dark -> darkInactiveGlyph
-        else -> onSurface
-    }
+    fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
+        if(glass) {
+            if(selected) (if(dark) darkInk else Color.Black)
+            else if(dark) darkMuted else Color(0xFF66666B)
+        } else if(dark && !selected) darkInactiveGlyph else onSurface
 
     fun selected(background:Color)=if(background==darkBackground) darkSelected else lightSelected
 }

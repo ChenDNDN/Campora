@@ -1,16 +1,16 @@
-## 1.2.25 视觉升级候选状态
+## 1.2.26 中性极简配色候选状态
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 翡翠绿 / 石墨灰 / 象牙白语义色 | 候选，待 CI | 浅色和深色语义令牌已集中；残余硬编码 accent 需扫描。 |
-| Liquid Glass 中性玻璃材质 | 候选，待 CI | Glasmio 0.1.6 默认 Regular diffusion + adaptiveColorScheme；保留原生 Control Lens 与折射，不重写引擎。 |
+| 中性黑白灰语义色 | 候选，待 CI | 浅色白底与浅灰表面、深色石墨灰层级；Material 3、导航、开关和主要操作不使用翡翠品牌色。 |
+| Liquid Glass 中性玻璃材质 | 保留，待 CI | Glasmio 0.1.6 默认 Regular diffusion + adaptiveColorScheme；保留原生 Control Lens 与折射，不重写引擎。 |
 | 减少透明度 | 已接入候选，待 CI | DataStore 持久化，默认关闭；仅 Liquid Glass 显示。 |
 | 减少动态效果 | 遵循系统设置 | Glasmio 使用 Compose MotionDurationScale；未提供未完整接入的应用内独立开关。 |
-| iQOO 13 / OriginOS 真机验收 | 待测试 | 视觉、背景采样、系统栏、动画和性能均需真机确认。 |
+| iQOO 13 / OriginOS 真机验收 | 待测试 | 中性深浅色、背景采样、系统栏、动画和性能均需真机确认。 |
 
 ---
 
-# 已知问题与功能状态（main 1.2.24；候选 1.2.25）
+# 已知问题与功能状态（main 1.2.25；候选 1.2.26）
 
 以下按真实代码与 CI 现状如实区分状态；**编译与 CI 通过不代表真机验收通过**。
 
