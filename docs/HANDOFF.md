@@ -1,3 +1,11 @@
+# Campora 1.2.30 / 87
+
+chatgpt/clear-tab-optics-1.2.30 · 基于 main e691722 · [#55 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/55)
+
+保留 Glasmio 0.1.6 子模块，Gradle 在独立目录中给底栏增加可选光学参数。更新 CampusPaletteTest 验证调用配置和默认值。提交时 CI 待完成。待实测深浅背景、滑动帧时间和覆盖安装。
+
+---
+
 # Campora 1.2.29 / 86
 
 chatgpt/clear-glass-1.2.29 · 基于 main 0a99db9 · [#53 跟踪提交、PR 与 Actions](https://github.com/ChenDNDN/campora/issues/53)

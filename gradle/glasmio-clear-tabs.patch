@@ -1,0 +1,138 @@
+diff --git a/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt b/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
+--- a/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
++++ b/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
+@@ -302,6 +302,15 @@
+     modifier, backdrop, onItemBoundsChanged, compactItem, onItemIconBoundsChanged,
+ )
+ 
++/** Campora: optional optics for the standalone bottom capsule and its selected lens. */
++@androidx.compose.runtime.Immutable
++data class GlasmioTabBarOptics(
++    val material: NavigationGlassMaterial? = null,
++    val blurRadius: Dp = Dp.Unspecified,
++    val fullResolution: Boolean = false,
++    val blurIndicator: Boolean = true,
++)
++
+ /** [onReselect] handles taps and accessibility clicks on the already selected item. */
+ @Composable
+ fun <T> GlasmioNavigationBar(
+@@ -317,6 +326,7 @@
+     onItemBoundsChanged: ((T, Rect) -> Unit)? = null,
+     compactItem: GlasmioTabItem<T>? = null,
+     onItemIconBoundsChanged: ((T, Rect) -> Unit)? = null,
++    optics: GlasmioTabBarOptics = GlasmioTabBarOptics(),
+ ) {
+     require(items.isNotEmpty())
+     val compactState = remember(compactProgress) {
+@@ -753,6 +763,7 @@
+             pressProgressState,
+             pressLayerBlock,
+             appearance,
++            optics,
+             materialContext,
+         ) {
+             Modifier.navigationGlassBackground(
+@@ -766,6 +777,11 @@
+                 pressProgressState = pressProgressState,
+                 layerBlock = pressLayerBlock,
+                 appearance = appearance,
++                material = optics.material,
++                blurRadius = optics.blurRadius,
++                fullResolution = optics.fullResolution,
++                shadowMaterial = if (optics.material == NavigationGlassMaterial.Clear)
++                    NavigationGlassMaterial.RegularSmall else optics.material,
+             )
+         }
+         val hiddenLayerBackdropModifier = remember(tabsBackdrop) {
+@@ -877,6 +893,7 @@
+                 indicatorBackdropLayerBlock,
+                 selectionPressProgressState,
+                 appearance,
++                optics,
+                 isLtr,
+                 tabItems.size,
+             ) {
+@@ -891,6 +908,7 @@
+                                     liftProgress = selectionPressProgressState.value,
+                                     isDark = !isLight,
+                                     liftedContent = tabsBackdrop,
++                                    blurTabIndicator = optics.blurIndicator,
+                                 )
+                             }
+                         },
+@@ -899,6 +917,8 @@
+                             if (!appearance.usesRefraction) {
+                                 val indicatorBaseColor = if (isLight) {
+                                     Color.Black.copy(alpha = 0.10f)
++                                } else if (optics.material == NavigationGlassMaterial.Clear) {
++                                    Color.Black.copy(alpha = 0.36f)
+                                 } else {
+                                     Color.White.copy(alpha = 0.10f)
+                                 }
+@@ -1144,6 +1164,7 @@
+                                     liftProgress = 0.5f,
+                                     isDark = !isLight,
+                                     liftedContent = emptyBackdrop(),
++                                    blurTabIndicator = optics.blurIndicator,
+                                 )
+                             },
+                         ),
+diff --git a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/GlassSurface.kt b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/GlassSurface.kt
+--- a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/GlassSurface.kt
++++ b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/GlassSurface.kt
+@@ -669,6 +669,8 @@
+     backgroundOverlay: (DrawScope.() -> Unit)? = null,
+     overlayColor: Color = Color.Transparent,
+     glassFractionProvider: (() -> Float)? = null,
++    // Campora: allow a clear navigation capsule to retain the source pixel grid.
++    fullResolution: Boolean = false,
+     overlayColorProvider: (() -> Color)? = null,
+ ): Modifier = composed {
+     val context = materialContext ?: run {
+@@ -715,6 +717,7 @@
+         overlayColor = overlayColor,
+         shadowMaterial = shadowMaterial,
+         glassFractionProvider = glassFractionProvider,
++        fullResolution = fullResolution,
+         overlayColorProvider = overlayColorProvider,
+     )
+ }
+@@ -759,6 +762,7 @@
+     fusePressOverlayIntoCompletion: Boolean = false,
+     shadowMaterial: NavigationGlassMaterial? = material,
+     glassFractionProvider: (() -> Float)? = null,
++    fullResolution: Boolean = false,
+     overlayColorProvider: (() -> Color)? = null,
+ ): Modifier {
+     val diffusion = appearance.resolvedGlassDiffusion
+@@ -784,7 +788,7 @@
+             else -> false
+         }
+         val minDimension = (outline as? NavigationGlassUnionShape)?.minimumDimension ?: size.minDimension
+-        if (eligible) navigationGlassCaptureScale(minDimension / density.density) else 1f
++        if (eligible && !fullResolution) navigationGlassCaptureScale(minDimension / density.density) else 1f
+     }
+     val sampledPressRenderer = if (isRuntimeShaderSupported() && Build.VERSION.SDK_INT < 36 && sampledPressHighlight != null) PressHighlightRenderer() else null
+     // Only the shared bottom base opts in: it has no child content before its press overlay.
+diff --git a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NativeControlLens.kt b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NativeControlLens.kt
+--- a/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NativeControlLens.kt
++++ b/glasmio-glass/src/main/java/io/github/neoruaa/glasmio/glass/NativeControlLens.kt
+@@ -46,6 +46,8 @@
+     liftedContent: Backdrop? = null,
+     restingColor: Color = Color.Unspecified,
+     tint: Color = Color.Unspecified,
++    // Campora: keep the tab's idle color matrix and displacement but skip its blur plane.
++    blurTabIndicator: Boolean = true,
+ ) {
+     val scope = this as? BackdropEffectScopeImpl ?: return
+     if (!isRuntimeShaderSupported()) return
+@@ -83,7 +85,7 @@
+         ceil(size.height + 2f * padding).toInt().coerceAtLeast(1))
+     val blur = when {
+         small && !fullyResting -> 6.dp.toPx() * rest
+-        tab -> 2.dp.toPx()
++        tab && blurTabIndicator -> 2.dp.toPx()
+         else -> 0f
+     }
+     // Only held/overshooting private Tab bodies have zero idle-backdrop opacity.

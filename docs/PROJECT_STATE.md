@@ -1,3 +1,9 @@
+## 1.2.30 / 87
+
+基于 e691722。底栏使用显式 Clear 材质和原分辨率背景，移除透镜额外柔化。构建补丁见 [Liquid Glass](LIQUID_GLASS.md)，验证记录见 [#55](https://github.com/ChenDNDN/campora/issues/55)。
+
+---
+
 ## 1.2.29 / 86
 
 基于 main 0a99db9，Liquid Glass 两种外观共用 Clear 扩散量。构建与测试见 [#53](https://github.com/ChenDNDN/campora/issues/53)。
