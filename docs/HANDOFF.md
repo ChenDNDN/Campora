@@ -1,3 +1,11 @@
+# Campora 1.2.32 / 89
+
+claude/res-architecture-1.2.32 · 基于 main 89f118b（1.2.31 / 88）· 按所有者授权直接合并并清理历史分支、交付正式签名 APK。
+
+完成 `res/` 7 域单一数据源重构、30 个静态 UI 矢量 XML 化、`assets/school/bupt/` 归类、Release 无混淆仅裁剪 R8（剔除 Glasmio 2.2MB+ 冗余贴纸与未使用第三方资源，保留 AAPT2 路径缩短）及单测/文档同步。真机覆盖安装与视觉验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.2.31 / 88
 
 chatgpt/restore-glass-1.2.31 · 基于 main 954d4d3 · [#57](https://github.com/ChenDNDN/campora/issues/57) 跟踪提交、PR、测试及 Actions。

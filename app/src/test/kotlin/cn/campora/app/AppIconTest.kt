@@ -15,14 +15,26 @@ class AppIconTest {
     private fun xml(path: String): Element = DocumentBuilderFactory.newInstance()
         .newDocumentBuilder().parse(File("src/main/$path")).documentElement
 
-    @Test fun resourceTreeFollowsDomainDirectoriesAndPrefixes() {
+    private fun stringResources(path: String): Map<String, String> {
+        val doc = xml(path)
+        val nodes = doc.getElementsByTagName("string")
+        return buildMap {
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as Element
+                assertEquals("false", el.getAttribute("translatable"))
+                put(el.getAttribute("name"), el.textContent.trim())
+            }
+        }
+    }
+
+    @Test fun resourceTreeFollowsSevenDomainsAndPrefixes() {
         val resRoot = File("src/main/res")
-        val expectedDomains = setOf("brand", "launcher", "notification", "school", "theme", "system")
+        val expectedDomains = setOf("brand", "launcher", "notification", "school", "ui", "theme", "system")
         val actualEntries = resRoot.listFiles()?.map { it.name }?.toSet().orEmpty()
         assertEquals(expectedDomains, actualEntries)
         assertTrue(resRoot.listFiles()?.all { it.isDirectory } == true)
 
-        fun assertPrefixes(dirPath: String, vararg prefixes: String) {
+        fun assertPrefixes(dirPath: String, vararg prefixes: String): List<File> {
             val dir = File("src/main/res/$dirPath")
             assertTrue("Missing $dirPath", dir.isDirectory)
             val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
@@ -33,17 +45,38 @@ class AppIconTest {
                     prefixes.any { file.name.startsWith(it) }
                 )
             }
+            return files
         }
         assertPrefixes("brand/drawable", "brand_")
         assertPrefixes("brand/values", "brand_")
         assertPrefixes("launcher/drawable", "launcher_")
         assertPrefixes("launcher/mipmap-anydpi-v26", "ic_launcher")
+        assertPrefixes("launcher/values", "launcher_")
         assertPrefixes("notification/drawable", "ic_stat_", "notif_")
+        assertPrefixes("notification/values", "notif_")
         assertPrefixes("school/drawable", "school_")
         assertPrefixes("school/drawable-nodpi", "school_")
+        val uiVectors = assertPrefixes("ui/drawable", "ui_ic_")
+        assertEquals(30, uiVectors.size)
+        uiVectors.forEach { file ->
+            val root = xml("res/ui/drawable/${file.name}")
+            assertEquals("vector", root.tagName)
+            assertEquals("24", root.getAttribute("android:viewportWidth"))
+            assertEquals("24", root.getAttribute("android:viewportHeight"))
+        }
+        assertPrefixes("theme/values", "theme_")
+        assertPrefixes("theme/values-night", "theme_")
+        assertPrefixes("system/raw", "system_")
+        assertPrefixes("system/xml", "system_")
+
+        val assetsRoot = File("src/main/assets")
+        assertEquals(setOf("legal", "school"), assetsRoot.listFiles()?.map { it.name }?.toSet())
+        assertTrue(File("src/main/assets/school/bupt/campus_reference.json").isFile)
+        assertTrue(File("src/main/assets/school/bupt/map_shahe.png").isFile)
+        assertTrue(File("src/main/assets/school/bupt/map_xitucheng.jpg").isFile)
     }
 
-    @Test fun allBrandMarksUseSameCanvasPathsAndColorTokens() {
+    @Test fun allBrandMarksUseSingleSourcePathAndColorTokens() {
         val colorsDoc = xml("res/brand/values/brand_colors.xml")
         val colorNames = (0 until colorsDoc.getElementsByTagName("color").length).map { i ->
             (colorsDoc.getElementsByTagName("color").item(i) as Element).getAttribute("name")
@@ -55,6 +88,9 @@ class AppIconTest {
             ),
             colorNames
         )
+
+        val pathsMap = stringResources("res/brand/values/brand_paths.xml")
+        assertEquals(setOf("brand_path_canvas", "brand_path_mark_left", "brand_path_mark_right"), pathsMap.keys)
 
         fun logo(name: String, expectedColors: List<String>?): List<String> {
             val root = xml("res/brand/drawable/$name.xml")
@@ -72,20 +108,32 @@ class AppIconTest {
                 if (expectedColors != null) assertEquals(expectedColors[i], fill)
                 else assertEquals("#FFFFFFFF", fill)
                 path.getAttribute("android:pathData")
-            }.drop(if (expectedColors != null) 1 else 0)
+            }
         }
 
-        val dark = logo(
-            "brand_artwork_dark",
-            listOf("@color/brand_bg_dark", "@color/brand_fg_dark_left", "@color/brand_fg_dark_right")
+        val expectedArtworkPaths = listOf(
+            "@string/brand_path_canvas",
+            "@string/brand_path_mark_left",
+            "@string/brand_path_mark_right"
         )
-        val light = logo(
-            "brand_artwork_light",
-            listOf("@color/brand_bg_light", "@color/brand_fg_light_left", "@color/brand_fg_light_right")
+        assertEquals(
+            expectedArtworkPaths,
+            logo(
+                "brand_artwork_dark",
+                listOf("@color/brand_bg_dark", "@color/brand_fg_dark_left", "@color/brand_fg_dark_right")
+            )
         )
-        val mono = logo("brand_mark_mono", null)
-        assertEquals(dark, light)
-        assertEquals(dark, mono)
+        assertEquals(
+            expectedArtworkPaths,
+            logo(
+                "brand_artwork_light",
+                listOf("@color/brand_bg_light", "@color/brand_fg_light_left", "@color/brand_fg_light_right")
+            )
+        )
+        assertEquals(
+            listOf("@string/brand_path_mark_left", "@string/brand_path_mark_right"),
+            logo("brand_mark_mono", null)
+        )
     }
 
     @Test fun adaptiveLayersUseTheSameInsetExactlyOnce() {
@@ -113,6 +161,7 @@ class AppIconTest {
             assertEquals(resource, node.getAttribute("android:roundIcon"))
         }
         val app = xml("AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
+        assertEquals("@string/brand_app_name", app.getAttribute("android:label"))
         checkIcons(app, "@mipmap/ic_launcher")
         val aliases = app.getElementsByTagName("activity-alias")
         val expected = mapOf(".LauncherDark" to "ic_launcher", ".LauncherLight" to "ic_launcher_light")
@@ -123,20 +172,25 @@ class AppIconTest {
         }
     }
 
-    @Test fun notificationSmallIconMatchesAdaptiveFullCanvasAndCentralSymmetry() {
+    @Test fun notificationSmallIconReusesBrandPathsWithCenteredShiftAndSymmetry() {
         val stat = xml("res/notification/drawable/ic_stat_campora.xml")
         assertEquals("24dp", stat.getAttribute("android:width"))
         assertEquals("24dp", stat.getAttribute("android:height"))
         assertEquals("768", stat.getAttribute("android:viewportWidth"))
         assertEquals("768", stat.getAttribute("android:viewportHeight"))
-        assertEquals(0, stat.getElementsByTagName("group").length)
-        val statPaths = stat.getElementsByTagName("path")
+        val groups = stat.getElementsByTagName("group")
+        assertEquals(1, groups.length)
+        val group = groups.item(0) as Element
+        assertEquals("128", group.getAttribute("android:translateX"))
+        assertEquals("128", group.getAttribute("android:translateY"))
+        val statPaths = group.getElementsByTagName("path")
         assertEquals(2, statPaths.length)
+        assertEquals("#FFFFFFFF", (statPaths.item(0) as Element).getAttribute("android:fillColor"))
+        assertEquals("#FFFFFFFF", (statPaths.item(1) as Element).getAttribute("android:fillColor"))
+        assertEquals("@string/brand_path_mark_left", (statPaths.item(0) as Element).getAttribute("android:pathData"))
+        assertEquals("@string/brand_path_mark_right", (statPaths.item(1) as Element).getAttribute("android:pathData"))
 
-        val mono = xml("res/brand/drawable/brand_mark_mono.xml")
-        val monoPaths = mono.getElementsByTagName("path")
-        assertEquals(2, monoPaths.length)
-
+        val pathsMap = stringResources("res/brand/values/brand_paths.xml")
         data class Segment(val cmd: String, val nums: List<Double>)
         fun parse(data: String): List<Segment> {
             val tokens = data.trim().split(Regex("\\s+"))
@@ -153,52 +207,21 @@ class AppIconTest {
             return result
         }
 
-        val parsedStat = List(2) { i ->
-            val el = statPaths.item(i) as Element
-            assertEquals("#FFFFFFFF", el.getAttribute("android:fillColor"))
-            parse(el.getAttribute("android:pathData"))
-        }
-        val parsedMono = List(2) { i ->
-            parse((monoPaths.item(i) as Element).getAttribute("android:pathData"))
-        }
-
-        // Verify exact +128 translation (512 -> 768 viewport = 66.67% scale, matching 108dp adaptive full canvas).
-        for (p in 0..1) {
-            assertEquals(parsedMono[p].size, parsedStat[p].size)
-            for (k in parsedMono[p].indices) {
-                val m = parsedMono[p][k]
-                val s = parsedStat[p][k]
-                assertEquals(m.cmd, s.cmd)
-                assertEquals(m.nums.size, s.nums.size)
-                when (m.cmd) {
-                    "M", "L" -> {
-                        assertEquals(m.nums[0] + 128.0, s.nums[0], 1e-3)
-                        assertEquals(m.nums[1] + 128.0, s.nums[1], 1e-3)
-                    }
-                    "A" -> {
-                        for (j in 0..4) assertEquals(m.nums[j], s.nums[j], 1e-6)
-                        assertEquals(m.nums[5] + 128.0, s.nums[5], 1e-3)
-                        assertEquals(m.nums[6] + 128.0, s.nums[6], 1e-3)
-                    }
-                }
-            }
-        }
-
-        // Verify exact 180-degree central symmetry around (384, 384).
-        val left = parsedStat[0]
-        val right = parsedStat[1]
+        // Verify exact 180-degree central symmetry around (256, 256) in 512x512 (which shifts to (384, 384) in 768x768).
+        val left = parse(pathsMap.getValue("brand_path_mark_left"))
+        val right = parse(pathsMap.getValue("brand_path_mark_right"))
         assertEquals(left.size, right.size)
         for (k in left.indices) {
             assertEquals(left[k].cmd, right[k].cmd)
             when (left[k].cmd) {
                 "M", "L" -> {
-                    assertTrue(abs(left[k].nums[0] + right[k].nums[0] - 768.0) < 1e-3)
-                    assertTrue(abs(left[k].nums[1] + right[k].nums[1] - 768.0) < 1e-3)
+                    assertTrue(abs(left[k].nums[0] + right[k].nums[0] - 512.0) < 1e-3)
+                    assertTrue(abs(left[k].nums[1] + right[k].nums[1] - 512.0) < 1e-3)
                 }
                 "A" -> {
                     for (j in 0..4) assertEquals(left[k].nums[j], right[k].nums[j], 1e-6)
-                    assertTrue(abs(left[k].nums[5] + right[k].nums[5] - 768.0) < 1e-3)
-                    assertTrue(abs(left[k].nums[6] + right[k].nums[6] - 768.0) < 1e-3)
+                    assertTrue(abs(left[k].nums[5] + right[k].nums[5] - 512.0) < 1e-3)
+                    assertTrue(abs(left[k].nums[6] + right[k].nums[6] - 512.0) < 1e-3)
                 }
             }
         }
@@ -210,6 +233,8 @@ class AppIconTest {
     @Test fun superXUsesOriginalArtworkForBothStyles() {
         assertEquals(R.drawable.brand_artwork_dark, AppIconOption.DARK.artworkRes)
         assertEquals(R.drawable.brand_artwork_light, AppIconOption.LIGHT.artworkRes)
+        assertEquals(R.string.launcher_icon_dark, AppIconOption.DARK.labelRes)
+        assertEquals(R.string.launcher_icon_light, AppIconOption.LIGHT.labelRes)
     }
 
     @Test fun fromIdDefaultsToDark() {

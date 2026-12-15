@@ -903,7 +903,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 @Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
 @Composable private fun CampusMap(ref:JSONObject,campus:String) {
     var viewing by rememberSaveable(campus) { mutableStateOf(false) }
-    val asset=if(campus=="xitucheng") "maps/xitucheng.jpg" else "maps/shahe.png"
+    val asset=if(campus=="xitucheng") "school/bupt/map_xitucheng.jpg" else "school/bupt/map_shahe.png"
     val title=campusName(campus)+"地图"
     Page {
         item { Heading("校园地图",campusName(campus)+" · 点击查看原图") }

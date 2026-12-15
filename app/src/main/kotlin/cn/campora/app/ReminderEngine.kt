@@ -80,7 +80,7 @@ internal object ReminderEngine {
     }
     private fun channel(c:Context):NotificationManager {
         val manager=c.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(channel,"校园日程",NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(channel,c.getString(R.string.notif_channel_events_name),NotificationManager.IMPORTANCE_DEFAULT))
         return manager
     }
     private fun tap(c:Context,route:String,archived:Boolean):PendingIntent {
@@ -100,7 +100,7 @@ internal object ReminderEngine {
     fun preview(c:Context) {
         if(!c.canNotify()) return
         channel(c).notify(previewId,base(c,options(c),tap(c,"schedule",false))
-            .setContentTitle("通知测试").setContentText("校园助手可以发送本地日程提醒")
+            .setContentTitle(c.getString(R.string.notif_preview_title)).setContentText(c.getString(R.string.notif_preview_body))
             .setAutoCancel(true).setTimeoutAfter(15_000).build())
     }
 
@@ -119,7 +119,7 @@ internal object ReminderEngine {
         val items=events(p).toMutableList()
         val campus=p.getString("campus","").orEmpty()
         if(opt.bus && campus in setOf("shahe","xitucheng")) {
-            val ref=c.assets.open("campus_reference.json").bufferedReader().use { JSONObject(it.readText()) }
+            val ref=c.assets.open("school/bupt/campus_reference.json").bufferedReader().use { JSONObject(it.readText()) }
             items.addAll(ReminderPlan.buses(ref,campus,local.toLocalDate()))
         }
         val quiet=opt.quiet && local.hour !in 7..22

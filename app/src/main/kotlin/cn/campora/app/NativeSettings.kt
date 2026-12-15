@@ -513,7 +513,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                                 verticalAlignment=Alignment.CenterVertically) {
                                 Text("应用图标",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                Text(appIcon.label,fontSize=14.sp,color=muted)
+                                Text(androidx.compose.ui.res.stringResource(appIcon.labelRes),fontSize=14.sp,color=muted)
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
                             }
@@ -539,15 +539,16 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                             .padding(vertical=18.dp,horizontal=12.dp),
                                         horizontalAlignment=Alignment.CenterHorizontally
                                     ) {
+                                        val optionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
                                         Image(
                                             painter=painterResource(option.artworkRes),
-                                            contentDescription="${option.label}应用图标",
+                                            contentDescription="${optionLabel}应用图标",
                                             contentScale=ContentScale.Crop,
                                             modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(1.dp,outline.copy(alpha=0.6f),RoundedCornerShape(22.dp))
                                         )
                                         Spacer(Modifier.height(12.dp))
                                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                            Text(option.label,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
+                                            Text(optionLabel,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
                                             if(selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(18.dp))
                                         }
                                     }
@@ -790,9 +791,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
     }
     iconConfirmation?.let { option ->
+        val confirmOptionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
         SchoolConfirmationCard(
             title="切换应用图标？",
-            message="将切换为「"+option.label+"」图标，并关闭 Campora。请从桌面重新打开应用。",
+            message="将切换为「"+confirmOptionLabel+"」图标，并关闭 Campora。请从桌面重新打开应用。",
             confirmLabel="确认并退出",panel=panel,ink=ink,muted=muted,confirmInk=ink,
             onDismiss={iconConfirmation=null},
             onConfirm={

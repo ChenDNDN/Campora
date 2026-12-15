@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_events_name" translatable="false">校园日程</string>
+    <string name="notif_preview_title" translatable="false">通知测试</string>
+    <string name="notif_preview_body" translatable="false">校园助手可以发送本地日程提醒</string>
+</resources>
