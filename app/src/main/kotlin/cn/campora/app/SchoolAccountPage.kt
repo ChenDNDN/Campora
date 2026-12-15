@@ -135,7 +135,7 @@ import androidx.compose.ui.unit.sp
             Spacer(Modifier.width(12.dp))
         }
         Text(school.name,Modifier.weight(1f),fontSize=16.sp,color=ink)
-        if(showCheck && selected) Icon(Icons.Default.Check,"已选中",tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
+        if(showCheck && selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(24.dp))
     }
 }
 
@@ -160,13 +160,13 @@ import androidx.compose.ui.unit.sp
 ) {
     val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
     val destructive=confirmInk!=ink
-    val confirmFill=if(destructive) CampusDanger else CampusPalette.accent(dark)
-    val confirmText=if(destructive) Color.White else CampusPalette.onAccent(dark)
+    val confirmFill=if(destructive) CampusDanger else if(dark) Color.White else Color.Black
+    val confirmText=if(destructive || !dark) Color.White else Color.Black
     androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss,
         properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
             .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
-            .background(if(dark) panel else CampusPalette.lightCard).padding(16.dp)) {
+            .background(if(dark) panel else Color.White).padding(16.dp)) {
             Column(Modifier.padding(horizontal=8.dp,vertical=8.dp)) {
                 Text(title,color=ink,fontSize=22.sp,fontWeight=FontWeight.SemiBold)
                 Spacer(Modifier.height(14.dp))

@@ -91,7 +91,7 @@ internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
         }
     } }
     val colors=LocalGlassColors.current
-    // Keep inactive symbols muted and neutral; only the selected content uses brand accent.
+    // Keep both selected and inactive symbols monochrome.
     // Glasmio's glass face, lens, refraction, and adaptive backdrop remain untouched.
     val navigationColors=colors.copy(
         content=CampusPalette.tabInk(colors.isDark,false,true,MaterialTheme.colorScheme.onSurface),

@@ -362,7 +362,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
                             Button(interactionSource=rememberCampusPressSource(),onClick={openSchoolPicker()},enabled=!schoolBusy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.accent(dark),contentColor=CampusPalette.onAccent(dark))) {
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
                                 Text("选择学校",fontSize=SchoolAuthButtonTextSize)
                             }
                         }
@@ -707,7 +707,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
                     },contentAlignment=Alignment.Center) {
                         Box(Modifier.size(minOf(maxHeight,maxWidth,21.dp)).clip(CircleShape)
-                            .background(if(selected) CampusPalette.accent(dark) else Color.Transparent),
+                            .background(if(selected) Color(0xFF07C160) else Color.Transparent),
                             contentAlignment=Alignment.Center) {
                             Text(letter.toString(),fontSize=10.sp,color=if(selected) Color.White else if(available) ink else muted.copy(alpha=.4f))
                         }
@@ -721,7 +721,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 Column(horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
-                        .background(CampusPalette.control(dark)),
+                        .background(if(dark) CampusPalette.darkControl else Color(0xFFE8E8E8)),
                         contentAlignment=Alignment.Center) {
                         Icon(Icons.Default.Search,null,tint=ink,modifier=Modifier.size(27.dp))
                     }
@@ -737,8 +737,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         if(schoolPicker) {
             val canConfirm=!schoolBusy && (pageSection=="切换学校" || CampusSchools.isSelected(schoolCandidate))
-            val confirmFill=CampusPalette.accent(dark)
-            val confirmInk=CampusPalette.onAccent(dark)
+            val confirmFill=if(dark) Color(0xFF55C985) else Color(0xFF16834A)
+            val confirmInk=if(dark) Color(0xFF102B1A) else Color.White
             val confirmActive=canConfirm || schoolBusy
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                 .padding(start=20.dp,end=20.dp,bottom=16.dp)) {
