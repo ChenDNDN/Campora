@@ -53,6 +53,11 @@ internal object CampusPalette {
     // Selected glass content remains monochrome; the glass surface itself is not tinted.
     fun glassNavigationAccent(dark:Boolean):Color=if(dark) Color.White else Color.Black
 
+    // More contrast than a fixed muted gray over text moving beneath the glass.
+    fun glassTabContent(darkFraction:Float):Color = androidx.compose.ui.graphics.lerp(
+        Color(0xFF383838), Color(0xFFDEDEDE), darkFraction.coerceIn(0f,1f)
+    )
+
     fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
         if(glass) {
             if(selected) (if(dark) darkInk else Color.Black)

@@ -7,16 +7,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.core.supportsLiquidGlassShaders
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.defaultGlassColors
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.glass.*
+import io.github.neoruaa.glasmio.glass.render.ProvideGlassMaterialContext
+import io.github.neoruaa.glasmio.glass.render.rememberGlassMaterialContext
+import io.github.neoruaa.glasmio.glass.render.sampleBackdropLuminance
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -34,7 +38,6 @@ internal enum class CampusDesignTheme(val id:String,val label:String) {
 }
 internal val LocalCampusDesign=staticCompositionLocalOf { CampusDesignTheme.CLASSIC }
 internal val LocalCampusDark=staticCompositionLocalOf { false }
-internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
 
 /** Only the home tab bar samples the real page. Keep app Material3 styles. */
 @Composable internal fun CampusPageLayers(modifier:Modifier,glassNavigation:Boolean=false,
@@ -51,11 +54,8 @@ internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
             isDark=dark,
             colorScheme=glasmioColorScheme(isDark=dark,accent=glassAccent),
             colors=defaultGlassColors(isDark=dark,accent=glassAccent),
-            // Glasmio native Regular recipe: default diffusion 0.5, adaptive backdrop colors.
-            appearance=GlassAppearance(
-                reduceTransparency=LocalCampusReduceTransparency.current,
-                adaptiveColorScheme=true
-            )
+            // A little less face fill than Regular (0.5) keeps the refracted edges visible.
+            appearance=GlassAppearance(adaptiveColorScheme=true, glassDiffusion=0.42f)
         ) {
             GlasmioBackdropHost(modifier=modifier,sampledContent={
                 MaterialTheme(colorScheme=colors,shapes=shapes,typography=typography) {
@@ -66,6 +66,34 @@ internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
             })
         }
     }
+}
+
+private val GlassBarGap = 8.dp
+
+/** Draw behind the platter, outside the page recording. The lens still samples the
+ * original pixels and the edge adds no touch target or second full-screen blur. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun BoxScope.GlassScrollEdge() {
+    val bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val background = MaterialTheme.colorScheme.background
+    val edge = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        .height(bottom + GlassBarGap + NavigationBarSurfaceHeight + 24.dp)
+    Box(
+        if (supportsLiquidGlassShaders()) {
+            edge.progressiveBlurBackdrop(
+                backdrop = LocalGlassBackdrop.current,
+                active = true,
+                alpha = { 1f },
+                maxRadius = 6.dp,
+                bottomEdge = true
+            )
+        } else {
+            // A uniform blur on API 31–32 would leave a hard seam across the page.
+            edge.background(Brush.verticalGradient(listOf(
+                background.copy(alpha = 0f), background.copy(alpha = .48f)
+            )))
+        }
+    )
 }
 
 /** Keep Glasmio's original moving lens, gesture recognition, transforms,
@@ -90,24 +118,44 @@ internal val LocalCampusReduceTransparency=staticCompositionLocalOf { false }
             else -> null
         }
     } }
-    val colors=LocalGlassColors.current
-    // Keep both selected and inactive symbols monochrome.
-    // Glasmio's glass face, lens, refraction, and adaptive backdrop remain untouched.
-    val navigationColors=colors.copy(
-        content=CampusPalette.tabInk(colors.isDark,false,true,MaterialTheme.colorScheme.onSurface),
-        accent=CampusPalette.glassNavigationAccent(colors.isDark)
+    // Only one luminance probe owns this surface. Let the nested bar inherit its
+    // hysteresis and spring, including when the backing is opposite to the app theme.
+    val material = rememberGlassMaterialContext()
+    val backdrop = LocalGlassBackdrop.current
+    val probe = material.luminanceState
+    val sample = remember(backdrop, probe) {
+        if (probe == null) Modifier else Modifier.sampleBackdropLuminance(backdrop, probe)
+    }
+    val navigationColors = material.colors.copy(
+        content = CampusPalette.glassTabContent(material.darkFraction),
+        accent = material.colors.content
     )
-    // The scanner hides system bars. Keep the home glass controls anchored during its fade.
-    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(horizontal=20.dp,vertical=8.dp),
-        contentAlignment=Alignment.Center) {
-        CompositionLocalProvider(
-            LocalCampusHaptics provides false,
-            LocalGlassColors provides navigationColors
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        GlassScrollEdge()
+        // Stable insets prevent a jump when the scanner hides the system bars.
+        Box(
+            Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(
+                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+            )).padding(horizontal = 16.dp, vertical = GlassBarGap).widthIn(max = 480.dp)
         ) {
-            GlasmioIconProvider(resolver=resolver) {
-                GlasmioNavigationBar(items=items,selectedKey=route,onSelected={ feedback();onSelect(it) },onReselect={ feedback();onSelect(it) },
-                    onExpand={},compactProgress=expanded,compactSize=44.dp,
-                    modifier=Modifier.onGloballyPositioned { onBounds(it.boundsInRoot()) })
+            ProvideGlassMaterialContext(material) {
+                CompositionLocalProvider(
+                    LocalCampusHaptics provides false,
+                    LocalGlassColors provides navigationColors
+                ) {
+                    GlasmioIconProvider(resolver = resolver) {
+                        GlasmioNavigationBar(
+                            items = items,
+                            selectedKey = route,
+                            onSelected = { feedback(); onSelect(it) },
+                            onReselect = { feedback(); onSelect(it) },
+                            onExpand = {},
+                            compactProgress = expanded,
+                            compactSize = 44.dp,
+                            modifier = sample.onGloballyPositioned { onBounds(it.boundsInRoot()) }
+                        )
+                    }
+                }
             }
         }
     }

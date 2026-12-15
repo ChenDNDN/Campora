@@ -33,6 +33,24 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
     }
 
+    @Test fun glassTabInkFollowsMaterialWithoutAddingHue() {
+        val light = CampusPalette.glassTabContent(0f)
+        val dark = CampusPalette.glassTabContent(1f)
+        assertEquals(light, CampusPalette.glassTabContent(-.1f))
+        assertEquals(dark, CampusPalette.glassTabContent(1.1f))
+        assertTrue(light.luminance() < CampusPalette.lightInactiveGlyph.luminance())
+        assertTrue(dark.luminance() > CampusPalette.darkInactiveGlyph.luminance())
+        var previous = -1f
+        for (step in 0..10) {
+            val ink = CampusPalette.glassTabContent(step / 10f)
+            assertEquals(1f, ink.alpha, 0f)
+            assertEquals(ink.red, ink.green, .005f)
+            assertEquals(ink.green, ink.blue, .005f)
+            assertTrue(ink.luminance() > previous)
+            previous = ink.luminance()
+        }
+    }
+
     @Test fun neutralSurfaceHierarchyRemainsOrdered() {
         assertTrue(CampusPalette.darkBackground.luminance()<CampusPalette.darkCard.luminance())
         assertTrue(CampusPalette.darkCard.luminance()<CampusPalette.darkPopup.luminance())
