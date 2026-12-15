@@ -152,6 +152,7 @@ class CampusRepository(private val context: Context) {
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     internal val reminders=ReminderCoordinator(app,viewModelScope)
+    internal val cloud=CamporaCloudRepository(viewModelScope)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
     internal val buptUcloud=BuptUcloudRepository(app,viewModelScope)
@@ -186,6 +187,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolStatus.value=""
     }
     init {
+        cloud.refreshStartup()
         viewModelScope.launch {
             val generation=schoolGeneration
             val restored=withContext(Dispatchers.IO) { runCatching {

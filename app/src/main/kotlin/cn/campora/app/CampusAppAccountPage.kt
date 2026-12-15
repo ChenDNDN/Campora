@@ -93,9 +93,16 @@ import coil3.size.Size
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
                 Text(
-                    if (profile != null) "QQ 已授权 · 本机账户" else "未登录 · 本机访客",
+                    when {
+                        profile == null -> "未登录 · 本机访客"
+                        state.cloudSynced -> "QQ 已授权 · 已同步至 Campora 云端"
+                        state.cloudBusy -> "QQ 已授权 · 正在同步云端"
+                        else -> "QQ 已授权 · 仅本机（待同步）"
+                    },
                     fontSize = 12.5.sp,
-                    color = muted,
+                    color = if (profile != null && state.cloudSynced) {
+                        if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+                    } else muted,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -103,31 +110,40 @@ import coil3.size.Size
 
         if (profile == null) {
             // Retain Tencent brand blue (#12B7F5) for primary QQ login CTA
-            AccountActionButton("使用 QQ 登录", enabled = !state.busy && activity != null, onClick = ::login)
+            AccountActionButton("使用 QQ 登录", enabled = !state.busy && !state.cloudBusy && activity != null, onClick = ::login)
             AccountCard(panel, outline) {
                 AccountInfoRow("独立账户登录", "暂未开放", ink, muted, mutedTitle = true)
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountInfoRow("数据存储", "仅本机加密", ink, muted)
+                AccountInfoRow("数据存储", "本机加密 · Campora 云端", ink, muted)
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
                 if (state.consent) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !state.busy) { confirmation = "withdraw" }
+                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !state.busy && !state.cloudBusy) { confirmation = "withdraw" }
                 }
             }
         } else {
+            val actionBusy = state.busy || state.cloudBusy
             AccountCard(panel, outline) {
                 AccountInfoRow("登录方式", "QQ", ink, muted)
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountInfoRow("数据存储", "仅本机加密", ink, muted)
+                AccountInfoRow("数据存储", if (state.cloudSynced) "本机加密 · Campora 云端" else "仅本机加密 · 待同步", ink, muted)
+                state.cloudUserId?.let { uid ->
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountInfoRow("云端账户 ID", "#$uid", ink, muted)
+                }
             }
             AccountCard(panel, outline) {
-                AccountActionRow("切换 QQ 账户", ink, muted, enabled = !state.busy && activity != null) { confirmation = "switch" }
+                if (!state.cloudSynced) {
+                    AccountActionRow("立即同步至云端", ink, muted, enabled = !actionBusy) { repo.syncCloudNow() }
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                }
+                AccountActionRow("切换 QQ 账户", ink, muted, enabled = !actionBusy && activity != null) { confirmation = "switch" }
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
                 if (state.consent) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !state.busy) { confirmation = "withdraw" }
+                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !actionBusy) { confirmation = "withdraw" }
                 }
             }
             // Restrained Apple/ChatGPT style destructive card
@@ -135,20 +151,34 @@ import coil3.size.Size
                 Box(
                     Modifier.fillMaxWidth()
                         .settingsRowHeight()
-                        .campusClickable(enabled = !state.busy, role = Role.Button) { confirmation = "logout" },
+                        .campusClickable(enabled = !actionBusy, role = Role.Button) { confirmation = "logout" },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "退出登录",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (state.busy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                        color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                    )
+                }
+                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                Box(
+                    Modifier.fillMaxWidth()
+                        .settingsRowHeight()
+                        .campusClickable(enabled = !actionBusy, role = Role.Button) { confirmation = "delete_cloud" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "注销云端账户",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
                     )
                 }
             }
         }
 
-        if (state.busy) {
+        if (state.busy || state.cloudBusy) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp), strokeWidth = 2.dp)
         }
         if (state.message.isNotBlank()) {
@@ -160,7 +190,7 @@ import coil3.size.Size
             )
         }
         Text(
-            "应用账户与学校统一身份认证相互独立；当前仅保存本机登录状态，不提供跨设备云同步。",
+            "应用账户与学校统一身份认证相互独立；登录 QQ 后将同步基础资料至 Campora 云端，你可随时退出登录或彻底注销云端账户。",
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = muted,
@@ -204,16 +234,19 @@ import coil3.size.Size
             title = when (action) {
                 "switch" -> "切换 QQ 账户？"
                 "withdraw" -> "撤回 QQ SDK 授权？"
+                "delete_cloud" -> "注销 Campora 云端账户？"
                 else -> "退出 QQ 登录？"
             },
             message = when (action) {
                 "switch" -> "将清除本机当前 QQ 会话，再打开 QQ 授权页面。取消新授权后仍为未登录。"
                 "withdraw" -> "将退出 QQ 登录，删除本机登录资料并停止调用 QQ SDK。"
-                else -> "将清除本机 QQ 登录资料，不影响学校统一身份认证，也不会退出手机 QQ。"
+                "delete_cloud" -> "将永久删除 Campora 服务器上保存的你的 QQ OpenID、昵称、头像与登录记录，并退出本机 QQ 登录。学校统一身份认证与本地数据不受影响。"
+                else -> "将清除本机 QQ 登录资料并注销本次云端会话，不影响学校统一身份认证，也不会退出手机 QQ。"
             },
             confirmLabel = when (action) {
                 "switch" -> "切换账户"
                 "withdraw" -> "撤回授权"
+                "delete_cloud" -> "确认注销"
                 else -> "退出登录"
             },
             panel = panel,
@@ -223,7 +256,9 @@ import coil3.size.Size
             onDismiss = { confirmation = "" },
             onConfirm = {
                 confirmation = ""
-                if (repo.logout(withdraw = action == "withdraw") && action == "switch") {
+                if (action == "delete_cloud") {
+                    repo.deleteCloudAccount()
+                } else if (repo.logout(withdraw = action == "withdraw") && action == "switch") {
                     activity?.let(repo::login)
                 }
             }

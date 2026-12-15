@@ -1,3 +1,10 @@
+## 1.3.3 验收
+
+- 自动化校验：新增 `CamporaCloudApiTest` 覆盖 QQ 云端返回解析、版本号比对与强制更新判定、非 HTTPS 下载链接拦截、全局公告解析与关闭状态；`python -m py_compile server/main.py` 语法通过；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名）与固定 V2+V3 签名校验通过。
+- 真机待验（未测试）：iQOO 13 从 `1.3.2` 覆盖升级至 `1.3.3`，实测 QQ 授权登录后自动同步至 `api.campora.cn`、断网降级与恢复同步、注销云端账户、「关于」页检查更新与跳转 GitHub Release 下载，以及首页公告条展示与关闭。
+
+---
+
 ## 1.3.2 验收
 
 - 自动化校验：新增 `DailyChannelPolicyTest` 覆盖 5 频道标准化、去重、顺序持久化编码、增减与「至少保留 1 个频道」兜底边界；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、30 `xml/` 折叠混淆、0 UI `drawable/`）与固定 V2+V3 签名校验通过。

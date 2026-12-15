@@ -1,3 +1,21 @@
+# 1.3.3 / 97（对接 Campora 云端服务、QQ 账户云端同步与注销、应用内检查更新/公告及 `campora.cn` 官网源码归档）
+
+- **Campora 云端服务接入（`https://api.campora.cn`）**：
+  - 新增 `CamporaCloudApi.kt`（严格 HTTPS、短超时、零敏感日志），封装 QQ 云端验签同步（`POST /v1/auth/qq`）、会话退出（`POST /v1/auth/logout`）、云端账户永久注销（`DELETE /v1/me`）、应用版本检查（`GET /v1/app/version`）与全局公告（`GET /v1/notices`）。
+- **QQ 账户本机优先 + 后台静默云端同步与注销**：
+  - `QqAccountRepository` 扩展 Android Keystore AES-256-GCM 加密会话，兼容读取旧版 `1.3.2` 本机会话并自动后台同步至 `api.campora.cn`；若网络暂不可达仍保留本机正常登录并在下次前台自动重试；
+  - `CampusAppAccountPage` 展示实时同步状态与云端账户 ID，支持待同步时手动「立即同步至云端」，并新增「注销云端账户」高危确认卡片；
+  - 同步更新 `QQ_PRIVACY_SUMMARY` 及应用内 `privacy.html` / `terms.html` 如实披露云端存储字段与注销权利（学校身份与教务数据仍严格仅本机处理，绝不上传）。
+- **版本更新检查与首页全局公告**：
+  - 应用启动后台静默检查最新版本与活跃公告；「设置 › 关于」新增「检查更新」与「官方网站（`https://campora.cn`）」入口，发现新版本时展示徽标与更新日志卡片并支持一键跳转下载；若服务端声明强制更新且低于最低版本则弹窗提示；
+  - 首页仅在存在活跃公告时展示可一键关闭的轻提示卡片，无公告时零占位。
+- **`campora.cn` 官网与服务端部署源码归档**：
+  - 新增 `website/`（Apple/ChatGPT 旗舰单页官网、自动深浅色 Campora 矢量图标、实时版本拉取、固定签名校验信息，以及与 App 逐字同步的 `/privacy`、`/terms`、`/licenses`、`.well-known/assetlinks.json`、`/campora/cas`）；
+  - 新增无密钥的 `server/`（`main.py` 启用 `campora.cn` CORS 并更新至 `1.3.3/97`、`Caddyfile` 支持无扩展名洁净路径、`deploy.sh` 一键同步部署脚本）。
+- **验证状态**：本地与 CI 全量单测（含新增 `CamporaCloudApiTest`）、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2` 与固定 V2+V3 签名校验通过；同步发布 GitHub Release `v1.3.3`；iQOO 13 真机 QQ 云端同步、注销、检查更新与覆盖升级待实测（未测试）。
+
+---
+
 # 1.3.2 / 96（品牌仓库迁至 `ChenDNDN/Campora`、学校/教务转场头部修复、课程表全显不透明色块、日常频道自定义与全站体验精修）
 
 - **遗留 `campus-assistant` 标识与仓库链接统一更正**：
