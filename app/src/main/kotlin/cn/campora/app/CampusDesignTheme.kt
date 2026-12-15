@@ -69,15 +69,6 @@ internal val glassBarAppearance = GlassAppearance(
     glassDiffusion = 0f
 )
 
-// Apply Clear to the optical material as well as the diffusion slider.
-// Keep the original press/drag lens, including its darker resting color transform.
-internal val glassBarOptics = GlasmioTabBarOptics(
-    material = NavigationGlassMaterial.Clear,
-    blurRadius = 0.dp,
-    fullResolution = true,
-    blurIndicator = false
-)
-
 internal fun glassBarColors(dark: Boolean) =
     defaultGlassColors(isDark = dark, accent = CampusPalette.glassNavigationAccent(dark))
 
@@ -124,7 +115,6 @@ internal fun glassBarColors(dark: Boolean) =
                     onExpand = {},
                     compactProgress = expanded,
                     compactSize = 44.dp,
-                    optics = glassBarOptics,
                     modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()
                         .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                 )

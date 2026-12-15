@@ -1,3 +1,11 @@
+# Campora 1.2.31 / 88
+
+chatgpt/restore-glass-1.2.31 · 基于 main 954d4d3 · [#57](https://github.com/ChenDNDN/campora/issues/57) 跟踪提交、PR、测试及 Actions。
+
+按所有者要求恢复 e691722 的源码、测试与 Gradle 依赖设置。已撤销 1.2.30 光学补丁。提交时 CI 待执行，仍需真机覆盖安装及视觉对照。
+
+---
+
 # Campora 1.2.30 / 87
 
 chatgpt/clear-tab-optics-1.2.30 · 基于 main e691722 · [#55 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/55)
