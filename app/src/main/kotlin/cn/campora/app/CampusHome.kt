@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,7 +54,10 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         }.sortedBy { it.start }
 }
 
-@Composable internal fun CampusHome(data:JSONObject,reference:JSONObject,context:CampusBusinessContext,archive:Boolean,go:(String)->Unit) {
+@Composable internal fun CampusHome(
+    data:JSONObject,reference:JSONObject,context:CampusBusinessContext,archive:Boolean,go:(String)->Unit,
+    cloudNotices:List<CamporaCloudNotice> = emptyList(),onDismissNotice:(String)->Unit = {}
+) {
     val school=context.school
     val campus=context.campus
     val schoolName=if(archive) null else context.identity?.name
@@ -98,6 +102,31 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 Row(Modifier.campusProfileClickable { go("my/school") }.heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(schoolLabel,fontSize=13.sp,color=muted,modifier=Modifier.weight(1f,fill=false))
                     Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(16.dp))
+                }
+            }
+        }
+        if(cloudNotices.isNotEmpty()) item(key="home-cloud-notices") {
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                cloudNotices.forEach { notice ->
+                    HomeSurface {
+                        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=10.dp,top=13.dp,bottom=13.dp),
+                            verticalAlignment=Alignment.Top) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                if(notice.title.isNotBlank()) {
+                                    Text(notice.title,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface)
+                                }
+                                if(notice.content.isNotBlank()) {
+                                    Text(notice.content,fontSize=13.5.sp,lineHeight=19.sp,color=muted)
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Box(Modifier.size(30.dp).clip(CircleShape)
+                                .campusClickable(role=Role.Button) { onDismissNotice(notice.id) },
+                                contentAlignment=Alignment.Center) {
+                                Icon(Icons.Default.Close,"关闭公告",tint=muted,modifier=Modifier.size(16.dp))
+                            }
+                        }
+                    }
                 }
             }
         }

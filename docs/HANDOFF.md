@@ -1,3 +1,11 @@
+# Campora 1.3.3 / 97
+
+claude/cloud-account-web-1.3.3 · 基于 main a0504d2（1.3.2 / 96）· 按所有者 `/grill-me` 决策直接合并、删临时分支、发布公开 GitHub Release `v1.3.3` 并交付正式签名 APK 与香港 ECS 一键同步脚本。
+
+完成客户端对接 `https://api.campora.cn`（QQ 云端验签同步与云端注销、关于页检查更新与官网入口、首页活跃公告条、法务文档同步），并在仓库归档 `website/` 旗舰官网与 `server/` 无密钥后端及 `deploy.sh`。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.3.2 / 96
 
 claude/polish-1.3.2 · 基于 main 298859a（1.3.1 / 95）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。

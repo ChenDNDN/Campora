@@ -292,6 +292,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var dailyChannelSheetOpen by rememberSaveable { mutableStateOf(false) }
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
+    val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
@@ -563,7 +564,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
                                     CampusRouteHost(tab,controller,motion) {
-                    campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) }) }
+                    campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) },cloudMeta.visibleNotices,vm.cloud::dismissNotice) }
                     campusPage("schedule") {
                         key(dailyVisit,dailyChannelKey) {
                             DailyPager(dailyPager,dailyChannels) { dailyRoute ->
@@ -755,6 +756,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
+        val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }
+        if(forceUpdateInfo!=null) SchoolConfirmationCard(
+            title="需要更新至 Campora ${forceUpdateInfo.latestVersionName}",
+            message=forceUpdateInfo.releaseNotes.ifBlank { "当前版本已过低，请更新至最新正式版以继续使用。" },
+            confirmLabel="前往下载",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
+            muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
+            onDismiss={},onConfirm={ open(forceUpdateInfo.downloadUrl) })
     } }
 }
 private val LocalSchoolProvider=staticCompositionLocalOf<SchoolProvider> { SchoolProviders.resolve("none") }

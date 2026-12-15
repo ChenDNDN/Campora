@@ -103,6 +103,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val scrollMemory=LocalScrollMemory.current
     val scrollAtTop=remember { mutableStateMapOf<String,Boolean>() }
     val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
+    val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
+    var updateDialog by remember { mutableStateOf<CamporaAppVersionInfo?>(null) }
+    var updateCheckNote by remember { mutableStateOf("") }
     var iconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var applyingIcon by remember { mutableStateOf(false) }
     val focusManager=LocalFocusManager.current
@@ -299,7 +302,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             SettingEntry("数据管理",SettingsGlyphs.database,"备份导入与导出"){openSection("数据管理")}
         ),
         listOf(
-            SettingEntry("关于",SettingsGlyphs.info){openSection("关于")}
+            SettingEntry("关于",SettingsGlyphs.info,keywords="版本 检查更新 官网 隐私政策 使用条款 开源许可 帮助"){openSection("关于")}
         )
     )
     if(confirmSchoolLogout) SchoolConfirmationCard(
@@ -679,7 +682,47 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         }
                     }
                     item(key="about-links") {
+                        val versionInfo=cloudMeta.versionInfo
+                        val hasUpdate=versionInfo?.hasUpdate(BuildConfig.VERSION_CODE)==true
+                        val updateAccent=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+                        val updateTrailing=when {
+                            cloudMeta.checkingVersion -> "检查中..."
+                            hasUpdate -> "发现 v${versionInfo!!.latestVersionName}"
+                            updateCheckNote.isNotBlank() -> updateCheckNote
+                            versionInfo!=null -> "已是最新"
+                            else -> "点击检查"
+                        }
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=!cloudMeta.checkingVersion,role=Role.Button) {
+                                if(hasUpdate && versionInfo!=null) {
+                                    updateDialog=versionInfo
+                                } else {
+                                    updateCheckNote=""
+                                    vm.cloud.checkVersionManually { info,err ->
+                                        if(info!=null && info.hasUpdate(BuildConfig.VERSION_CODE)) {
+                                            updateDialog=info
+                                        } else if(info!=null) {
+                                            updateCheckNote="已是最新"
+                                        } else {
+                                            updateCheckNote=err.ifBlank { "检查失败" }
+                                        }
+                                    }
+                                }
+                            }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("检查更新",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                if(cloudMeta.checkingVersion) {
+                                    CircularProgressIndicator(Modifier.size(16.dp),color=ink,strokeWidth=2.dp)
+                                } else {
+                                    Text(updateTrailing,fontSize=14.sp,fontWeight=if(hasUpdate) FontWeight.Medium else FontWeight.Normal,
+                                        color=if(hasUpdate) updateAccent else muted)
+                                    Spacer(Modifier.width(7.dp))
+                                    Icon(Icons.Default.KeyboardArrowRight,"检查更新",tint=muted,modifier=Modifier.size(22.dp))
+                                }
+                            }
+                            SettingsCapsuleDivider()
+                            AboutMenuRow("官方网站",ink,muted,external=true) { open("https://campora.cn") }
+                            SettingsCapsuleDivider()
                             AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/Campora/blob/main/README.md") }
                             SettingsCapsuleDivider()
                             AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
@@ -875,6 +918,14 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy)
             }
         }
+    }
+    updateDialog?.let { info ->
+        SchoolConfirmationCard(
+            title="发现新版本 Campora ${info.latestVersionName}",
+            message=info.releaseNotes.ifBlank { "最新版本 v${info.latestVersionName} (${info.latestVersionCode}) 已发布，建议更新以获得最新体验。" },
+            confirmLabel="前往下载",panel=panel,ink=ink,muted=muted,confirmInk=ink,
+            onDismiss={ updateDialog=null },
+            onConfirm={ updateDialog=null; open(info.downloadUrl) })
     }
     iconConfirmation?.let { option ->
         val confirmOptionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
