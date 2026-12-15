@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<glyph w="24" h="24" vw="24" vh="24">
+    <path stroke="#FF000000" strokeWidth="1.8" cap="round" join="round" d="M 12 5 Q 7 2 3 5 L 3 19 Q 8 16 12 19 Q 16 16 21 19 L 21 5 Q 17 2 12 5 L 12 19" />
+</glyph>

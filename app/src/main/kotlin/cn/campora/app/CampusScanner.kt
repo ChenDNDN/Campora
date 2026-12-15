@@ -387,7 +387,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
 }
 
 internal object ScannerGlyphs {
-    val image: ImageVector get() = CamporaUiVectors.uiIcScanImage
-    val torchOff: ImageVector get() = CamporaUiVectors.uiIcScanTorchOff
-    val torchOn: ImageVector get() = CamporaUiVectors.uiIcScanTorchOn
+    val image: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_image)
+    val torchOff: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_off)
+    val torchOn: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_on)
 }

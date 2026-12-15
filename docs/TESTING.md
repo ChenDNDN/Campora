@@ -1,3 +1,10 @@
+## 1.2.36 验收
+
+- 自动化校验：`AppIconTest` 验证 7 域 `res/` 全部注册（含 `src/main/res/ui`）、禁止 `res/ui/drawable/`、`res/ui/xml/ui_ic_*.xml` 精确 30 个且全部为 `<glyph>` 根节点（非 `<vector>`）；`CampusPaletteTest` 验证浅色 `#F2F2F7` / `#E5E5EC`、深色纯黑 `#000000` / `#1C1C1E` / `#1E1E21`、表面亮度顺序、WCAG AA 对比度及 `theme_colors.xml` 30 项令牌 1:1 一致；全量单测、阻塞式 `lintDebug` 与 Release APK `aapt2` 审计确认 42 文件（30 `xml/` + 12 系统文件，0 UI `drawable/`、0 明文资源名）。
+- 真机待验（未测试）：iQOO 13 覆盖安装 `1.2.36`，逐项检查纯黑 OLED 深色与无边框纯白卡浅色观感、经典底栏轻量化选中胶囊、「学校」↔「统一身份认证」校徽校名静止转场、三份法务页原生排版与顶部渐进模糊、以及重设计后的账户页与 QQ 登录主按钮表现。
+
+---
+
 ## 1.2.35 验收
 
 - 自动化校验：`AppIconTest` 验证源码 7 域归档且 `res/ui` 未注册进 `res.directories`；`CampusMotionTest` 验证 50/50 对称淡入淡出、按钮/手势同源曲线与扫一扫 320ms 淡出；`CampusPaletteTest` 验证浅色 `#EFEFF4` 与 `theme_colors.xml` 1:1 一致；Release APK `aapt2` 实测维持 12 文件与 0 明文资源名。

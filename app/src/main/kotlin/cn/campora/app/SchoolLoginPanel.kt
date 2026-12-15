@@ -57,7 +57,7 @@ internal class SchoolLoginDraft {
     val smsCode=mutableStateOf("")
 }
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
-    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,draft:SchoolLoginDraft) {
+    bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,draft:SchoolLoginDraft,hideHeader:Boolean=false) {
     var account by draft.account
     var password by draft.password
     var smsCode by draft.smsCode
@@ -75,7 +75,7 @@ internal class SchoolLoginDraft {
         else { vm.submitSchoolLogin(account,password);password="" }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
-        SchoolIdentityHeader(school,fill,ink)
+        SchoolIdentityHeader(school,fill,ink,invisible=hideHeader)
         if(smsStep) {
             val otp=tustMethod==TustMethod.OTP
             val methodLabel=tustMethod?.label?:"验证码"

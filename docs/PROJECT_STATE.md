@@ -1,3 +1,9 @@
+## 1.2.36 / 93
+
+基于 main 5f35a56。将 30 个 UI 控件图标转为 `res/ui/xml/ui_ic_*.xml` 自定义 `<glyph>` XML（留在 `APK/res/` 可查看 XML 但不可预览图像，运行时由 `UiGlyphLoader.kt` 缓存加载）；调轻经典底栏选中色（`#E5E5EC` / `#1E1E21`）；实现「学校」↔「统一身份认证」转场校徽校名静止固定；重构全站深浅色至 Apple iOS + ChatGPT 风格（浅色 `#F2F2F7` + 无边框纯白卡；深色纯黑 `#000000` + `#1C1C1E` 6% 白高光细边）；更新三份法务文档并将 `LegalWebPage.kt` 改为原生 Compose 阅读器接入设置页同款顶部模糊；按大厂卡片层级重构 `CampusAppAccountPage.kt`（含 `#12B7F5` QQ 登录主按钮）。详见 [RESOURCES.md](RESOURCES.md) 与 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)。
+
+---
+
 ## 1.2.35 / 92
 
 基于 main d4ca5e5。将 30 个 UI 控件 XML 归位源码 `res/ui/drawable/` 但保持不进入 Android `res.directories`（APK `res/` 维持 12 文件、0 控件 XML 预览）；统一按钮返回与系统手势返回曲线（普通页 50/50 对称淡入淡出 + 同源弹簧，扫一扫 320ms 舒缓淡出）；经典底栏高亮改为与图标同帧即时达到最亮；浅色画布调至 `#EFEFF4` 拉开白卡层次；「学校」页对齐统一身份认证页垂直排布；「关于」页整合 Campora 介绍至上方、按钮置于下方。

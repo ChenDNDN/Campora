@@ -239,14 +239,15 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
 @Composable private fun HomeSurface(modifier:Modifier=Modifier,onClick:(()->Unit)?=null,content:@Composable ()->Unit) {
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
-    val fill=if(dark) Color(0xFF1F1F1F) else Color(0xFFF4F4F5)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFEEEEF0)
+    val fill=CampusPalette.card(dark)
+    val stroke=CampusPalette.cardBorder(dark)
     val source=rememberCampusPressSource()
     val pressed by source.collectIsPressedAsState()
-    val shade=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.065f)
+    val shade=if(dark) Color.White.copy(alpha=.08f) else Color.Black.copy(alpha=.045f)
     val click=if(onClick!=null) Modifier.background(if(pressed) shade else Color.Transparent)
         .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick) else Modifier
-    Box(modifier.fillMaxWidth().clip(shape).background(fill).border(.5.dp,outline,shape).then(click)) { content() }
+    Box(modifier.fillMaxWidth().clip(shape).background(fill)
+        .then(if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,shape) else Modifier).then(click)) { content() }
 }
 @Composable private fun HomeCardTitle(label:String,icon:ImageVector) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {

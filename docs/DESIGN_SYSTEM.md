@@ -1,4 +1,15 @@
-## 1.2.35 当前视觉与动效基线
+## 1.2.36 当前视觉与交互基线
+
+- **浅色旗舰层级（Apple iOS Grouped + ChatGPT）**：画布 `#F2F2F7` + 无边框纯白浮起卡片 `#FFFFFF`（`cardBorder = Transparent`）+ `0.5dp` 7% 黑极细内分割线；控件 `#E5E5EA`、经典标签选中柔和胶囊 `#E5E5EC`、正文 `#1C1C1E`、次要 `#6E6E73`。
+- **深色纯黑 OLED 层级**：纯黑画布 `#000000` + `#1C1C1E` 卡片配 `0.5dp` 6% 白高光细边 + `#262629` 浮层 + `#2C2C2E` 控件 + 经典标签选中柔和胶囊 `#1E1E21` + `0.5dp` 9% 白内分割线；正文 `#F5F5F7`、次要 `#98989D`。
+- **学校页共享头部静止转场**：「学校」↔「统一身份认证」间（已选学校时）顶部 `SchoolIdentityHeader` 固定静止在叠加层上方，仅下方列表与登录表单做平滑淡入淡出。
+- **原生法务阅读器**：`使用条款`、`隐私政策`、`开源许可` 全部由原生 Compose `LazyColumn` 渲染（含可展开 `<details>` 许可卡片），与所有设置页面统一启用顶部 `.spatialBlur(1f, top = true, bottomEnabled = false)` 原生渐进模糊。
+- **账户页重设计**：居中 84dp 圆形头像 + 状态徽章胶囊 + `#12B7F5` QQ 品牌主按钮 + 分组卡片管理 + 底部红字卡片化退出登录。
+- **UI 控件图标资源**：30 个自研控件图标作为自定义 `<glyph>` XML 存放于 `res/ui/xml/ui_ic_*.xml` 并打包进 `APK/res/`（不可直接图像预览），由 `UiGlyphLoader.kt` 解析缓存。
+
+---
+
+## 1.2.35 历史视觉与动效基线
 
 - **浅色中性层级**：画布 `#EFEFF4` + 纯白浮起卡片 `#FFFFFF`（`lightControl` `#E3E3E8`、`lightSelected` `#DADAE0`、`lightOutline` `#DFDFE5`、`lightInk` `#1C1C1E`、`lightMuted` `#6E6E73`）。
 - **深色 OLED 碳黑层级**：保持 1.2.33 的 `#0E0E10` 画布 + `#1C1C1E / #262628 / #2C2C2E / #3A3A3C` 层级。

@@ -981,7 +981,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 .padding(start=4.dp,end=4.dp,top=10.dp,bottom=18.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(64.dp).clip(RoundedCornerShape(50))
-                    .background(if(dark) CampusPalette.darkControl else Color(0xFFEDEDEF)),
+                    .background(CampusPalette.control(dark)),
                     contentAlignment=Alignment.Center) {
                     Icon(SettingsGlyphs.account,null,Modifier.size(32.dp),tint=muted)
                     if(avatarModel!=null) AsyncImage(model=avatarModel,contentDescription="账户头像",
@@ -1044,14 +1044,15 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     val dark=LocalCampusDark.current
     val shape=RoundedCornerShape(24.dp)
     val fill=CampusPalette.card(dark)
-    val outline=CampusPalette.outline(dark)
-    Column(Modifier.fillMaxWidth().clip(shape).background(fill).border(.5.dp,outline,shape),content=content)
+    val stroke=CampusPalette.cardBorder(dark)
+    Column(Modifier.fillMaxWidth().clip(shape).background(fill)
+        .then(if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,shape) else Modifier),content=content)
 }
 
 @Composable private fun MyRowDivider() {
     val dark=LocalCampusDark.current
     HorizontalDivider(Modifier.padding(start=54.dp,end=16.dp),thickness=.5.dp,
-        color=if(dark) CampusPalette.darkOutline else Color(0xFFDDDEE1))
+        color=CampusPalette.divider(dark))
 }
 
 @Composable private fun MyRow(icon:ImageVector,label:String,subtitle:String="",status:String="",

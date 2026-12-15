@@ -186,7 +186,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val bg=CampusPalette.background(dark)
     val panel=CampusPalette.panel(dark)
     val floatingPanel=if(dark) CampusPalette.darkControl else CampusPalette.lightPanel
-    val outline=CampusPalette.outline(dark)
+    val outline=CampusPalette.divider(dark)
     val ink=CampusPalette.ink(dark)
     val muted=CampusPalette.muted(dark)
     var applyingTheme by remember { mutableStateOf(false) }
@@ -318,6 +318,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         !searching && hadSoftIme -> 0f
         else -> openProgress
     }.coerceIn(0f,1f)
+    val sharedSchoolHeader=hasSchool && motion.leg!=null &&
+        motion.from.plane==CampusPagePlane.Settings && motion.to.plane==CampusPagePlane.Settings &&
+        motion.from.settings?.lastOrNull() in setOf("学校","统一身份认证") &&
+        motion.to.settings?.lastOrNull() in setOf("学校","统一身份认证")
     Box(Modifier.fillMaxSize().background(bg)) {
         CampusMotionLayers(motion,sectionStack.toList(),motion.from.settings,motion.to.settings) { stack ->
         val pageSection=stack.last()
@@ -339,7 +343,14 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             else -> null
         }
         if(legalAsset!=null) {
-            LegalWebPage(legalAsset,dark,open,Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom))
+            LegalWebPage(
+                asset=legalAsset,
+                dark=dark,
+                open=open,
+                topInset=safeTop+80.dp,
+                bottomInset=safeBottom+28.dp,
+                modifier=Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=false)
+            )
         } else LazyColumn(
             Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
             state=pageListState,
@@ -366,9 +377,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                     } else if(!verifiedForSchool || schoolLoginSucceeded) {
-                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,loginDraft)
+                        SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,loginDraft,hideHeader=sharedSchoolHeader)
                     } else {
-                        SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,
+                        SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,hideHeader=sharedSchoolHeader,
                             onForget={vm.forgetSchoolIdentity()})
                     }
                     }
@@ -437,7 +448,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "学校" -> {
                     item(key="selected-school") {
-                        SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy)
+                        SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
                     }
                     item(key="school-identity") {
                         AccountCard(panel,outline) {
@@ -703,7 +714,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 Column(horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if(dark) CampusPalette.darkControl else Color(0xFFE8E8E8)),
+                        .background(CampusPalette.control(dark)),
                         contentAlignment=Alignment.Center) {
                         Icon(Icons.Default.Search,null,tint=ink,modifier=Modifier.size(27.dp))
                     }
@@ -780,6 +791,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         })
         }
+        }
+        if(sharedSchoolHeader) {
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top=safeTop+80.dp,start=16.dp,end=16.dp)) {
+                SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy)
+            }
         }
     }
     iconConfirmation?.let { option ->
