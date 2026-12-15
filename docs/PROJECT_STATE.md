@@ -1,3 +1,9 @@
+## 1.2.31 / 88
+
+Liquid Glass 回到 1.2.29 的效果，直接引用未修改的 Glasmio 0.1.6。版本与交付记录见 [#57](https://github.com/ChenDNDN/campora/issues/57)。
+
+---
+
 ## 1.2.30 / 87
 
 基于 e691722。底栏使用显式 Clear 材质和原分辨率背景，移除透镜额外柔化。构建补丁见 [Liquid Glass](LIQUID_GLASS.md)，验证记录见 [#55](https://github.com/ChenDNDN/campora/issues/55)。

@@ -2,9 +2,6 @@ package cn.campora.app
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.unit.dp
-import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
-import io.github.neoruaa.glasmio.ui.GlasmioTabBarOptics
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -49,19 +46,6 @@ class CampusPaletteTest {
         assertTrue(glassBarAppearance.usesBackdrop)
         assertTrue(glassBarAppearance.liquidGlassEnabled)
         assertFalse(glassBarAppearance.adaptiveColorScheme)
-    }
-
-    @Test fun clearTabOpticsKeepTheOriginalPixelsWithoutSofteningTheLens() {
-        assertEquals(NavigationGlassMaterial.Clear, glassBarOptics.material)
-        assertEquals(0.dp, glassBarOptics.blurRadius)
-        assertTrue(glassBarOptics.fullResolution)
-        assertFalse(glassBarOptics.blurIndicator)
-
-        // All other Glasmio callers keep their automatic profile.
-        val defaults = GlasmioTabBarOptics()
-        assertNull(defaults.material)
-        assertFalse(defaults.fullResolution)
-        assertTrue(defaults.blurIndicator)
     }
 
     @Test fun neutralSurfaceHierarchyRemainsOrdered() {

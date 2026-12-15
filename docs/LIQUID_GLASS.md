@@ -1,16 +1,6 @@
-## 1.2.30 当前实现
+## 1.2.31 当前实现
 
-1.2.29 已将扩散量归零，但 Glasmio 0.1.6 的 GlasmioNavigationBar 默认仍按普通导航材质绘制。当前版本在 Campora 的独立四标签底栏上显式传入 GlasmioTabBarOptics。
-
-- 玻璃本体采用 NavigationGlassMaterial.Clear，扩散量 0、主模糊半径 0dp。此组合使 Clear 填充半径和权重为零。背景采样比例从 0.5 调整为 1。保留内侧折射与边缘高光，使用轻微外阴影区分纯色页面。
-- 选中透镜直接使用原始采样，跳过单独的模糊层和降采样。预热和实际绘制传入相同参数，保留静止压暗矩阵、抬升、位移与前景。Android 12 / 12L 兼容路径使用半透明黑色选中区，无着色器折射。
-- 不改变 Glasmio 其他控件的默认参数。当前应用的 compactProgress 固定为 0，本次不涉及分离搜索和收缩变形路径。
-
-### 构建与维护
-
-`settings.gradle.kts` 从固定子模块 HEAD 导出编译所需源码和许可，在 `.gradle/glass/` 的独立目录中应用 `gradle/glasmio-clear-tabs.patch`，然后通过 composite build 编译。缓存键包含上游提交与补丁内容，不读取未提交的子模块改动。补丁不匹配时构建失败。无需修改上游工作树，无需额外联网。
-
-升级 Glasmio 前检查 GlassBottomBar.kt、GlassSurface.kt 和 NativeControlLens.kt 的接口与采样行为。构建后核对普通控件默认值、两种主题和原分辨率采样下的 GPU 帧时间。
+恢复 1.2.29 的源码和构建方式。两种外观保持 `glassDiffusion = 0f`，由 Glasmio 0.1.6 自带的导航材质和选中透镜处理背景。已移除 1.2.30 的光学参数覆盖及补丁。
 
 ---
 
