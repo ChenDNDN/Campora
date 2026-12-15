@@ -2,6 +2,7 @@ package cn.campora.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -111,14 +112,17 @@ internal object CampusHeaderGeometry {
     }
 }
 
-@Composable private fun FixedHeaderDisc(fill:Color,enabled:Boolean,label:String,onClick:()->Unit,
+@Composable private fun FixedHeaderDisc(fill:Color,borderColor:Color,elevated:Boolean,enabled:Boolean,label:String,onClick:()->Unit,
     modifier:Modifier=Modifier,content:@Composable ()->Unit) {
     val source=rememberCampusPressSource()
     val pressed by source.collectIsPressedAsState()
     val overlay=if(fill.luminance()<.45f) Color.White else Color.Black
     val input=if(enabled) Modifier.clickable(interactionSource=source,indication=null,role=Role.Button,onClick=onClick)
         .semantics { contentDescription=label } else Modifier
-    Box(modifier.size(CampusHeaderButtonSize).clip(CircleShape).background(fill)
+    Box(modifier.size(CampusHeaderButtonSize)
+        .then(if(elevated) Modifier.campusShadow(CampusElevation.Content,CampusHeaderButtonSize/2,strength=.85f) else Modifier)
+        .clip(CircleShape).background(fill)
+        .then(if(borderColor.alpha>0f) Modifier.border(.5.dp,borderColor,CircleShape) else Modifier)
         .background(overlay.copy(alpha=if(enabled && pressed) .12f else 0f)).then(input),
         contentAlignment=Alignment.Center) { content() }
 }
@@ -132,15 +136,19 @@ internal object CampusHeaderGeometry {
     val dark=LocalCampusDark.current
     fun fillFor(s:CampusHeaderScene)=when {
         s==CampusHeaderScene.Scanner && cameraVisible -> Color(0xFF303030)
-        dark -> CampusPalette.darkControl
-        s==CampusHeaderScene.SettingsRoot || s==CampusHeaderScene.SettingsAuth ||
-            s==CampusHeaderScene.SettingsDetail -> CampusPalette.lightPanel
-        else -> scheme.surfaceVariant
+        dark -> CampusPalette.darkCard
+        else -> CampusPalette.lightCard
+    }
+    fun borderFor(s:CampusHeaderScene)=when {
+        s==CampusHeaderScene.Scanner && cameraVisible -> Color.Transparent
+        else -> CampusPalette.cardBorder(dark)
     }
     fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface
     val source=motion.from.header
     val destination=motion.to.header
     val fill=androidx.compose.ui.graphics.lerp(fillFor(source),fillFor(destination),motion.fraction)
+    val discBorder=androidx.compose.ui.graphics.lerp(borderFor(source),borderFor(destination),motion.fraction)
+    val discElevated=!dark && !(scene==CampusHeaderScene.Scanner && cameraVisible)
     val ink=androidx.compose.ui.graphics.lerp(inkFor(source),inkFor(destination),motion.fraction)
     val right=scene.right
     val showRight=source.right!=null || destination.right!=null
@@ -169,7 +177,7 @@ internal object CampusHeaderGeometry {
         translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back) "返回" else "打开导航",onLeft,
+        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back) "返回" else "打开导航",onLeft,
             Modifier.align(Alignment.TopStart)) {
             HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{motion.value { if(it.header.back) 1f else 0f }},ink)
         }
@@ -180,7 +188,7 @@ internal object CampusHeaderGeometry {
                 HeaderRight.AuthInfo -> "认证错误码说明"
                 null -> ""
             }
-            FixedHeaderDisc(fill,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
+            FixedHeaderDisc(fill,discBorder,discElevated,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
                 (right==HeaderRight.Plus || settings!=null),label,{
                     when(right) {
                         HeaderRight.Plus -> quickMenu.state.targetState=!quickMenu.state.targetState

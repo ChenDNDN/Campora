@@ -3,6 +3,7 @@ package cn.campora.app
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -64,6 +65,14 @@ class CampusPaletteTest {
         assertTrue(CampusPalette.lightSelected.luminance()>=CampusPalette.lightControl.luminance())
         assertTrue((CampusPalette.darkMuted.luminance()+.05f)/(CampusPalette.darkCard.luminance()+.05f)>=4.5f)
         assertTrue((CampusPalette.lightCard.luminance()+.05f)/(CampusPalette.lightMuted.luminance()+.05f)>=4.5f)
+    }
+
+    @Test fun settingsCapsuleRestoresChatGptSmallAndLargeGeometry() {
+        assertEquals(54.dp, SettingsCapsule.smallHeight)
+        assertEquals(70.dp, SettingsCapsule.largeHeight)
+        assertEquals(27.dp, SettingsCapsule.corner)
+        assertEquals(SettingsCapsule.smallHeight, SettingsCapsule.rowHeight(false))
+        assertEquals(SettingsCapsule.largeHeight, SettingsCapsule.rowHeight(true))
     }
 
     @Test fun themeColorsXmlMatchesCampusPaletteTokens() {

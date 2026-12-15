@@ -148,7 +148,7 @@ import androidx.compose.ui.unit.sp
         if(letter!=null) Text(letter.toString(),fontSize=14.sp,color=muted,modifier=Modifier.padding(start=SettingsCapsule.horizontal))
         AccountCard(panel,outline) {
             schools.forEachIndexed { i,school ->
-                if(i>0) HorizontalDivider(Modifier.padding(horizontal=16.dp),color=outline)
+                if(i>0) SettingsCapsuleDivider()
                 SchoolListRow(school,ink,selected=selectedId==school.id,enabled=!busy,onClick={onSelect(school.id)})
             }
         }

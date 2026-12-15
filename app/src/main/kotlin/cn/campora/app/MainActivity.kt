@@ -53,6 +53,7 @@ import coil3.size.Size
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -719,15 +720,64 @@ private val LocalArchiveExit=staticCompositionLocalOf<()->Unit> { {} }
     }
 }
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().campusShadow(CampusElevation.Content,18.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content) }
-@Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
-    val mod=if(action!=null) Modifier.campusClickable(role=Role.Button,onClick=action) else Modifier
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(mod).padding(vertical=11.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,fontWeight=FontWeight.Medium,fontSize=16.sp); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) }
-        if(action!=null) Icon(Icons.Default.KeyboardArrowRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+    val dark=LocalCampusDark.current
+    val shape=RoundedCornerShape(24.dp)
+    val stroke=CampusPalette.cardBorder(dark)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(CampusPalette.card(dark))
+            .then(if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,shape) else Modifier)
+            .padding(16.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp),
+        content=content
+    )
+}
+@Composable private fun PanelDivider() {
+    HorizontalDivider(thickness=.5.dp,color=CampusPalette.divider(LocalCampusDark.current))
+}
+@Composable internal fun CampusPillChip(
+    selected:Boolean,
+    label:String,
+    enabled:Boolean=true,
+    onClick:()->Unit
+) {
+    val dark=LocalCampusDark.current
+    val shape=RoundedCornerShape(50)
+    val bg=if(selected) CampusPalette.accent(dark) else CampusPalette.card(dark)
+    val fg=if(selected) CampusPalette.onAccent(dark) else CampusPalette.ink(dark)
+    val stroke=if(selected) Color.Transparent else CampusPalette.cardBorder(dark)
+    Box(
+        Modifier.heightIn(min=36.dp).clip(shape).background(bg)
+            .then(if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,shape) else Modifier)
+            .campusClickable(enabled=enabled,role=Role.Tab,onClick=onClick)
+            .padding(horizontal=15.dp,vertical=8.dp),
+        contentAlignment=Alignment.Center
+    ) {
+        Text(label,fontSize=13.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,
+            color=if(enabled) fg else fg.copy(alpha=.45f),maxLines=1)
     }
 }
-@Composable private fun External(url:String, label:String="前往学校官方系统",open:(String)->Unit) { OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={open(url)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(50)) {Text(label)} }
+@Composable private fun Line(title:String,subtitle:String="",action:(()->Unit)?=null) {
+    val mod=if(action!=null) Modifier.campusClickable(role=Role.Button,onClick=action) else Modifier
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(mod).padding(vertical=11.dp,horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,fontWeight=FontWeight.Medium,fontSize=16.sp); if(subtitle.isNotBlank()) Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp) }
+        if(action!=null) Icon(Icons.Default.KeyboardArrowRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.65f),modifier=Modifier.size(20.dp))
+    }
+}
+@Composable private fun External(url:String, label:String="前往学校官方系统",open:(String)->Unit) {
+    val dark=LocalCampusDark.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min=46.dp).clip(RoundedCornerShape(50))
+            .background(CampusPalette.control(dark))
+            .campusClickable(role=Role.Button) { open(url) }
+            .padding(horizontal=18.dp,vertical=11.dp),
+        horizontalArrangement=Arrangement.Center,
+        verticalAlignment=Alignment.CenterVertically
+    ) {
+        Text(label,fontSize=14.sp,fontWeight=FontWeight.Medium,color=CampusPalette.ink(dark))
+        Spacer(Modifier.width(5.dp))
+        Text("↗",fontSize=15.sp,fontWeight=FontWeight.Medium,color=CampusPalette.muted(dark))
+    }
+}
 @Composable private fun CacheNotice(s:JSONObject?,route:String,open:(String)->Unit) { Panel {
     val live=s?.optBoolean("mobileLive")==true
     Text(if(live) "学校移动教务 · 已查询" else if(s==null) "尚未获取数据" else "离线备份 · 未认证",fontWeight=FontWeight.SemiBold)
@@ -766,33 +816,92 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         if(s==null) item { Heading("课程表"); CacheNotice(null,"schedule",open) }
         else {
             item {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-                    IconButton(onClick={week=activeWeek-1},enabled=activeWeek>1,interactionSource=rememberCampusPressSource()) {
-                        Icon(Icons.Default.KeyboardArrowLeft,"上一周")
-                    }
-                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text("第 ${activeWeek} 周",fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=20.sp)
-                        start?.let {
-                            val monday=AcademicLogic.courseDate(it,activeWeek,1)
-                            val sunday=monday.plusDays(6)
-                            Text("${monday.monthValue}/${monday.dayOfMonth} – ${sunday.monthValue}/${sunday.dayOfMonth}",
-                                fontSize=11.sp,lineHeight=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                val dark=LocalCampusDark.current
+                val cardFill=CampusPalette.card(dark)
+                val cardStroke=CampusPalette.cardBorder(dark)
+                val controlFill=CampusPalette.control(dark)
+                val ink=CampusPalette.ink(dark)
+                val muted=CampusPalette.muted(dark)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(8.dp)
+                ) {
+                    // Apple Calendar-style floating capsule week switcher
+                    Row(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50))
+                            .background(cardFill)
+                            .then(if(cardStroke.alpha>0f) Modifier.border(.5.dp,cardStroke,RoundedCornerShape(50)) else Modifier)
+                            .padding(horizontal=4.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .campusClickable(enabled=activeWeek>1,role=Role.Button) { week=activeWeek-1 },
+                            contentAlignment=Alignment.Center
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowLeft,"上一周",
+                                tint=if(activeWeek>1) ink else muted.copy(alpha=.35f),modifier=Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text("第 ${activeWeek} 周",fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=17.sp,color=ink,maxLines=1)
+                            start?.let {
+                                val monday=AcademicLogic.courseDate(it,activeWeek,1)
+                                val sunday=monday.plusDays(6)
+                                Text("${monday.monthValue}/${monday.dayOfMonth} – ${sunday.monthValue}/${sunday.dayOfMonth}",
+                                    fontSize=10.sp,lineHeight=12.sp,color=muted,maxLines=1)
+                            }
+                        }
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape)
+                                .campusClickable(enabled=activeWeek<total,role=Role.Button) { week=activeWeek+1 },
+                            contentAlignment=Alignment.Center
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowRight,"下一周",
+                                tint=if(activeWeek<total) ink else muted.copy(alpha=.35f),modifier=Modifier.size(20.dp))
                         }
                     }
-                    IconButton(onClick={week=activeWeek+1},enabled=activeWeek<total,interactionSource=rememberCampusPressSource()) {
-                        Icon(Icons.Default.KeyboardArrowRight,"下一周")
+                    // Segmented Week / Day capsule
+                    Row(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(50))
+                            .background(controlFill).padding(3.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ) {
+                        listOf(false to "周",true to "日").forEach { (isDay,lbl) ->
+                            val on=daily==isDay
+                            Box(
+                                Modifier.fillMaxHeight().clip(RoundedCornerShape(50))
+                                    .background(if(on) cardFill else Color.Transparent)
+                                    .campusClickable(role=Role.Tab) { daily=isDay }
+                                    .padding(horizontal=13.dp),
+                                contentAlignment=Alignment.Center
+                            ) {
+                                Text(lbl,fontSize=13.sp,fontWeight=if(on) FontWeight.SemiBold else FontWeight.Medium,
+                                    color=if(on) ink else muted)
+                            }
+                        }
                     }
-                    TextButton(onClick={daily=!daily},interactionSource=rememberCampusPressSource()) {
-                        Text(if(daily) "按周" else "按日")
+                    // Compact Today pill
+                    Box(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(50))
+                            .background(cardFill)
+                            .then(if(cardStroke.alpha>0f) Modifier.border(.5.dp,cardStroke,RoundedCornerShape(50)) else Modifier)
+                            .campusClickable(role=Role.Button) {
+                                start?.let { AcademicLogic.week(it,now.toLocalDate(),total) }?.let { week=it }
+                                day=now.dayOfWeek.value
+                            }.padding(horizontal=14.dp),
+                        contentAlignment=Alignment.Center
+                    ) {
+                        Text("今天",fontSize=13.sp,fontWeight=FontWeight.Medium,color=ink)
                     }
-                    TextButton(interactionSource=rememberCampusPressSource(),onClick={
-                        start?.let { AcademicLogic.week(it,now.toLocalDate(),total) }?.let { week=it }
-                        day=now.dayOfWeek.value
-                    }) { Text("今天") }
                 }
-                if(daily) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    weekdays.forEachIndexed { i,n -> FilterChip(selected=day==i+1,onClick={day=i+1},label={Text("周$n")},interactionSource=rememberCampusPressSource()) }
+                if(daily) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        weekdays.forEachIndexed { i,n ->
+                            CampusPillChip(selected=day==i+1,label="周$n") { day=i+1 }
+                        }
+                    }
                 }
             }
             item {
@@ -808,10 +917,9 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 }
 
 @Composable private fun AcademicTermPicker(terms:List<String>,selected:String,busy:Boolean,onSelect:(String)->Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         (listOf("")+terms.filter { it.isNotBlank() }.distinct()).forEach { term ->
-            FilterChip(selected=selected==term,onClick={onSelect(term)},enabled=!busy,
-                label={Text(term.ifBlank { "当前学期" })},interactionSource=rememberCampusPressSource())
+            CampusPillChip(selected=selected==term,label=term.ifBlank { "当前学期" },enabled=!busy) { onSelect(term) }
         }
     }
 }
@@ -849,18 +957,35 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 AcademicTermPicker(mobile.terms+terms.map { it.text("id") },selected,mobile.busy) { repo.query(MobileQuery.GRADES,it,campus) }
                 AcademicRefreshStatus(mobile,MobileQuery.GRADES) { repo.query(MobileQuery.GRADES,selected,campus) }
             } else if(terms.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    terms.forEach { t -> FilterChip(selected=t==report,onClick={offlineSelected=t.text("id")},label={Text(t.text("id"))},interactionSource=rememberCampusPressSource()) }
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    terms.forEach { t -> CampusPillChip(selected=t==report,label=t.text("id")) { offlineSelected=t.text("id") } }
                 }
             }
             CacheNotice(if(report==null) null else s,"grades",open)
-            report?.let { Text("学期 GPA："+it.text("gpa").ifBlank { "未提供" }) }
-            if(report==null) Text("尚未获取所选学期成绩",fontSize=13.sp)
+            report?.let {
+                Spacer(Modifier.height(6.dp))
+                Panel {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            Text("学期 GPA",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(it.text("id").ifBlank { "当前学期" },fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(it.text("gpa").ifBlank { "未提供" },fontSize=26.sp,fontWeight=FontWeight.SemiBold)
+                    }
+                }
+            }
+            if(report==null) Text("尚未获取所选学期成绩",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(report?.optJSONArray("items").objects()) { c -> Panel {
-            Text(c.text("name"),fontWeight=FontWeight.Medium)
-            Text("成绩 ${c.text("score")} · 学分 ${c.text("credit")} · 绩点 ${c.text("gpa")}")
-            Text(c.text("nature"),fontSize=13.sp)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(c.text("name"),fontSize=16.sp,fontWeight=FontWeight.Medium)
+                    Text("学分 ${c.text("credit")} · 绩点 ${c.text("gpa")}" +
+                        c.text("nature").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+                        fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(c.text("score"),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+            }
         } }
     }
 }
@@ -881,26 +1006,98 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
             }
             CacheNotice(s,route,open)
         }
-        if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label) ->
-                FilterChip(filter==id,{filter=id},{Text(label)},interactionSource=rememberCampusPressSource())
+                CampusPillChip(selected=filter==id,label=label) { filter=id }
             }
         } }
-        if(s!=null && rows.isEmpty()) item { Text("当前筛选没有记录") }
+        if(s!=null && rows.isEmpty()) item { Text("当前筛选没有记录",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         items(rows) { c -> Panel {
             if(route=="exams") {
-                Text(c.text("name"),fontWeight=FontWeight.Medium);Text(c.text("time"));Text(c.text("place"));Text(c.text("teacher"))
+                Text(c.text("name"),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+                Text(c.text("time"),fontSize=14.sp)
+                val placeTeacher=listOf(c.text("place"),c.text("teacher")).filter { it.isNotBlank() }.joinToString(" · ")
+                if(placeTeacher.isNotBlank()) Text(placeTeacher,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text(c.text("course"),fontSize=13.sp);Text(c.text("title"),fontWeight=FontWeight.Medium);Text("截止：${c.text("due")}")
-                Text(mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[c.text("status")]?:"状态未提供")
+                val dark=LocalCampusDark.current
+                val statusCode=c.text("status")
+                val statusLabel=mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[statusCode]?:"状态未提供"
+                val statusColor=when(statusCode) {
+                    "99","2" -> CampusDanger
+                    "0","1" -> if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+                    else -> CampusPalette.muted(dark)
+                }
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Text(c.text("course"),Modifier.weight(1f),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(statusColor.copy(alpha=if(dark) .18f else .12f))
+                        .padding(horizontal=10.dp,vertical=4.dp)) {
+                        Text(statusLabel,fontSize=12.sp,fontWeight=FontWeight.Medium,color=statusColor)
+                    }
+                }
+                Text(c.text("title"),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+                Text("截止：${c.text("due")}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 var show by remember { mutableStateOf(false) }
-                TextButton(interactionSource=rememberCampusPressSource(),onClick={show=!show}) { Text(if(show) "收起详情" else "查看详情") }
-                AnimatedVisibility(show) { SelectionContainer { Text(c.text("content").ifBlank { "备份中未提供文字详情" }) } }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(CampusPalette.control(dark))
+                        .campusClickable(role=Role.Button) { show=!show }
+                        .padding(horizontal=14.dp,vertical=7.dp),
+                    verticalAlignment=Alignment.CenterVertically
+                ) {
+                    Text(if(show) "收起详情" else "查看详情",fontSize=13.sp,fontWeight=FontWeight.Medium)
+                }
+                AnimatedVisibility(show) {
+                    SelectionContainer {
+                        Text(c.text("content").ifBlank { "备份中未提供文字详情" },fontSize=14.sp,lineHeight=21.sp,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         } }
     }
 }
-@Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) { val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}; var query by rememberSaveable { mutableStateOf("") }; val periods=s?.optJSONArray("periods").objects(); Page { item { Heading("空闲教室",campusName(campus)); CacheNotice(s,"rooms",open); s?.let{Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",color=MaterialTheme.colorScheme.error)}; OutlinedTextField(value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth()) }; periods.forEach { p -> val a=p.optJSONArray("rooms"); val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}; if(names.isNotEmpty()) { item { Text("${p.text("name")} ${p.text("time")}",fontWeight=FontWeight.SemiBold) }; items(names) { Line(it) } } } } }
+@Composable private fun Rooms(data:JSONObject,campus:String,open:(String)->Unit) {
+    val s=data.optJSONArray("classroomSnapshots").objects().find{it.text("campus")==campus}
+    var query by rememberSaveable { mutableStateOf("") }
+    val periods=s?.optJSONArray("periods").objects()
+    Page {
+        item {
+            Heading("空闲教室",campusName(campus))
+            Spacer(Modifier.height(8.dp))
+            CacheNotice(s,"rooms",open)
+            s?.let {
+                Spacer(Modifier.height(8.dp))
+                Text("查询日期 "+it.text("date")+if(it.optBoolean("mobileLive") && it.text("date")==today().toString()) " · 今日查询" else " · 历史参考",
+                    fontSize=13.sp,color=MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value=query,onValueChange={query=it},placeholder={Text("搜索教室")},singleLine=true,
+                shape=RoundedCornerShape(28.dp),modifier=Modifier.fillMaxWidth(),
+                colors=OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor=CampusPalette.card(LocalCampusDark.current),
+                    unfocusedContainerColor=CampusPalette.card(LocalCampusDark.current),
+                    focusedBorderColor=CampusPalette.outlineStrong(LocalCampusDark.current),
+                    unfocusedBorderColor=CampusPalette.outline(LocalCampusDark.current)
+                )
+            )
+        }
+        periods.forEach { p ->
+            val a=p.optJSONArray("rooms")
+            val names=if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.contains(query,true)}
+            if(names.isNotEmpty()) {
+                item {
+                    Panel {
+                        Text("${p.text("name")} ${p.text("time")}",fontSize=15.sp,fontWeight=FontWeight.SemiBold)
+                        names.forEachIndexed { idx,room ->
+                            if(idx>0) PanelDivider()
+                            Text(room,fontSize=15.sp,modifier=Modifier.padding(vertical=4.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable private fun CampusMap(ref:JSONObject,campus:String) {
     var viewing by rememberSaveable(campus) { mutableStateOf(false) }
     val asset=if(campus=="xitucheng") "school/bupt/map_xitucheng.jpg" else "school/bupt/map_shahe.png"
@@ -913,8 +1110,14 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                     .campusClickable(role=Role.Button) { viewing=true })
         }
-        items(ref.optJSONArray("places").objects().filter{it.text("campus")==campus}) {
-            Line(it.text("name"),it.text("description"))
+        val places=ref.optJSONArray("places").objects().filter{it.text("campus")==campus}
+        if(places.isNotEmpty()) item {
+            Panel {
+                places.forEachIndexed { idx,place ->
+                    if(idx>0) PanelDivider()
+                    Line(place.text("name"),place.text("description"))
+                }
+            }
         }
     }
     if(viewing) MapLightbox(asset,title) { viewing=false }
@@ -927,8 +1130,8 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         item {
             Heading("校际班车","2026 年秋季学期 · 后勤部 8 月 19 日通知")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected=!early,onClick={early=false},label={Text("9 月 7 日起")})
-                FilterChip(selected=early,onClick={early=true},label={Text("8 月 27 日至 9 月 4 日")})
+                CampusPillChip(selected=!early,label="9 月 7 日起") { early=false }
+                CampusPillChip(selected=early,label="8 月 27 日至 9 月 4 日") { early=true }
             }
         }
         // Keep the order and the seven columns of the two original notice tables.
@@ -1042,7 +1245,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 /** A common shape and shared icon/text guides for every group; no inset press dead zones. */
 @Composable private fun MyGroup(content:@Composable ColumnScope.()->Unit) {
     val dark=LocalCampusDark.current
-    val shape=RoundedCornerShape(24.dp)
+    val shape=RoundedCornerShape(SettingsCapsule.corner)
     val fill=CampusPalette.card(dark)
     val stroke=CampusPalette.cardBorder(dark)
     Column(Modifier.fillMaxWidth().clip(shape).background(fill)
@@ -1101,7 +1304,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         Panel {
             Text(group.title,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
             group.entries.forEachIndexed { index,entry ->
-                if(index>0) HorizontalDivider()
+                if(index>0) PanelDivider()
                 Line(entry.title,when {
                     entry.url!=null -> "学校官方网页"
                     context.provider.capabilities[entry.route]==ServiceKind.OFFLINE_BACKUP -> "离线备份记录"
@@ -1150,15 +1353,26 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 @Composable private fun BusinessCategory(group:BusinessGroup,go:(String)->Unit)=Page {
     item { Heading(group.title,"功能 / ${group.title}") }
     item { Panel { group.entries.forEachIndexed { i,d ->
-        if(i>0) HorizontalDivider()
+        if(i>0) PanelDivider()
         Line(d.title,if(d.url!=null) "官方网页 · 浏览器打开" else "",{go(d.route)})
     } } }
 }
 @Composable private fun Notices(ref:JSONObject,open:(String)->Unit)=Page {
-    item { Heading("校园通知","内置参考通知，不是实时通知列表"); External("http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154","打开官方通知",open) }
+    item {
+        Heading("校园通知","内置参考通知，不是实时通知列表")
+        Spacer(Modifier.height(10.dp))
+        External("http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154","打开官方通知",open)
+    }
     val notices=ref.optJSONArray("notices").objects()
-    if(notices.isEmpty()) item { Text("没有内置参考通知") }
-    items(notices) { n -> Line(n.text("title"),n.text("department")+" · "+n.text("date"),action={open(n.text("url"))}) }
+    if(notices.isEmpty()) item { Text("没有内置参考通知",color=MaterialTheme.colorScheme.onSurfaceVariant) }
+    else item {
+        Panel {
+            notices.forEachIndexed { idx,n ->
+                if(idx>0) PanelDivider()
+                Line(n.text("title"),n.text("department")+" · "+n.text("date"),action={open(n.text("url"))})
+            }
+        }
+    }
 }
 @Composable private fun Weather(data:JSONObject,campus:String) { val s=data.optJSONArray("weatherSnapshots").objects().find{it.text("campus")==campus}; Page { item { Heading("天气缓存",campusName(campus)); Panel { if(s==null) Text("备份未提供天气记录") else { Text("${s.text("temperature")} ℃",fontSize=32.sp); Text("湿度 ${s.text("humidity")}% · ${s.text("windText")}"); Text("观测时间：${s.text("observedAt")}") }; Text("仅展示历史备份，不提供实时天气。") } } } }
 @Composable private fun PersonalRecords(data:JSONObject,record:String)=Page {
