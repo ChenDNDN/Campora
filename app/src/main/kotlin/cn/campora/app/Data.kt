@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
+import androidx.datastore.core.DataMigration
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -24,7 +26,22 @@ import java.time.OffsetDateTime
 
 private const val CURRENT_BACKUP_APP_ID = "cn.campora.app"
 
-private val Context.settings by preferencesDataStore("campus_settings")
+/** Drop just the obsolete override, including an explicit false, on first settings read. */
+internal object GlassSettingsMigration : DataMigration<Preferences> {
+    private val obsoleteKey = booleanPreferencesKey("liquid_glass_reduce_transparency")
+
+    override suspend fun shouldMigrate(currentData: Preferences) = obsoleteKey in currentData
+
+    override suspend fun migrate(currentData: Preferences): Preferences =
+        currentData.toMutablePreferences().apply { remove(obsoleteKey) }.toPreferences()
+
+    override suspend fun cleanUp() = Unit
+}
+
+private val Context.settings by preferencesDataStore(
+    name = "campus_settings",
+    produceMigrations = { listOf(GlassSettingsMigration) }
+)
 private const val LIMIT = 2 * 1024 * 1024
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { getInt(it) }
@@ -99,12 +116,6 @@ class CampusRepository(private val context: Context) {
     internal suspend fun setDesignTheme(value:CampusDesignTheme) { context.settings.edit { it[stringPreferencesKey("tab_bar_style")]=value.id; it.remove(stringPreferencesKey("design_theme")); it.remove(stringPreferencesKey("navigation_style")) } }
     val haptics = context.settings.data.map { it[booleanPreferencesKey("haptics_enabled")] ?: true }
     suspend fun setHaptics(value:Boolean) { context.settings.edit { it[booleanPreferencesKey("haptics_enabled")] = value } }
-    internal val reduceTransparency = context.settings.data.map {
-        it[booleanPreferencesKey("liquid_glass_reduce_transparency")] ?: false
-    }
-    internal suspend fun setReduceTransparency(value:Boolean) {
-        context.settings.edit { it[booleanPreferencesKey("liquid_glass_reduce_transparency")]=value }
-    }
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
     suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
@@ -405,8 +416,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     val haptics = repo.haptics.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),true)
     fun haptics(value:Boolean) = run { repo.setHaptics(value) }
-    val reduceTransparency = repo.reduceTransparency.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),false)
-    fun reduceTransparency(value:Boolean) = run { repo.setReduceTransparency(value) }
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()

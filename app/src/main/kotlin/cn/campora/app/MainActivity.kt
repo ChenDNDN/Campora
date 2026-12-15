@@ -204,7 +204,6 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 @Composable private fun CampusTheme(
     mode:String,
     design:CampusDesignTheme,
-    reduceTransparency:Boolean,
     content:@Composable () -> Unit
 ) {
     val dark = mode == "dark" || mode == "system" && isSystemInDarkTheme()
@@ -249,8 +248,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     )
     CompositionLocalProvider(
         LocalCampusDesign provides design,
-        LocalCampusDark provides dark,
-        LocalCampusReduceTransparency provides reduceTransparency
+        LocalCampusDark provides dark
     ) {
         MaterialTheme(colorScheme=colors,shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(26.dp)),content=content)
     }
@@ -286,7 +284,6 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
     val hapticsEnabled by vm.haptics.collectAsStateWithLifecycle()
-    val reduceTransparencyEnabled by vm.reduceTransparency.collectAsStateWithLifecycle()
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
@@ -468,7 +465,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         goLatest(destination)
     }
     LaunchedEffect(message) { if(message.isNotBlank()) { snackbar.showSnackbar(message); vm.clearMessage() } }
-    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design,reduceTransparencyEnabled) {
+    CompositionLocalProvider(LocalCampusHaptics provides hapticsEnabled,LocalScrollMemory provides vm.pageScrollMemory) { CampusTheme(mode,design) {
         val menuProgress=drawerProgress
         val drawerVisible=drawerOpen || menuProgress>0f
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })

@@ -182,7 +182,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     }
     val savedTabStyle by vm.designTheme.collectAsStateWithLifecycle()
     val design=savedTabStyle ?: CampusDesignTheme.CLASSIC
-    val reduceTransparencyEnabled by vm.reduceTransparency.collectAsStateWithLifecycle()
     val dark=LocalCampusDark.current
     val bg=CampusPalette.background(dark)
     val panel=CampusPalette.panel(dark)
@@ -279,7 +278,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val groups=listOf(
         listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 减少透明度 背景折射 应用图标 桌面图标 App Icon"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
@@ -507,17 +506,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     vm.setDesignTheme(next,onSaved={applyingTheme=false},onFailure={applyingTheme=false})
                                 }
                             })
-                    }
-                    if(design==CampusDesignTheme.LIQUID_GLASS) item(key="general-glass-reduce-transparency") {
-                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
-                            .toggleable(value=reduceTransparencyEnabled,role=Role.Switch,
-                                interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
-                                onValueChange={vm.reduceTransparency(it)})
-                            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                            verticalAlignment=Alignment.CenterVertically) {
-                            Text("减少透明度",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                            CampusToggle(reduceTransparencyEnabled)
-                        }
                     }
                     item(key="general-icon") {
                         AccountCard(panel,outline) {

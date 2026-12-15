@@ -1,3 +1,12 @@
+# Campora 1.2.27 / 84
+
+2026-12-15 · chatgpt/liquid-glass-1.2.27 · 基于 main 7ef4ac9 · [#49 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/49)
+
+- Data.kt 仅迁移失效偏好。CampusDesignTheme.kt 中玻璃与前景共用亮度采样，底部柔化层独立于玻璃采样源。
+- 新增迁移与颜色测试，交由 CI 验证。真机检查深浅背景切换、长列表滑动、拖动回弹、扫码返回位置和旧版覆盖安装。
+
+---
+
 # Campora 1.2.26 / 83（中性极简配色）
 
 2026-12-15 | ChatGPT | chatgpt/neutral-minimal-palette-1.2.26 -> PR CI 通过后按保护规则合并
