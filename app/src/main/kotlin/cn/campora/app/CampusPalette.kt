@@ -4,20 +4,20 @@ import androidx.compose.ui.graphics.Color
 
 /** Campora's refined neutral palette: Apple/ChatGPT light gray canvas + elevated white cards, OLED carbon dark hierarchy. */
 internal object CampusPalette {
-    // Light appearance: soft #F5F5F7 canvas with crisp #FFFFFF floating cards
-    val lightBackground=Color(0xFFF5F5F7)
+    // Light appearance: classic iOS grouped #EFEFF4 canvas with crisp #FFFFFF floating cards
+    val lightBackground=Color(0xFFEFEFF4)
     val lightCard=Color.White
     val lightPanel=Color.White
-    val lightControl=Color(0xFFEBEBF0)
-    val lightSelected=Color(0xFFE5E5EA)
+    val lightControl=Color(0xFFE3E3E8)
+    val lightSelected=Color(0xFFDADAE0)
     val lightInk=Color(0xFF1C1C1E)
     val lightMuted=Color(0xFF6E6E73)
     val lightInactiveGlyph=Color(0xFF86868B)
-    val lightOutline=Color(0xFFE5E5EA)
-    val lightOutlineStrong=Color(0xFFC7C7CC)
+    val lightOutline=Color(0xFFDFDFE5)
+    val lightOutlineStrong=Color(0xFFC5C5CC)
     val lightAccent=Color(0xFF1C1C1E)
     val lightOnAccent=Color.White
-    val lightAccentContainer=Color(0xFFEBEBF0)
+    val lightAccentContainer=Color(0xFFE3E3E8)
     val lightOnAccentContainer=Color(0xFF1C1C1E)
 
     // Dark appearance: OLED carbon #0E0E10 canvas with clear stepped graphite surfaces

@@ -123,6 +123,16 @@ internal class CampusMotionController(initial:CampusMotionScene) {
             lastVelocity=velocity
         }
     }
+    private suspend fun settleActiveLeg(target:Float,initialVelocity:Float=lastVelocity) {
+        if(leg?.scannerFade==true) {
+            val remaining=PageMotion.scannerRemainingDurationMs(progress.value,target)
+            progress.animateTo(target,PageMotion.routeSpec(scanner=true,remainingFraction=remaining/PageMotion.scannerDurationMs.toFloat())) {
+                lastVelocity=velocity
+            }
+        } else {
+            springTo(target,initialVelocity)
+        }
+    }
 
     private suspend fun finish(target:CampusMotionScene) {
         settled=target
@@ -137,13 +147,13 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         val current=leg
         if(current!=null) {
             if(target==current.from) {
-                springTo(0f)
+                settleActiveLeg(0f)
                 if(generation==token) finish(target)
                 return
             }
             // A third destination waits for the in-flight pair to reach its
             // endpoint; do not discard visible layers mid-frame.
-            springTo(1f)
+            settleActiveLeg(1f)
             if(generation!=token) return
             finish(current.to)
         }
@@ -156,7 +166,7 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         progress.snapTo(0f)
         val next=CampusMotionLeg(settled,target)
         leg=next
-        progress.animateTo(1f,PageMotion.routeSpec(next.forward,next.scannerFade)) {
+        progress.animateTo(1f,PageMotion.routeSpec(scanner=next.scannerFade)) {
             lastVelocity=velocity
         }
         if(generation==token) finish(target)
@@ -177,7 +187,7 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         if(token!=generation) return
         val destination=leg?.to ?: return
         gesturing=false
-        springTo(1f,velocity)
+        settleActiveLeg(1f,velocity)
         if(token==generation) {
             finish(destination)
             commit()
@@ -187,7 +197,7 @@ internal class CampusMotionController(initial:CampusMotionScene) {
         if(token!=generation) return
         val source=leg?.from ?: return
         gesturing=false
-        springTo(0f,velocity)
+        settleActiveLeg(0f,velocity)
         if(token==generation) finish(source)
     }
 }

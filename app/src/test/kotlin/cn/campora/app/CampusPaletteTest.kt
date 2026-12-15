@@ -11,11 +11,11 @@ import org.w3c.dom.Element
 
 class CampusPaletteTest {
     @Test fun lightAndDarkPalettesRemainNeutral() {
-        assertEquals(Color(0xFFF5F5F7),CampusPalette.lightBackground)
+        assertEquals(Color(0xFFEFEFF4),CampusPalette.lightBackground)
         assertEquals(Color.White,CampusPalette.lightCard)
         assertEquals(Color.White,CampusPalette.lightPanel)
-        assertEquals(Color(0xFFEBEBF0),CampusPalette.lightControl)
-        assertEquals(Color(0xFFE5E5EA),CampusPalette.lightSelected)
+        assertEquals(Color(0xFFE3E3E8),CampusPalette.lightControl)
+        assertEquals(Color(0xFFDADAE0),CampusPalette.lightSelected)
         assertEquals(Color(0xFF1C1C1E),CampusPalette.lightAccent)
         assertEquals(Color(0xFF0E0E10),CampusPalette.darkBackground)
         assertEquals(Color(0xFF1C1C1E),CampusPalette.darkCard)

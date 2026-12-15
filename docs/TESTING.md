@@ -1,3 +1,10 @@
+## 1.2.35 验收
+
+- 自动化校验：`AppIconTest` 验证源码 7 域归档且 `res/ui` 未注册进 `res.directories`；`CampusMotionTest` 验证 50/50 对称淡入淡出、按钮/手势同源曲线与扫一扫 320ms 淡出；`CampusPaletteTest` 验证浅色 `#EFEFF4` 与 `theme_colors.xml` 1:1 一致；Release APK `aapt2` 实测维持 12 文件与 0 明文资源名。
+- 真机待验（未测试）：iQOO 13 覆盖安装 `1.2.35`，对比按钮返回与边缘手势返回（含扫一扫）、经典底栏切换即时高亮、浅色模式灰底白卡对比度，以及「学校」页与「关于」页最终排版。
+
+---
+
 ## 1.2.34 验收
 
 - 自动化校验：`AppIconTest` 验证 `src/main/res/` 仅含 6 个系统域（禁止 `ui` 域）、`src/main/icons/ui/` 含全部 30 个有效 `<vector>` XML 且 `CamporaUiVectors` 可直接实例化；`aapt2 dump resources` 实测 Release APK `res/` 精确缩减至 12 个文件（0 个 UI 控件 XML）。

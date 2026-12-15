@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 91
-        versionName = "1.2.34"
+        versionCode = 92
+        versionName = "1.2.35"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -225,7 +225,7 @@ abstract class GenerateUiVectorsTask : DefaultTask() {
         }
 
         val sb = StringBuilder().apply {
-            append("// Generated at build time from app/src/main/icons/ui/*.xml; never packaged into APK res/.\n")
+            append("// Generated at build time from app/src/main/res/ui/drawable/*.xml; never packaged into APK res/.\n")
             append("package cn.campora.app\n\n")
             append("import androidx.compose.ui.graphics.Color\n")
             append("import androidx.compose.ui.graphics.SolidColor\n")
@@ -285,7 +285,7 @@ androidComponents {
     onVariants { variant ->
         val taskName = "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}UiVectors"
         val provider = tasks.register<GenerateUiVectorsTask>(taskName) {
-            inputDir.set(layout.projectDirectory.dir("src/main/icons/ui"))
+            inputDir.set(layout.projectDirectory.dir("src/main/res/ui/drawable"))
         }
         variant.sources.kotlin?.addGeneratedSourceDirectory(
             provider,

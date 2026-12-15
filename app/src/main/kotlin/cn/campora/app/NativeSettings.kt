@@ -437,7 +437,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "学校" -> {
                     item(key="selected-school") {
-                        SchoolHorizontalIdentity(selectedSchool,ink,muted)
+                        SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy)
                     }
                     item(key="school-identity") {
                         AccountCard(panel,outline) {
@@ -589,7 +589,26 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     ),panel,outline,ink,muted)
                 }
                 "关于" -> {
-                    item {
+                    item(key="about-brand") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(top=12.dp,bottom=8.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally) {
+                            Icon(painterResource(R.drawable.brand_mark_mono),
+                                contentDescription="Campora 品牌标识",tint=ink,
+                                modifier=Modifier.size(82.dp))
+                            Spacer(Modifier.height(16.dp))
+                            Text("Campora",fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.SemiBold,
+                                color=ink,textAlign=TextAlign.Center)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Version "+BuildConfig.VERSION_NAME,fontSize=14.sp,color=muted,textAlign=TextAlign.Center)
+                            Spacer(Modifier.height(18.dp))
+                            Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Medium,
+                                color=ink,textAlign=TextAlign.Center)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Campora 是一款独立开发的校园助手，集学校身份认证、课程表、教务查询与校园服务于一体。支持多学校业务框架，按学校提供已接入的功能，让日常学习与校园生活更加便捷。",
+                                color=muted,fontSize=14.sp,lineHeight=22.sp,textAlign=TextAlign.Center)
+                        }
+                    }
+                    item(key="about-links") {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                             AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
                             HorizontalDivider(color=outline)
@@ -599,32 +618,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             HorizontalDivider(color=outline)
                             AboutMenuRow("开源许可",ink,muted) { openSection("开源许可") }
                         }
-                    }
-                    item {
-                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-                            AboutMenuRow("Campora Android 版",ink,muted,subtitle="Version "+BuildConfig.VERSION_NAME) {
-                                openSection("Campora Android 版")
-                            }
-                        }
-                    }
-                }
-                "Campora Android 版" -> item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=52.dp,bottom=28.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally) {
-                        Icon(painterResource(R.drawable.brand_mark_mono),
-                            contentDescription="Campora 品牌标识",tint=ink,
-                            modifier=Modifier.size(96.dp))
-                        Spacer(Modifier.height(22.dp))
-                        Text("Campora",fontSize=26.sp,lineHeight=32.sp,fontWeight=FontWeight.SemiBold,
-                            color=ink,textAlign=TextAlign.Center)
-                        Spacer(Modifier.height(7.dp))
-                        Text("Version "+BuildConfig.VERSION_NAME,fontSize=14.sp,color=muted,textAlign=TextAlign.Center)
-                        Spacer(Modifier.height(25.dp))
-                        Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.Medium,
-                            color=ink,textAlign=TextAlign.Center)
-                        Spacer(Modifier.height(10.dp))
-                        Text("Campora 是一款独立开发的校园助手，集学校身份认证、课程表、教务查询与校园服务于一体。支持多学校业务框架，按学校提供已接入的功能，让日常学习与校园生活更加便捷。",
-                            color=muted,fontSize=14.sp,lineHeight=23.sp,textAlign=TextAlign.Center)
                     }
                 }
             }
@@ -721,8 +714,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
-            if(pageSection!="Campora Android 版")
-                Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(horizontal=56.dp).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(horizontal=56.dp).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
         }
         if(schoolPicker) {
             val canConfirm=!schoolBusy && (pageSection=="切换学校" || CampusSchools.isSelected(schoolCandidate))
