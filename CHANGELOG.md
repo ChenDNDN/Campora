@@ -1,3 +1,15 @@
+# 1.2.33 / 90（高阶中性深浅色阶与 Liquid Glass 悬浮岛精修）
+
+- **深浅色画布与表面层级重构**：
+  - 浅色模式升级为 `#F5F5F7` 微灰画布 + `#FFFFFF` 纯白浮起卡片（`lightPanel` 与 `lightCard` 统一纯白，`lightControl` `#EBEBF0`、`lightSelected` `#E5E5EA`、`lightInk` `#1C1C1E`、`lightMuted` `#6E6E73`、`lightOutline` `#E5E5EA`），彻底消除纯白底纯白卡的扁平感；
+  - 深色模式升级为 `#0E0E10` OLED 极深碳黑画布 + 清晰阶梯灰卡（`darkCard` `#1C1C1E`、`darkPopup` `#262628`、`darkControl` `#2C2C2E`、`darkSelected` `#3A3A3C`、`darkInk` `#F5F5F7`、`darkMuted` `#98989D`），提升 OLED 对比度与玻璃高光通透感；
+  - `res/theme/values/theme_colors.xml` 与 `CampusPalette.kt` 同步更新并由单测验证 30 项令牌 1:1 一致及 WCAG AA 对比度。
+- **Liquid Glass 标签栏悬浮岛调校**：两侧水平留白收紧至 `24dp`、底部 `10dp`、最大宽度上限 `368dp`，呈现轻盈悬浮岛比例；扩散量微调至 `0.18f`（保留清澈折射与高光，同时提升密集文字滚过时的可读性）；保留系统清澈蓝（浅 `#007AFF` / 深 `#0A84FF`）作为透镜专属点睛色，未修改 `third_party/glasmio` 固定子模块。
+- **Release 资源名折叠混淆**：在保留 AGP 默认 AAPT2 路径缩短（保留 `.xml`/`.png` 扩展名确保系统解析）基础上，于签名阶段前新增 `aapt2 optimize --collapse-resource-names --deduplicate-entry-values` 与 `zipalign -P 16 -f 4`（16KB 页对齐），将 `resources.arsc` 内全部资源名折叠为 `0_resource_name_obfuscated`，提高解包与直接复用图标资源的门槛。
+- **验证状态**：本地与 CI 单元测试及 Lint 覆盖色阶、对比度与扩散参数；iQOO 13 深浅色观感与真机覆盖升级待实测。
+
+---
+
 # 1.2.32 / 89（资源架构 7 域单一真源与 Release 冗余资源裁剪）
 
 - **7 域资源架构与单一数据源**：`app/src/main/res/` 扩展为 `brand`、`launcher`、`notification`、`school`、`ui`、`theme`、`system` 7 域并严格绑定文件前缀；品牌 512×512 路径唯一抽入 `brand_paths.xml`，`ic_stat_campora.xml` 通过 `<group translateX/Y="128">` 直接复用同一路径；应用名、图标名与通知渠道文案收归各域 `*_strings.xml`；`theme_colors.xml` 与 `1.2.31` `CampusPalette` 30 项色板令牌强校验一致。

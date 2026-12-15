@@ -11,17 +11,17 @@ import org.w3c.dom.Element
 
 class CampusPaletteTest {
     @Test fun lightAndDarkPalettesRemainNeutral() {
-        assertEquals(Color.White,CampusPalette.lightBackground)
+        assertEquals(Color(0xFFF5F5F7),CampusPalette.lightBackground)
         assertEquals(Color.White,CampusPalette.lightCard)
-        assertEquals(Color(0xFFF3F3F3),CampusPalette.lightPanel)
-        assertEquals(Color(0xFFE8E8E8),CampusPalette.lightControl)
-        assertEquals(Color(0xFFF4F4F4),CampusPalette.lightSelected)
-        assertEquals(Color.Black,CampusPalette.lightAccent)
-        assertEquals(Color(0xFF181818),CampusPalette.darkBackground)
-        assertEquals(Color(0xFF242424),CampusPalette.darkCard)
-        assertEquals(Color(0xFF2C2C2C),CampusPalette.darkPopup)
-        assertEquals(Color(0xFF303030),CampusPalette.darkControl)
-        assertEquals(Color(0xFF3A3A3A),CampusPalette.darkSelected)
+        assertEquals(Color.White,CampusPalette.lightPanel)
+        assertEquals(Color(0xFFEBEBF0),CampusPalette.lightControl)
+        assertEquals(Color(0xFFE5E5EA),CampusPalette.lightSelected)
+        assertEquals(Color(0xFF1C1C1E),CampusPalette.lightAccent)
+        assertEquals(Color(0xFF0E0E10),CampusPalette.darkBackground)
+        assertEquals(Color(0xFF1C1C1E),CampusPalette.darkCard)
+        assertEquals(Color(0xFF262628),CampusPalette.darkPopup)
+        assertEquals(Color(0xFF2C2C2E),CampusPalette.darkControl)
+        assertEquals(Color(0xFF3A3A3C),CampusPalette.darkSelected)
         assertEquals(Color.White,CampusPalette.darkAccent)
         assertEquals(CampusPalette.darkSelected,CampusPalette.selected(CampusPalette.darkBackground))
         assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
@@ -36,28 +36,32 @@ class CampusPaletteTest {
         assertEquals(Color.White, dark.content)
         assertFalse(light.isDark)
         assertTrue(dark.isDark)
-        assertEquals(Color.Black, CampusPalette.accent(false))
+        assertEquals(Color(0xFF1C1C1E), CampusPalette.accent(false))
         assertEquals(Color.White, CampusPalette.accent(true))
-        assertEquals(Color(0xFFA8A8A8),CampusPalette.tabInk(true,false,true,CampusPalette.darkInk))
-        assertEquals(Color(0xFF66666B),CampusPalette.tabInk(false,false,true,Color.Black))
+        assertEquals(Color(0xFF98989D),CampusPalette.tabInk(true,false,true,CampusPalette.darkInk))
+        assertEquals(Color(0xFF86868B),CampusPalette.tabInk(false,false,true,CampusPalette.lightInk))
         assertEquals(CampusPalette.darkInk,CampusPalette.tabInk(true,true,true,CampusPalette.darkInk))
         assertEquals(CampusPalette.darkInk,CampusPalette.tabInk(true,true,false,CampusPalette.darkInk))
         assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
     }
 
-    @Test fun glassBarUsesClearDiffusionWithBackdropAndFixedPalette() {
-        assertEquals(0f, glassBarAppearance.resolvedGlassDiffusion, 0f)
+    @Test fun glassBarUsesSubtleClearFrostedDiffusionWithBackdropAndFixedPalette() {
+        assertEquals(0.18f, glassBarAppearance.resolvedGlassDiffusion, 1e-4f)
         assertTrue(glassBarAppearance.usesBackdrop)
         assertTrue(glassBarAppearance.liquidGlassEnabled)
         assertFalse(glassBarAppearance.adaptiveColorScheme)
     }
 
-    @Test fun neutralSurfaceHierarchyRemainsOrdered() {
+    @Test fun neutralSurfaceHierarchyRemainsOrderedAndAccessible() {
         assertTrue(CampusPalette.darkBackground.luminance()<CampusPalette.darkCard.luminance())
         assertTrue(CampusPalette.darkCard.luminance()<CampusPalette.darkPopup.luminance())
         assertTrue(CampusPalette.darkPopup.luminance()<CampusPalette.darkControl.luminance())
         assertTrue(CampusPalette.darkControl.luminance()<CampusPalette.darkSelected.luminance())
-        assertTrue(CampusPalette.lightBackground.luminance()>CampusPalette.lightPanel.luminance())
+        assertTrue(CampusPalette.lightCard.luminance()>CampusPalette.lightBackground.luminance())
+        assertTrue(CampusPalette.lightBackground.luminance()>CampusPalette.lightControl.luminance())
+        assertTrue(CampusPalette.lightControl.luminance()>CampusPalette.lightSelected.luminance())
+        assertTrue((CampusPalette.darkMuted.luminance()+.05f)/(CampusPalette.darkCard.luminance()+.05f)>=4.5f)
+        assertTrue((CampusPalette.lightCard.luminance()+.05f)/(CampusPalette.lightMuted.luminance()+.05f)>=4.5f)
     }
 
     @Test fun themeColorsXmlMatchesCampusPaletteTokens() {

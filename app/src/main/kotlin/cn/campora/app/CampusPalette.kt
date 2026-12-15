@@ -2,39 +2,39 @@ package cn.campora.app
 
 import androidx.compose.ui.graphics.Color
 
-/** Campora's restrained neutral palette: white, graphite, and grayscale interaction states. */
+/** Campora's refined neutral palette: Apple/ChatGPT light gray canvas + elevated white cards, OLED carbon dark hierarchy. */
 internal object CampusPalette {
-    // Light appearance
-    val lightBackground=Color.White
+    // Light appearance: soft #F5F5F7 canvas with crisp #FFFFFF floating cards
+    val lightBackground=Color(0xFFF5F5F7)
     val lightCard=Color.White
-    val lightPanel=Color(0xFFF3F3F3)
-    val lightControl=Color(0xFFE8E8E8)
-    val lightSelected=Color(0xFFF4F4F4)
-    val lightInk=Color(0xFF202020)
-    val lightMuted=Color(0xFF666666)
-    val lightInactiveGlyph=Color(0xFF66666B)
-    val lightOutline=Color(0xFFE0E0E0)
-    val lightOutlineStrong=Color(0xFFBDBDBD)
-    val lightAccent=Color.Black
+    val lightPanel=Color.White
+    val lightControl=Color(0xFFEBEBF0)
+    val lightSelected=Color(0xFFE5E5EA)
+    val lightInk=Color(0xFF1C1C1E)
+    val lightMuted=Color(0xFF6E6E73)
+    val lightInactiveGlyph=Color(0xFF86868B)
+    val lightOutline=Color(0xFFE5E5EA)
+    val lightOutlineStrong=Color(0xFFC7C7CC)
+    val lightAccent=Color(0xFF1C1C1E)
     val lightOnAccent=Color.White
-    val lightAccentContainer=Color(0xFFF4F4F4)
-    val lightOnAccentContainer=Color(0xFF202020)
+    val lightAccentContainer=Color(0xFFEBEBF0)
+    val lightOnAccentContainer=Color(0xFF1C1C1E)
 
-    // Dark appearance
-    val darkBackground=Color(0xFF181818)
-    val darkCard=Color(0xFF242424)
-    val darkPopup=Color(0xFF2C2C2C)
-    val darkControl=Color(0xFF303030)
-    val darkSelected=Color(0xFF3A3A3A)
-    val darkInk=Color(0xFFF2F2F2)
-    val darkMuted=Color(0xFFA8A8A8)
-    val darkInactiveGlyph=Color(0xFFBFBFBF)
-    val darkOutline=Color(0xFF363636)
-    val darkOutlineStrong=Color(0xFF626262)
+    // Dark appearance: OLED carbon #0E0E10 canvas with clear stepped graphite surfaces
+    val darkBackground=Color(0xFF0E0E10)
+    val darkCard=Color(0xFF1C1C1E)
+    val darkPopup=Color(0xFF262628)
+    val darkControl=Color(0xFF2C2C2E)
+    val darkSelected=Color(0xFF3A3A3C)
+    val darkInk=Color(0xFFF5F5F7)
+    val darkMuted=Color(0xFF98989D)
+    val darkInactiveGlyph=Color(0xFFAEAEB2)
+    val darkOutline=Color(0xFF2C2C2E)
+    val darkOutlineStrong=Color(0xFF48484A)
     val darkAccent=Color.White
-    val darkOnAccent=Color.Black
-    val darkAccentContainer=Color(0xFF3A3A3A)
-    val darkOnAccentContainer=Color(0xFFF2F2F2)
+    val darkOnAccent=Color(0xFF0E0E10)
+    val darkAccentContainer=Color(0xFF2C2C2E)
+    val darkOnAccentContainer=Color(0xFFF5F5F7)
 
     fun background(dark:Boolean)=if(dark) darkBackground else lightBackground
     fun card(dark:Boolean)=if(dark) darkCard else lightCard
@@ -50,14 +50,14 @@ internal object CampusPalette {
     fun accentContainer(dark:Boolean)=if(dark) darkAccentContainer else lightAccentContainer
     fun onAccentContainer(dark:Boolean)=if(dark) darkOnAccentContainer else lightOnAccentContainer
 
-    // Only the bottom glass lens uses blue. Daily tabs and classic navigation stay neutral.
+    // Only the bottom glass lens uses vivid system blue. Daily tabs and classic navigation stay neutral.
     fun glassNavigationAccent(dark:Boolean):Color =
         if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
 
     fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
         if(glass) {
-            if(selected) (if(dark) darkInk else Color.Black)
-            else if(dark) darkMuted else Color(0xFF66666B)
+            if(selected) (if(dark) darkInk else lightInk)
+            else if(dark) darkMuted else lightInactiveGlyph
         } else if(dark && !selected) darkInactiveGlyph else onSurface
 
     fun selected(background:Color)=if(background==darkBackground) darkSelected else lightSelected

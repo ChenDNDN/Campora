@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Canonical Campora 1.2.31+ neutral grayscale palette tokens; synced with CampusPalette.kt via unit test. -->
-    <color name="theme_light_background">#FFFFFFFF</color>
+    <!-- Canonical Campora 1.2.33+ neutral palette tokens; synced 1:1 with CampusPalette.kt via CampusPaletteTest. -->
+    <color name="theme_light_background">#FFF5F5F7</color>
     <color name="theme_light_card">#FFFFFFFF</color>
-    <color name="theme_light_panel">#FFF3F3F3</color>
-    <color name="theme_light_control">#FFE8E8E8</color>
-    <color name="theme_light_selected">#FFF4F4F4</color>
-    <color name="theme_light_ink">#FF202020</color>
-    <color name="theme_light_muted">#FF666666</color>
-    <color name="theme_light_inactive_glyph">#FF66666B</color>
-    <color name="theme_light_outline">#FFE0E0E0</color>
-    <color name="theme_light_outline_strong">#FFBDBDBD</color>
-    <color name="theme_light_accent">#FF000000</color>
+    <color name="theme_light_panel">#FFFFFFFF</color>
+    <color name="theme_light_control">#FFEBEBF0</color>
+    <color name="theme_light_selected">#FFE5E5EA</color>
+    <color name="theme_light_ink">#FF1C1C1E</color>
+    <color name="theme_light_muted">#FF6E6E73</color>
+    <color name="theme_light_inactive_glyph">#FF86868B</color>
+    <color name="theme_light_outline">#FFE5E5EA</color>
+    <color name="theme_light_outline_strong">#FFC7C7CC</color>
+    <color name="theme_light_accent">#FF1C1C1E</color>
     <color name="theme_light_on_accent">#FFFFFFFF</color>
-    <color name="theme_light_accent_container">#FFF4F4F4</color>
-    <color name="theme_light_on_accent_container">#FF202020</color>
+    <color name="theme_light_accent_container">#FFEBEBF0</color>
+    <color name="theme_light_on_accent_container">#FF1C1C1E</color>
     <color name="theme_light_glass_nav_accent">#FF007AFF</color>
 
-    <color name="theme_dark_background">#FF181818</color>
-    <color name="theme_dark_card">#FF242424</color>
-    <color name="theme_dark_popup">#FF2C2C2C</color>
-    <color name="theme_dark_control">#FF303030</color>
-    <color name="theme_dark_selected">#FF3A3A3A</color>
-    <color name="theme_dark_ink">#FFF2F2F2</color>
-    <color name="theme_dark_muted">#FFA8A8A8</color>
-    <color name="theme_dark_inactive_glyph">#FFBFBFBF</color>
-    <color name="theme_dark_outline">#FF363636</color>
-    <color name="theme_dark_outline_strong">#FF626262</color>
+    <color name="theme_dark_background">#FF0E0E10</color>
+    <color name="theme_dark_card">#FF1C1C1E</color>
+    <color name="theme_dark_popup">#FF262628</color>
+    <color name="theme_dark_control">#FF2C2C2E</color>
+    <color name="theme_dark_selected">#FF3A3A3C</color>
+    <color name="theme_dark_ink">#FFF5F5F7</color>
+    <color name="theme_dark_muted">#FF98989D</color>
+    <color name="theme_dark_inactive_glyph">#FFAEAEB2</color>
+    <color name="theme_dark_outline">#FF2C2C2E</color>
+    <color name="theme_dark_outline_strong">#FF48484A</color>
     <color name="theme_dark_accent">#FFFFFFFF</color>
-    <color name="theme_dark_on_accent">#FF000000</color>
-    <color name="theme_dark_accent_container">#FF3A3A3A</color>
-    <color name="theme_dark_on_accent_container">#FFF2F2F2</color>
+    <color name="theme_dark_on_accent">#FF0E0E10</color>
+    <color name="theme_dark_accent_container">#FF2C2C2E</color>
+    <color name="theme_dark_on_accent_container">#FFF5F5F7</color>
     <color name="theme_dark_glass_nav_accent">#FF0A84FF</color>
 </resources>

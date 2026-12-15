@@ -1,3 +1,11 @@
+## 1.2.33 当前视觉基线
+
+- **浅色中性层级**：画布 `#F5F5F7` + 纯白浮起卡片 `#FFFFFF`（`lightControl` `#EBEBF0`、`lightSelected` `#E5E5EA`、`lightInk` `#1C1C1E`、`lightMuted` `#6E6E73`、`lightOutline` `#E5E5EA`）。
+- **深色 OLED 碳黑层级**：画布 `#0E0E10` + 阶梯灰卡 `#1C1C1E` / 浮层 `#262628` / 控件 `#2C2C2E` / 选中 `#3A3A3C`（`darkInk` `#F5F5F7`、`darkMuted` `#98989D`）。
+- **Liquid Glass 悬浮岛底栏**：水平留白 `24dp`、垂直 `10dp`、最大宽度 `368dp`，`glassDiffusion = 0.18f`，透镜专属点睛色保持系统清澈蓝（浅 `#007AFF` / 深 `#0A84FF`），胶囊外无额外模糊带。详见 [标签栏实现](LIQUID_GLASS.md)。
+
+---
+
 ## 1.2.31 当前视觉基线
 
 恢复 1.2.29 的 Liquid Glass 底栏，保留原有柔化和选中区域、蓝色图文、深浅模式及两侧 12dp 留白。胶囊外仍无底部渐进模糊。
