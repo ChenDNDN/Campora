@@ -32,4 +32,4 @@ base64 -w0 campora-release.jks   # 写入 Secret CAMPUS_KEYSTORE_BASE64
 
 Debug APK 仅用于 CI。正式 APK 只从可信 main 固定签名发布，未配置签名或证书不一致时禁止上传。版本默认补丁 +1、versionCode +1。详细配置见 [docs/SIGNING.md](docs/SIGNING.md)。
 
-共享开发规范见 [AGENTS.md](AGENTS.md)，Claude 入口见 [CLAUDE.md](CLAUDE.md)，实时状态见 [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md)。
+共享开发规范见 [AGENTS.md](AGENTS.md)，实时状态见 [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md)。
