@@ -1,3 +1,10 @@
+## 1.2.34 验收
+
+- 自动化校验：`AppIconTest` 验证 `src/main/res/` 仅含 6 个系统域（禁止 `ui` 域）、`src/main/icons/ui/` 含全部 30 个有效 `<vector>` XML 且 `CamporaUiVectors` 可直接实例化；`aapt2 dump resources` 实测 Release APK `res/` 精确缩减至 12 个文件（0 个 UI 控件 XML）。
+- 真机待验（未测试）：iQOO 13 覆盖安装 `1.2.34`，核对设置页、底栏、首页与扫码器全部 30 个编译期生成的矢量图标渲染无误。
+
+---
+
 ## 1.2.33 验收
 
 - 自动化校验：`CampusPaletteTest` 覆盖 1.2.33 深浅色阶、亮度单调顺序、WCAG AA 对比度、`glassDiffusion = 0.18f` 及 `theme_colors.xml` 30 项令牌 1:1 一致；全量单测、阻塞式 `lintDebug` 与 Release 固定签名构建通过。

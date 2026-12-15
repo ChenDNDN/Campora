@@ -1,30 +1,28 @@
 package cn.campora.app
 
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 
 internal object SettingsGlyphs {
-    val account: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_account)
-    val identity: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_identity)
-    val vibration: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_vibration)
-    val appearance: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_appearance)
-    val campus: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_campus)
-    val shield: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_shield)
-    val academic: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_academic)
-    val clock: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_clock)
-    val location: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_location)
-    val homework: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_homework)
-    val classroom: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_classroom)
-    val map: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_map)
-    val bus: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_bus)
-    val exchange: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_exchange)
-    val database: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_database)
-    val info: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_info)
-    val download: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_download)
-    val upload: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_upload)
-    val report: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_report)
-    val help: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_help)
-    val terms: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_terms)
-    val code: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_settings_code)
+    val account: ImageVector get() = CamporaUiVectors.uiIcSettingsAccount
+    val identity: ImageVector get() = CamporaUiVectors.uiIcSettingsIdentity
+    val vibration: ImageVector get() = CamporaUiVectors.uiIcSettingsVibration
+    val appearance: ImageVector get() = CamporaUiVectors.uiIcSettingsAppearance
+    val campus: ImageVector get() = CamporaUiVectors.uiIcSettingsCampus
+    val shield: ImageVector get() = CamporaUiVectors.uiIcSettingsShield
+    val academic: ImageVector get() = CamporaUiVectors.uiIcSettingsAcademic
+    val clock: ImageVector get() = CamporaUiVectors.uiIcSettingsClock
+    val location: ImageVector get() = CamporaUiVectors.uiIcSettingsLocation
+    val homework: ImageVector get() = CamporaUiVectors.uiIcSettingsHomework
+    val classroom: ImageVector get() = CamporaUiVectors.uiIcSettingsClassroom
+    val map: ImageVector get() = CamporaUiVectors.uiIcSettingsMap
+    val bus: ImageVector get() = CamporaUiVectors.uiIcSettingsBus
+    val exchange: ImageVector get() = CamporaUiVectors.uiIcSettingsExchange
+    val database: ImageVector get() = CamporaUiVectors.uiIcSettingsDatabase
+    val info: ImageVector get() = CamporaUiVectors.uiIcSettingsInfo
+    val download: ImageVector get() = CamporaUiVectors.uiIcSettingsDownload
+    val upload: ImageVector get() = CamporaUiVectors.uiIcSettingsUpload
+    val report: ImageVector get() = CamporaUiVectors.uiIcSettingsReport
+    val help: ImageVector get() = CamporaUiVectors.uiIcSettingsHelp
+    val terms: ImageVector get() = CamporaUiVectors.uiIcSettingsTerms
+    val code: ImageVector get() = CamporaUiVectors.uiIcSettingsCode
 }

@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 90
-        versionName = "1.2.33"
+        versionCode = 91
+        versionName = "1.2.34"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
@@ -70,7 +70,6 @@ android {
                     "src/main/res/launcher",
                     "src/main/res/notification",
                     "src/main/res/school",
-                    "src/main/res/ui",
                     "src/main/res/theme",
                     "src/main/res/system"
                 )
@@ -150,4 +149,147 @@ tasks.register("scanRuntimeLicenses") {
 // Signing always executes against the current fixed key; never store signed APK outputs in the task cache.
 tasks.matching { it.name == "packageRelease" || it.name == "validateSigningRelease" }.configureEach {
     outputs.doNotCacheIf("Fixed release signing must be performed for this run") { true }
+}
+
+@CacheableTask
+abstract class GenerateUiVectorsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val dir = inputDir.get().asFile
+        val xmlFiles = dir.listFiles { f -> f.isFile && f.extension == "xml" }
+            ?.sortedBy { it.name }
+            .orEmpty()
+        require(xmlFiles.isNotEmpty()) { "No UI vector XML files found in ${dir.path}" }
+
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            isExpandEntityReferences = false
+        }
+        val builder = factory.newDocumentBuilder()
+
+        fun camelCase(stem: String): String = stem.split('_').mapIndexed { idx, part ->
+            if (idx == 0) part else part.replaceFirstChar { it.uppercaseChar() }
+        }.joinToString("")
+
+        fun parseDp(raw: String): String {
+            val value = raw.removeSuffix("dp").trim().toFloat()
+            return if (value % 1f == 0f) "${value.toInt()}.dp" else "${value}f.dp"
+        }
+
+        fun parseColor(raw: String): String {
+            val hex = raw.trim().removePrefix("#")
+            val full = if (hex.length == 6) "FF$hex" else hex
+            require(full.length == 8) { "Unsupported vector color: $raw" }
+            return "SolidColor(Color(0x${full.uppercase()}))"
+        }
+
+        fun emitPathCommands(pathData: String, out: StringBuilder) {
+            val tokens = Regex("[MLHVQCZmlhvqcz]|[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
+                .findAll(pathData).map { it.value }.toList()
+            var i = 0
+            var cmd = ""
+            fun nextFloat(): String = "${tokens[i++].toFloat()}f"
+            while (i < tokens.size) {
+                val t = tokens[i]
+                if (t.length == 1 && t[0].isLetter()) {
+                    cmd = t
+                    i++
+                    if (cmd == "Z" || cmd == "z") {
+                        out.append("                close()\n")
+                        continue
+                    }
+                }
+                when (cmd) {
+                    "M" -> { out.append("                moveTo(${nextFloat()}, ${nextFloat()})\n"); cmd = "L" }
+                    "m" -> { out.append("                moveToRelative(${nextFloat()}, ${nextFloat()})\n"); cmd = "l" }
+                    "L" -> out.append("                lineTo(${nextFloat()}, ${nextFloat()})\n")
+                    "l" -> out.append("                lineToRelative(${nextFloat()}, ${nextFloat()})\n")
+                    "H" -> out.append("                horizontalLineTo(${nextFloat()})\n")
+                    "h" -> out.append("                horizontalLineToRelative(${nextFloat()})\n")
+                    "V" -> out.append("                verticalLineTo(${nextFloat()})\n")
+                    "v" -> out.append("                verticalLineToRelative(${nextFloat()})\n")
+                    "Q" -> out.append("                quadTo(${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()})\n")
+                    "q" -> out.append("                quadToRelative(${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()})\n")
+                    "C" -> out.append("                curveTo(${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()})\n")
+                    "c" -> out.append("                curveToRelative(${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()}, ${nextFloat()})\n")
+                    else -> error("Unsupported SVG path command '$cmd' in $pathData")
+                }
+            }
+        }
+
+        val sb = StringBuilder().apply {
+            append("// Generated at build time from app/src/main/icons/ui/*.xml; never packaged into APK res/.\n")
+            append("package cn.campora.app\n\n")
+            append("import androidx.compose.ui.graphics.Color\n")
+            append("import androidx.compose.ui.graphics.SolidColor\n")
+            append("import androidx.compose.ui.graphics.StrokeCap\n")
+            append("import androidx.compose.ui.graphics.StrokeJoin\n")
+            append("import androidx.compose.ui.graphics.vector.ImageVector\n")
+            append("import androidx.compose.ui.graphics.vector.path\n")
+            append("import androidx.compose.ui.unit.dp\n\n")
+            append("internal object CamporaUiVectors {\n")
+        }
+
+        for (file in xmlFiles) {
+            val root = builder.parse(file).documentElement
+            require(root.tagName == "vector") { "Expected <vector> root in ${file.name}" }
+            val propName = camelCase(file.nameWithoutExtension)
+            val widthDp = parseDp(root.getAttribute("android:width"))
+            val heightDp = parseDp(root.getAttribute("android:height"))
+            val vw = "${root.getAttribute("android:viewportWidth").toFloat()}f"
+            val vh = "${root.getAttribute("android:viewportHeight").toFloat()}f"
+
+            sb.append("    val $propName: ImageVector by lazy {\n")
+            sb.append("        ImageVector.Builder(\"$propName\", $widthDp, $heightDp, $vw, $vh).apply {\n")
+            val paths = root.getElementsByTagName("path")
+            for (pIdx in 0 until paths.length) {
+                val p = paths.item(pIdx) as org.w3c.dom.Element
+                val args = mutableListOf<String>()
+                val fill = p.getAttribute("android:fillColor")
+                if (fill.isNotBlank()) args.add("fill = ${parseColor(fill)}")
+                val stroke = p.getAttribute("android:strokeColor")
+                if (stroke.isNotBlank()) args.add("stroke = ${parseColor(stroke)}")
+                val strokeWidth = p.getAttribute("android:strokeWidth")
+                if (strokeWidth.isNotBlank()) args.add("strokeLineWidth = ${strokeWidth.toFloat()}f")
+                when (p.getAttribute("android:strokeLineCap")) {
+                    "round" -> args.add("strokeLineCap = StrokeCap.Round")
+                    "square" -> args.add("strokeLineCap = StrokeCap.Square")
+                }
+                when (p.getAttribute("android:strokeLineJoin")) {
+                    "round" -> args.add("strokeLineJoin = StrokeJoin.Round")
+                    "bevel" -> args.add("strokeLineJoin = StrokeJoin.Bevel")
+                }
+                sb.append("            path(${args.joinToString(", ")}) {\n")
+                emitPathCommands(p.getAttribute("android:pathData"), sb)
+                sb.append("            }\n")
+            }
+            sb.append("        }.build()\n")
+            sb.append("    }\n")
+        }
+
+        sb.append("}\n")
+        val targetFile = outputDir.get().asFile.resolve("cn/campora/app/CamporaUiVectors.kt")
+        targetFile.parentFile.mkdirs()
+        targetFile.writeText(sb.toString(), Charsets.UTF_8)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val taskName = "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}UiVectors"
+        val provider = tasks.register<GenerateUiVectorsTask>(taskName) {
+            inputDir.set(layout.projectDirectory.dir("src/main/icons/ui"))
+        }
+        variant.sources.kotlin?.addGeneratedSourceDirectory(
+            provider,
+            GenerateUiVectorsTask::outputDir
+        )
+    }
 }

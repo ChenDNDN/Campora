@@ -1,3 +1,9 @@
+## 1.2.34 / 91
+
+基于 main edfa9d3。将 30 个自研 UI 控件矢量 XML 从 `res/ui/` 迁出至 `app/src/main/icons/ui/`，改由 Gradle 缓存任务 `GenerateUiVectorsTask` 在编译期生成 `CamporaUiVectors` 编入 DEX，彻底消除 APK `res/` 中的控件图标 XML 预览（Release APK `res/` 缩减至 12 个系统必需文件，并继续执行 AAPT2 资源名折叠混淆）。详见 [RESOURCES.md](RESOURCES.md)。
+
+---
+
 ## 1.2.33 / 90
 
 基于 main ece0f2b。升级深浅色中性色阶（浅色 `#F5F5F7` 画布 + `#FFFFFF` 浮起卡片；深色 `#0E0E10` OLED 碳黑画布 + `#1C1C1E/#262628/#2C2C2E/#3A3A3C` 层级），并将 Liquid Glass 底栏调校为 `24dp` 留白 / `368dp` 上限悬浮岛与 `0.18f` 微清透扩散。

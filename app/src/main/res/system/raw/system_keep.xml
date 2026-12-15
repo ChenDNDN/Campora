@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Resource shrinker rules for Release builds; consumed by AGP/R8 and never packaged into the APK. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/brand_*,@drawable/launcher_*,@mipmap/ic_launcher*,@drawable/ic_stat_*,@drawable/school_*,@drawable/ui_ic_*,@string/brand_path_*,@xml/system_qq_file_paths"
+    tools:keep="@drawable/brand_*,@drawable/launcher_*,@mipmap/ic_launcher*,@drawable/ic_stat_*,@drawable/school_*,@string/brand_path_*,@xml/system_qq_file_paths"
     tools:discard="@drawable/glasmio_tapback_*,@drawable/glasmio_listening_*,@drawable/glasmio_adaptive_audio,@drawable/abc_vector_test,@drawable/ic_call_*,@drawable/notification_*,@drawable/notify_panel_*,@layout/notification_*,@layout/custom_dialog,@layout/ime_*_split_test_activity,@layout/browser_actions_*,@layout/zxing_*,@raw/zxing_beep,@xml/image_share_filepaths,@color/vector_tint_*" />

@@ -27,15 +27,16 @@ class AppIconTest {
         }
     }
 
-    @Test fun resourceTreeFollowsSevenDomainsAndPrefixes() {
+    @Test fun resourceTreeFollowsSixSystemDomainsAndCompileTimeUiIcons() {
         val resRoot = File("src/main/res")
-        val expectedDomains = setOf("brand", "launcher", "notification", "school", "ui", "theme", "system")
+        val expectedDomains = setOf("brand", "launcher", "notification", "school", "theme", "system")
         val actualEntries = resRoot.listFiles()?.map { it.name }?.toSet().orEmpty()
         assertEquals(expectedDomains, actualEntries)
+        assertFalse("UI control icons must not be placed in res/", actualEntries.contains("ui"))
         assertTrue(resRoot.listFiles()?.all { it.isDirectory } == true)
 
         fun assertPrefixes(dirPath: String, vararg prefixes: String): List<File> {
-            val dir = File("src/main/res/$dirPath")
+            val dir = File("src/main/$dirPath")
             assertTrue("Missing $dirPath", dir.isDirectory)
             val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
             assertTrue("Empty $dirPath", files.isNotEmpty())
@@ -47,27 +48,36 @@ class AppIconTest {
             }
             return files
         }
-        assertPrefixes("brand/drawable", "brand_")
-        assertPrefixes("brand/values", "brand_")
-        assertPrefixes("launcher/drawable", "launcher_")
-        assertPrefixes("launcher/mipmap-anydpi-v26", "ic_launcher")
-        assertPrefixes("launcher/values", "launcher_")
-        assertPrefixes("notification/drawable", "ic_stat_", "notif_")
-        assertPrefixes("notification/values", "notif_")
-        assertPrefixes("school/drawable", "school_")
-        assertPrefixes("school/drawable-nodpi", "school_")
-        val uiVectors = assertPrefixes("ui/drawable", "ui_ic_")
+        assertPrefixes("res/brand/drawable", "brand_")
+        assertPrefixes("res/brand/values", "brand_")
+        assertPrefixes("res/launcher/drawable", "launcher_")
+        assertPrefixes("res/launcher/mipmap-anydpi-v26", "ic_launcher")
+        assertPrefixes("res/launcher/values", "launcher_")
+        assertPrefixes("res/notification/drawable", "ic_stat_", "notif_")
+        assertPrefixes("res/notification/values", "notif_")
+        assertPrefixes("res/school/drawable", "school_")
+        assertPrefixes("res/school/drawable-nodpi", "school_")
+        assertPrefixes("res/theme/values", "theme_")
+        assertPrefixes("res/theme/values-night", "theme_")
+        assertPrefixes("res/system/raw", "system_")
+        assertPrefixes("res/system/xml", "system_")
+
+        // All 30 UI control vector XMLs live outside res/ and compile into CamporaUiVectors bytecode.
+        val uiVectors = assertPrefixes("icons/ui", "ui_ic_")
         assertEquals(30, uiVectors.size)
         uiVectors.forEach { file ->
-            val root = xml("res/ui/drawable/${file.name}")
+            val root = xml("icons/ui/${file.name}")
             assertEquals("vector", root.tagName)
             assertEquals("24", root.getAttribute("android:viewportWidth"))
             assertEquals("24", root.getAttribute("android:viewportHeight"))
         }
-        assertPrefixes("theme/values", "theme_")
-        assertPrefixes("theme/values-night", "theme_")
-        assertPrefixes("system/raw", "system_")
-        assertPrefixes("system/xml", "system_")
+        assertNotNull(ClassicTabVectors.get("home"))
+        assertNotNull(ClassicTabVectors.get("schedule"))
+        assertNotNull(ClassicTabVectors.get("services"))
+        assertNotNull(ClassicTabVectors.get("my"))
+        assertNotNull(SettingsGlyphs.account)
+        assertNotNull(ScannerGlyphs.image)
+        assertNotNull(scanGlyph)
 
         val assetsRoot = File("src/main/assets")
         assertEquals(setOf("legal", "school"), assetsRoot.listFiles()?.map { it.name }?.toSet())

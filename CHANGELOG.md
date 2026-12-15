@@ -1,3 +1,11 @@
+# 1.2.34 / 91（30 个 UI 控件图标迁出 APK `res/` 改为编译期代码生成）
+
+- **编译期 UI 矢量生成（隐藏 APK `res/` 控件 XML 预览）**：将 30 个应用自研 UI 控件图标（`ui_ic_tab_*` 4、`ui_ic_scan_*` 4、`ui_ic_settings_*` 22）从 `app/src/main/res/ui/drawable/` 迁至不参与 Android `res` 打包的 `app/src/main/icons/ui/`，通过 `app/build.gradle.kts` 内置缓存任务 `GenerateUiVectorsTask` 在编译期自动生成 `CamporaUiVectors.kt`（原生 Compose `ImageVector.Builder` 字节码）。
+- **源码便利与 APK 保护兼得**：源码中依旧按单文件标准 `<vector>` XML 管理、可直接在 IDE 预览修改；打包后的 Release APK `res/` 彻底清除全部 30 个 UI 控件 XML，仅剩 12 个 Android 系统/校徽/FileProvider 必需文件，且继续执行 AAPT2 路径缩短、资源名折叠混淆与 16KB 对齐。
+- **验证状态**：本地与 CI 单元测试验证 6 域 `res/`（禁止 `ui` 域）、30 个 `icons/ui/` XML 与生成后的 `CamporaUiVectors` 实例化；真机 UI 与覆盖安装待 iQOO 13 实测。
+
+---
+
 # 1.2.33 / 90（高阶中性深浅色阶与 Liquid Glass 悬浮岛精修）
 
 - **深浅色画布与表面层级重构**：

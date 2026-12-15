@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.window.Popup
@@ -170,8 +169,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
     }
 }
 
-internal val scanGlyph:ImageVector
-    @Composable get() = ImageVector.vectorResource(R.drawable.ui_ic_scan_frame)
+internal val scanGlyph:ImageVector get() = CamporaUiVectors.uiIcScanFrame
 private val LocalOverflowInteractive=staticCompositionLocalOf { true }
 
 /** Both menus open below the trigger. Shadow margins do not
