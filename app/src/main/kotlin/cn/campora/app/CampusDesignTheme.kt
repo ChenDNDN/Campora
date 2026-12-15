@@ -11,7 +11,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import io.github.neoruaa.glasmio.core.GlassAppearance
-import io.github.neoruaa.glasmio.core.LocalGlassAppearance
 import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.defaultGlassColors
@@ -50,7 +49,7 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
             isDark=dark,
             colorScheme=glasmioColorScheme(isDark=dark,accent=glassAccent),
             colors=defaultGlassColors(isDark=dark,accent=glassAccent),
-            appearance=GlassAppearance(adaptiveColorScheme=true, glassDiffusion=0.42f)
+            appearance=glassBarAppearance
         ) {
             GlasmioBackdropHost(modifier=modifier,sampledContent={
                 MaterialTheme(colorScheme=colors,shapes=shapes,typography=typography) {
@@ -63,11 +62,11 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     }
 }
 
-// Use the app's appearance for both the glass body and foreground. The lens
-// still samples the page directly, including while dragging across the tabs.
-internal fun glassBarAppearance(dark: Boolean) = GlassAppearance(
+// The Clear end of Glasmio's diffusion range is shared by light and dark tabs.
+// Keep the real backdrop and moving lens; only the foreground palette varies by mode.
+internal val glassBarAppearance = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = if (dark) .50f else .20f
+    glassDiffusion = 0f
 )
 
 internal fun glassBarColors(dark: Boolean) =
@@ -94,7 +93,6 @@ internal fun glassBarColors(dark: Boolean) =
     } }
     val dark = LocalCampusDark.current
     val navigationColors = remember(dark) { glassBarColors(dark) }
-    val appearance = remember(dark) { glassBarAppearance(dark) }
     // No full-width backdrop or fade. Keep the capsule anchored when the scanner hides the bars.
     Box(
         Modifier.fillMaxWidth()
@@ -106,7 +104,6 @@ internal fun glassBarColors(dark: Boolean) =
     ) {
         CompositionLocalProvider(
             LocalCampusHaptics provides false,
-            LocalGlassAppearance provides appearance,
             LocalGlassColors provides navigationColors
         ) {
             GlasmioIconProvider(resolver = resolver) {

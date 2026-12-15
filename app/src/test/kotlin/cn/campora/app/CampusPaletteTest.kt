@@ -41,15 +41,11 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
     }
 
-    @Test fun barKeepsRealBackdropButFollowsAppAppearance() {
-        val light = glassBarAppearance(false)
-        val dark = glassBarAppearance(true)
-        for (appearance in listOf(light, dark)) {
-            assertTrue(appearance.usesBackdrop)
-            assertTrue(appearance.liquidGlassEnabled)
-            assertFalse(appearance.adaptiveColorScheme)
-        }
-        assertTrue(light.resolvedGlassDiffusion < dark.resolvedGlassDiffusion)
+    @Test fun glassBarUsesClearDiffusionWithBackdropAndFixedPalette() {
+        assertEquals(0f, glassBarAppearance.resolvedGlassDiffusion, 0f)
+        assertTrue(glassBarAppearance.usesBackdrop)
+        assertTrue(glassBarAppearance.liquidGlassEnabled)
+        assertFalse(glassBarAppearance.adaptiveColorScheme)
     }
 
     @Test fun neutralSurfaceHierarchyRemainsOrdered() {

@@ -1,3 +1,11 @@
+# Campora 1.2.29 / 86
+
+chatgpt/clear-glass-1.2.29 · 基于 main 0a99db9 · [#53 跟踪提交、PR 与 Actions](https://github.com/ChenDNDN/campora/issues/53)
+
+CampusDesignTheme.kt 统一采用 Clear 扩散端点。CampusPaletteTest 验证扩散量、采样和固定前景色。提交时 CI 与真机验证待完成。
+
+---
+
 # Campora 1.2.28 / 85
 
 chatgpt/glass-tab-style-1.2.28 · 基于 main 831e3af · [#51 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/51)
