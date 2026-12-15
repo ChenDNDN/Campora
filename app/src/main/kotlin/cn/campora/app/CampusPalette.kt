@@ -50,13 +50,9 @@ internal object CampusPalette {
     fun accentContainer(dark:Boolean)=if(dark) darkAccentContainer else lightAccentContainer
     fun onAccentContainer(dark:Boolean)=if(dark) darkOnAccentContainer else lightOnAccentContainer
 
-    // Selected glass content remains monochrome; the glass surface itself is not tinted.
-    fun glassNavigationAccent(dark:Boolean):Color=if(dark) Color.White else Color.Black
-
-    // More contrast than a fixed muted gray over text moving beneath the glass.
-    fun glassTabContent(darkFraction:Float):Color = androidx.compose.ui.graphics.lerp(
-        Color(0xFF383838), Color(0xFFDEDEDE), darkFraction.coerceIn(0f,1f)
-    )
+    // Only the bottom glass lens uses blue. Daily tabs and classic navigation stay neutral.
+    fun glassNavigationAccent(dark:Boolean):Color =
+        if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
 
     fun tabInk(dark:Boolean,selected:Boolean,glass:Boolean,onSurface:Color):Color =
         if(glass) {

@@ -23,9 +23,17 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
     }
 
-    @Test fun glassNavigationAccentAndSelectedContentStayMonochrome() {
-        assertEquals(Color.White,CampusPalette.glassNavigationAccent(true))
-        assertEquals(Color.Black,CampusPalette.glassNavigationAccent(false))
+    @Test fun onlyGlassBottomNavigationUsesBlue() {
+        val light = glassBarColors(false)
+        val dark = glassBarColors(true)
+        assertEquals(Color(0xFF007AFF), light.accent)
+        assertEquals(Color(0xFF0A84FF), dark.accent)
+        assertEquals(Color.Black, light.content)
+        assertEquals(Color.White, dark.content)
+        assertFalse(light.isDark)
+        assertTrue(dark.isDark)
+        assertEquals(Color.Black, CampusPalette.accent(false))
+        assertEquals(Color.White, CampusPalette.accent(true))
         assertEquals(Color(0xFFA8A8A8),CampusPalette.tabInk(true,false,true,CampusPalette.darkInk))
         assertEquals(Color(0xFF66666B),CampusPalette.tabInk(false,false,true,Color.Black))
         assertEquals(CampusPalette.darkInk,CampusPalette.tabInk(true,true,true,CampusPalette.darkInk))
@@ -33,22 +41,15 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.darkInactiveGlyph,CampusPalette.tabInk(true,false,false,CampusPalette.darkInk))
     }
 
-    @Test fun glassTabInkFollowsMaterialWithoutAddingHue() {
-        val light = CampusPalette.glassTabContent(0f)
-        val dark = CampusPalette.glassTabContent(1f)
-        assertEquals(light, CampusPalette.glassTabContent(-.1f))
-        assertEquals(dark, CampusPalette.glassTabContent(1.1f))
-        assertTrue(light.luminance() < CampusPalette.lightInactiveGlyph.luminance())
-        assertTrue(dark.luminance() > CampusPalette.darkInactiveGlyph.luminance())
-        var previous = -1f
-        for (step in 0..10) {
-            val ink = CampusPalette.glassTabContent(step / 10f)
-            assertEquals(1f, ink.alpha, 0f)
-            assertEquals(ink.red, ink.green, .005f)
-            assertEquals(ink.green, ink.blue, .005f)
-            assertTrue(ink.luminance() > previous)
-            previous = ink.luminance()
+    @Test fun barKeepsRealBackdropButFollowsAppAppearance() {
+        val light = glassBarAppearance(false)
+        val dark = glassBarAppearance(true)
+        for (appearance in listOf(light, dark)) {
+            assertTrue(appearance.usesBackdrop)
+            assertTrue(appearance.liquidGlassEnabled)
+            assertFalse(appearance.adaptiveColorScheme)
         }
+        assertTrue(light.resolvedGlassDiffusion < dark.resolvedGlassDiffusion)
     }
 
     @Test fun neutralSurfaceHierarchyRemainsOrdered() {

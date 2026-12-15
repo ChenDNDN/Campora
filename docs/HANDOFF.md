@@ -1,3 +1,12 @@
+# Campora 1.2.28 / 85
+
+chatgpt/glass-tab-style-1.2.28 · 基于 main 831e3af · [#51 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/51)
+
+- 删除 GlassScrollEdge 和底栏额外亮度采样，在标签栏内部设置深浅材质与蓝色选中状态。未改 Glasmio、导航业务、签名或经典模式。
+- CampusPaletteTest 覆盖明暗模式和颜色隔离。待 CI 验证及真机检查滚动、拖动、回弹和覆盖安装。
+
+---
+
 # Campora 1.2.27 / 84
 
 2026-12-15 · chatgpt/liquid-glass-1.2.27 · 基于 main 7ef4ac9 · [#49 跟踪提交、PR 和 Actions](https://github.com/ChenDNDN/campora/issues/49)
