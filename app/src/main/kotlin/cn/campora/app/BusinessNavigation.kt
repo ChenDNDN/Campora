@@ -22,9 +22,9 @@ internal object BusinessNavigation {
     )
     val entries=groups.flatMap { it.entries }.distinctBy { it.route }
     val destinations=(tabs+groups.map { BusinessDestination(it.route,it.title) }+entries).distinctBy { it.route }
-    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置","schedule/detail" to "课程表","services/detail" to "全部服务")
+    val titles=destinations.associate { it.route to it.title }+mapOf("settings" to "设置","schedule/detail" to "课程表","services/detail" to "全部服务","bupt_web/ucloud" to "教学云作业","bupt_web/ucloud_home" to "北邮教学云","bupt_web/notices" to "北邮校园通知")
     val shortcuts=listOf("grades","exams","assignments","rooms","map","bus","notices","personal")
     fun external(route:String):String?=entries.firstOrNull { it.route==route }?.url
     fun isTab(route:String)=tabs.any { it.route==route }
-    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || destinations.any { it.route==route && it.url==null }
+    fun isInternal(route:String)=route in setOf("schedule/detail","services/detail") || route.startsWith("course/") || route.startsWith("bupt_web/") || destinations.any { it.route==route && it.url==null }
 }

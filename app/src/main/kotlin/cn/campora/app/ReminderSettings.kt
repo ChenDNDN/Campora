@@ -98,7 +98,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
         active -> status
         else -> ""
     }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         SettingsGroup(listOf(
             SettingEntry("允许通知",sub=summary,checked=opt.enabled) {
                 when {
@@ -127,7 +127,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
             },panel,outline,ink,muted)
             SettingsGroup(listOf(
                 SettingEntry("考试提醒",sub="考试开始前 1 小时",checked=opt.exams) { save(opt.copy(exams=!opt.exams)) },
-                SettingEntry("作业提醒",sub="离线备份中未完成的作业，截止前 1 小时",checked=opt.homework) {
+                SettingEntry("作业提醒",sub="教学云或离线备份中未完成的作业，截止前 1 小时",checked=opt.homework) {
                     save(opt.copy(homework=!opt.homework))
                 },
                 SettingEntry("班车提醒",sub="常用校区每班发车前 15 分钟，节假日请核对学校通知",checked=opt.bus) {

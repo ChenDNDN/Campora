@@ -1,5 +1,6 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.MobileAcademicModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll

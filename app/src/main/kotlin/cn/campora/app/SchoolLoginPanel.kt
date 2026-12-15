@@ -1,6 +1,8 @@
 package cn.campora.app
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalFocusManager
@@ -29,6 +32,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.campora.app.school.tust.TustMethod
 
 /** Fixed external label; never floats or cuts into the capsule border. */
 @Composable internal fun SchoolCredentialField(value:String,onChange:(String)->Unit,label:String,
@@ -55,16 +59,19 @@ internal class SchoolLoginDraft {
     val account=mutableStateOf("")
     val password=mutableStateOf("")
     val smsCode=mutableStateOf("")
+    val rememberPassword=mutableStateOf(false)
 }
 @Composable internal fun SchoolLoginPanel(vm:CampusViewModel,school:CampusSchool,busy:Boolean,succeeded:Boolean,status:String,
     bg:Color,outline:Color,ink:Color,muted:Color,tustSms:Boolean=false,tustMethod:TustMethod?=null,draft:SchoolLoginDraft,hideHeader:Boolean=false) {
     var account by draft.account
     var password by draft.password
     var smsCode by draft.smsCode
+    var rememberPassword by draft.rememberPassword
     val smsStep=school.id=="tust" && tustSms
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
+    val panel=CampusPalette.panel(dark)
     val fill=if(dark) CampusPalette.darkControl else Color.White
     val buttonInk=if(dark) Color.Black else Color.White
     val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
@@ -72,7 +79,7 @@ internal class SchoolLoginDraft {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
         if(smsStep) { vm.submitTustSms(smsCode);smsCode="" }
-        else { vm.submitSchoolLogin(account,password);password="" }
+        else { vm.submitSchoolLogin(account,password,rememberPassword=school.id=="bupt" && rememberPassword);password="" }
     }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(22.dp)) {
         SchoolIdentityHeader(school,fill,ink,invisible=hideHeader)
@@ -95,6 +102,25 @@ internal class SchoolLoginDraft {
         } else {
             SchoolCredentialField(account,{account=it},"学工号",false,!busy,fill,outline,ink,muted) { focus.moveFocus(FocusDirection.Next) }
             SchoolCredentialField(password,{password=it},"密码",true,!busy,fill,outline,ink,muted) { submit() }
+            if(school.id=="bupt") {
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                            .toggleable(value=rememberPassword,enabled=!busy,role=Role.Switch,
+                                interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
+                                onValueChange={ rememberPassword=it })
+                            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                        verticalAlignment=Alignment.CenterVertically
+                    ) {
+                        Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                        CampusToggle(rememberPassword)
+                    }
+                    Text(
+                        "可选。启用后仅在本机加密保存，用于在 CAS 单点登录或教学云会话失效时自动续期。",
+                        fontSize=13.sp,lineHeight=19.sp,color=muted,modifier=Modifier.padding(horizontal=16.dp)
+                    )
+                }
+            }
         }
         val feedback:@Composable (Color)->Unit = { feedbackInk ->
             AnimatedContent(targetState=if(succeeded) 2 else if(busy) 1 else 0,

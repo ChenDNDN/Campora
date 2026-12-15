@@ -1,5 +1,6 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.*
 import android.app.Activity
 import android.app.UiModeManager
 import android.os.Build
@@ -267,6 +268,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var archivePrompt by remember(business.scopeKey,backupData) { mutableStateOf(false) }
     val archive=business.ready && archiveGranted && business.provider.supportsMobileAcademic && hasArchive
     val mobile=CampusBusinessPolicy.visibleMobile(business,archive)
+    val ucloud by vm.buptUcloud.state.collectAsStateWithLifecycle()
+    val schoolSsoCookies by vm.schoolSsoCookies.collectAsStateWithLifecycle()
     val campus=schoolCampus
     val data=remember(business,backupData,archive) { CampusBusinessPolicy.data(business,backupData,archive) }
     val opt by vm.reminders.options.collectAsStateWithLifecycle()
@@ -382,7 +385,16 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
         }
         val external=BusinessNavigation.external(key)
         if(external!=null) {
-            if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) open(external)
+            if(CampusBusinessPolicy.gate(business,key,archive)==AccessGate.OPEN) {
+                if(key=="official_cloud" && business.school.id=="bupt" && business.identity!=null) {
+                    val target="bupt_web/ucloud_home"
+                    if(CampusNavigationPolicy.shouldPush(route,target)) {
+                        focusManager.clearFocus(force=true)
+                        keyboard?.hide()
+                        nav.navigate(target)
+                    }
+                } else open(external)
+            }
             else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
         } else {
             val target=CampusNavigationPolicy.detailRoute(key)
@@ -517,6 +529,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         tabs.forEach { (tab,controller) ->
                             key(tab,scopeGeneration) {
                                 val frame:PageFrame={ destination,body ->
+                                    if(destination.startsWith("bupt_web/")) {
+                                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { body() }
+                                    } else {
                                     val root=CampusNavigationPolicy.showsMainChrome(tab,destination)
                                     val daily=root && tab=="schedule"
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
@@ -537,6 +552,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                             }
                                         }
                                     }
+                                    }
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
                                     CampusRouteHost(tab,controller,motion) {
@@ -549,7 +565,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
                                         "rooms" -> Rooms(data,campus,::open)
                                         "bus" -> Bus(reference,campus,::open)
-                                        "assignments" -> Snapshot(data,"assignmentSnapshot","assignments",::open)
+                                        "assignments" -> Snapshot(
+                                            data,"assignmentSnapshot","assignments",::open,
+                                            ucloud=if(archive) null else ucloud,
+                                            onSyncUcloud={vm.syncBuptUcloud()},
+                                            onLoadDetail={vm.loadBuptAssignmentDetail(it)},
+                                            onOpenUcloudWeb=if(business.school.id=="bupt" && !archive) ({goLatest("bupt_web/ucloud")}) else null
+                                        )
                                         "exams" -> Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus)
                                         else -> Unit
                                     }
@@ -560,7 +582,32 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("schedule/detail") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{goLatest(it)}) } }
                     campusPage("grades") { GatedBusiness(business,"grades",archive,{goLatest(it)}) { Grades(data,mobile,vm.mobileAcademic,campus,::open) } }
                     campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) } }
-                    campusPage("assignments") { GatedBusiness(business,"assignments",archive,{goLatest(it)}) { Snapshot(data,"assignmentSnapshot","assignments",::open) } }
+                    campusPage("assignments") {
+                        GatedBusiness(business,"assignments",archive,{goLatest(it)}) {
+                            Snapshot(
+                                data,"assignmentSnapshot","assignments",::open,
+                                ucloud=if(archive) null else ucloud,
+                                onSyncUcloud={vm.syncBuptUcloud()},
+                                onLoadDetail={vm.loadBuptAssignmentDetail(it)},
+                                onOpenUcloudWeb=if(business.school.id=="bupt" && !archive) ({goLatest("bupt_web/ucloud")}) else null
+                            )
+                        }
+                    }
+                    campusPage("bupt_web/ucloud") {
+                        GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
+                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,::open) { nav.popBackStack() }
+                        }
+                    }
+                    campusPage("bupt_web/ucloud_home") {
+                        GatedBusiness(business,"bupt_web/ucloud_home",archive,{goLatest(it)}) {
+                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,::open) { nav.popBackStack() }
+                        }
+                    }
+                    campusPage("bupt_web/notices") {
+                        GatedBusiness(business,"bupt_web/notices",archive,{goLatest(it)}) {
+                            BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,::open) { nav.popBackStack() }
+                        }
+                    }
                     campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open) } }
                     campusPage("map") { GatedBusiness(business,"map",archive,{goLatest(it)}) { CampusMap(reference,campus) } }
                     campusPage("bus") { GatedBusiness(business,"bus",archive,{goLatest(it)}) { Bus(reference,campus,::open) } }
@@ -568,7 +615,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     campusPage("services/detail") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }
                     campusPage("my") { MyPage(qqState.profile,business,archive,{ goLatest(it) }) }
                     campusPage("weather") { GatedBusiness(business,"weather",archive,{goLatest(it)}) { Weather(data,campus) } }
-                    campusPage("notices") { GatedBusiness(business,"notices",archive,{goLatest(it)}) { Notices(reference,::open) } }
+                    campusPage("notices") { GatedBusiness(business,"notices",archive,{goLatest(it)}) { Notices(reference,::open,{goLatest(it)},business.school.id=="bupt" && business.identity!=null) } }
                     BusinessNavigation.groups.forEach { group ->
                         campusPage(group.route) {
                             GatedBusiness(business,group.route,archive,{goLatest(it)}) {
@@ -660,7 +707,8 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                         {export.launch("Campora-备份-${today()}.json")},::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
-                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})
+                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},
+                        onOpenUcloudWeb={ exitSettings(); goLatest("bupt_web/ucloud") })
                 }
             }
             if(scannerShowing) {
@@ -990,13 +1038,25 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     }
 }
 @Composable private fun Snapshot(data:JSONObject,key:String,route:String,open:(String)->Unit,
-    mobile:MobileAcademicState?=null,repo:MobileAcademicRepository?=null,campus:String="") {
+    mobile:MobileAcademicState?=null,repo:MobileAcademicRepository?=null,campus:String="",
+    ucloud:BuptUcloudState?=null,onSyncUcloud:()->Unit={},onLoadDetail:(String)->Unit={},onOpenUcloudWeb:(()->Unit)?=null) {
     val online=route=="exams" && mobile?.connected==true && repo!=null
     val selected=mobile?.examTerm.orEmpty()
     val s=if(online && selected.isNotBlank()) mobile?.examReports?.get(selected) else data.optJSONObject(key)
     val all=s?.optJSONArray("items").objects()
     var filter by rememberSaveable { mutableStateOf("all") }
-    val rows=if(route=="assignments") all.filter { AcademicLogic.assignmentMatches(it.text("status"),filter) } else all
+    var selectedCourse by rememberSaveable { mutableStateOf("") }
+    val courseNames=remember(all,ucloud?.courses) {
+        val fromUcloud=ucloud?.courses.orEmpty().map { it.name }.filter { it.isNotBlank() }
+        val fromItems=all.map { it.text("course") }.filter { it.isNotBlank() }
+        (fromUcloud+fromItems).distinct()
+    }
+    val rows=if(route=="assignments") {
+        all.filter { row ->
+            AcademicLogic.assignmentMatches(row.text("status"),filter) &&
+                (selectedCourse.isBlank() || row.text("course")==selectedCourse)
+        }
+    } else all
     Page {
         item {
             Heading(routes.getValue(route))
@@ -1004,9 +1064,62 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 AcademicTermPicker(mobile.terms,selected,mobile.busy) { repo.query(MobileQuery.EXAMS,it,campus) }
                 AcademicRefreshStatus(mobile,MobileQuery.EXAMS) { repo.query(MobileQuery.EXAMS,selected,campus) }
             }
-            CacheNotice(s,route,open)
+            if(route=="assignments" && ucloud!=null) {
+                val dark=LocalCampusDark.current
+                Spacer(Modifier.height(8.dp))
+                Panel {
+                    Text(
+                        if(ucloud.configured) "北邮教学云 · 课程与关联作业" else "北邮教学云作业",
+                        fontWeight=FontWeight.SemiBold,fontSize=15.sp
+                    )
+                    Text(
+                        when {
+                            ucloud.busy -> "正在同步当前学期课程与作业…"
+                            ucloud.configured && ucloud.fetchedAt.isNotBlank() ->
+                                "已同步 ${ucloud.courses.size} 门课程 · ${ucloud.assignments.size} 项作业"
+                            ucloud.configured && ucloud.status.isNotBlank() -> ucloud.status
+                            ucloud.configured -> "点击右侧按钮同步教学云课程与作业"
+                            else -> "当前构建未配置原生教学云 OAuth 客户端，可直接免密打开教学云作业页查看完整内容与附件。"
+                        },
+                        fontSize=13.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        if(onOpenUcloudWeb!=null) {
+                            Box(
+                                Modifier.weight(1f).heightIn(min=44.dp).clip(RoundedCornerShape(50))
+                                    .background(CampusPalette.accent(dark))
+                                    .campusClickable(role=Role.Button,onClick=onOpenUcloudWeb)
+                                    .padding(horizontal=16.dp,vertical=10.dp),
+                                contentAlignment=Alignment.Center
+                            ) {
+                                Text("免密查看教学云作业",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=CampusPalette.onAccent(dark))
+                            }
+                        }
+                        if(ucloud.configured) {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(CampusPalette.control(dark))
+                                    .campusClickable(enabled=!ucloud.busy,role=Role.Button,onClick=onSyncUcloud),
+                                contentAlignment=Alignment.Center
+                            ) {
+                                if(ucloud.busy) CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
+                                else Icon(Icons.Default.Refresh,"刷新教学云作业",modifier=Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            } else {
+                CacheNotice(s,route,open)
+            }
         }
-        if(route=="assignments") item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(route=="assignments" && courseNames.isNotEmpty()) item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                CampusPillChip(selected=selectedCourse.isBlank(),label="全部课程") { selectedCourse="" }
+                courseNames.forEach { name ->
+                    CampusPillChip(selected=selectedCourse==name,label=name) { selectedCourse=name }
+                }
+            }
+        }
+        if(route=="assignments" && (all.isNotEmpty() || ucloud==null)) item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf("all" to "全部","pending" to "未完成","done" to "已完成").forEach { (id,label) ->
                 CampusPillChip(selected=filter==id,label=label) { filter=id }
             }
@@ -1020,6 +1133,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 if(placeTeacher.isNotBlank()) Text(placeTeacher,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val dark=LocalCampusDark.current
+                val itemId=c.text("id")
                 val statusCode=c.text("status")
                 val statusLabel=mapOf("99" to "未提交","0" to "已提交","1" to "已批改","2" to "已驳回")[statusCode]?:"状态未提供"
                 val statusColor=when(statusCode) {
@@ -1035,20 +1149,41 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     }
                 }
                 Text(c.text("title"),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-                Text("截止：${c.text("due")}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                var show by remember { mutableStateOf(false) }
+                Text("截止：${c.text("due").ifBlank { "未公布" }}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                var show by remember(itemId) { mutableStateOf(false) }
+                val liveDetail=if(itemId.isNotBlank()) ucloud?.details?.get(itemId) else null
+                val loadingDetail=itemId.isNotBlank() && ucloud?.loadingDetailIds?.contains(itemId)==true
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).background(CampusPalette.control(dark))
-                        .campusClickable(role=Role.Button) { show=!show }
+                        .campusClickable(role=Role.Button) {
+                            show=!show
+                            if(show && itemId.isNotBlank() && ucloud!=null) onLoadDetail(itemId)
+                        }
                         .padding(horizontal=14.dp,vertical=7.dp),
-                    verticalAlignment=Alignment.CenterVertically
+                    verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)
                 ) {
                     Text(if(show) "收起详情" else "查看详情",fontSize=13.sp,fontWeight=FontWeight.Medium)
+                    if(loadingDetail) CircularProgressIndicator(Modifier.size(13.dp),strokeWidth=1.8.dp)
                 }
                 AnimatedVisibility(show) {
-                    SelectionContainer {
-                        Text(c.text("content").ifBlank { "备份中未提供文字详情" },fontSize=14.sp,lineHeight=21.sp,
-                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        val bodyText=liveDetail?.content?.takeIf { it.isNotBlank() }
+                            ?: c.text("content").ifBlank { if(ucloud!=null) "暂无文字详情，可点击上方免密打开教学云查看原页" else "备份中未提供文字详情" }
+                        SelectionContainer {
+                            Text(bodyText,fontSize=14.sp,lineHeight=21.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val resources=liveDetail?.resources?.takeIf { it.isNotEmpty() }
+                            ?: c.optJSONArray("resources")?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } } }.orEmpty()
+                        if(resources.isNotEmpty()) {
+                            Text("附件："+resources.joinToString("、"),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if(!liveDetail?.score.isNullOrBlank()) {
+                            Text("得分：${liveDetail?.score}",fontSize=12.sp,fontWeight=FontWeight.Medium)
+                        }
+                        if(!liveDetail?.comment.isNullOrBlank()) {
+                            Text("评语：${liveDetail?.comment}",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -1357,11 +1492,24 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         Line(d.title,if(d.url!=null) "官方网页 · 浏览器打开" else "",{go(d.route)})
     } } }
 }
-@Composable private fun Notices(ref:JSONObject,open:(String)->Unit)=Page {
+@Composable private fun Notices(ref:JSONObject,open:(String)->Unit,go:(String)->Unit={},buptAuthenticated:Boolean=false)=Page {
     item {
         Heading("校园通知","内置参考通知，不是实时通知列表")
         Spacer(Modifier.height(10.dp))
-        External("http://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154","打开官方通知",open)
+        if(buptAuthenticated) {
+            val dark=LocalCampusDark.current
+            Box(
+                Modifier.fillMaxWidth().heightIn(min=46.dp).clip(RoundedCornerShape(50))
+                    .background(CampusPalette.accent(dark))
+                    .campusClickable(role=Role.Button) { go("bupt_web/notices") }
+                    .padding(horizontal=18.dp,vertical=11.dp),
+                contentAlignment=Alignment.Center
+            ) {
+                Text("免密查看北邮官方通知",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=CampusPalette.onAccent(dark))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        External("https://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154","浏览器打开官方通知",open)
     }
     val notices=ref.optJSONArray("notices").objects()
     if(notices.isEmpty()) item { Text("没有内置参考通知",color=MaterialTheme.colorScheme.onSurfaceVariant) }

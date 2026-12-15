@@ -78,7 +78,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val courses=remember(data,schedule,date) { dashboardLessons(data,schedule,date) }
     val tomorrow=remember(data,schedule,date) { dashboardLessons(data,schedule,date.plusDays(1)) }
     val feature=HomeDashboardLogic.featured(courses,tomorrow,now)
-    val assignments=if(showDashboard) data.optJSONObject("assignmentSnapshot") else null
+    val assignments=if(archive || (bupt && context.identity!=null)) data.optJSONObject("assignmentSnapshot") else null
     val pending=assignments?.optJSONArray("items").objects().count { AcademicLogic.assignmentMatches(it.text("status"),"pending") }
     val exams=if(showDashboard) data.optJSONObject("examSnapshot") else null
     val examRows=exams?.optJSONArray("items").objects()
@@ -213,7 +213,12 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.homework,
                     if(assignments==null) "—" else pending.toString(),"待完成作业",
-                    if(assignments==null) "仅支持离线备份" else "离线作业记录",{go("assignments")})
+                    when {
+                        assignments?.optBoolean("mobileLive")==true -> "教学云同步"
+                        assignments!=null -> "离线作业记录"
+                        bupt && context.identity!=null -> "点击免密查看教学云"
+                        else -> "认证后查看作业"
+                    },{go("assignments")})
                 HomeMetric(Modifier.weight(1f),SettingsGlyphs.academic,
                     if(exams==null || examRows.isNotEmpty() && undated==examRows.size) "—" else nextExams.size.toString(),"近期考试",
                     when { exams==null->"尚未获取";undated>0->"14天内 · ${undated}项日期未知";else->"未来14天（含今天）" },{go("exams")})

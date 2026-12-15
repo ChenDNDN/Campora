@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cn.campora.app.school.bupt.*
+import cn.campora.app.school.tust.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -150,6 +152,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val reminders=ReminderCoordinator(app,viewModelScope)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
+    internal val buptUcloud=BuptUcloudRepository(app,viewModelScope)
     val data = repo.data
     private val schoolStore=SchoolIdentityStore(app)
     private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)
@@ -162,6 +165,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolStatus=_schoolStatus.asStateFlow()
     private var schoolGeneration=0
     private var teachingSession:TeachingSession?=null
+    private val _schoolSsoCookies=MutableStateFlow<List<PersistedSsoCookie>>(emptyList())
+    internal val schoolSsoCookies=_schoolSsoCookies.asStateFlow()
+    private val _schoolSavedPassword=MutableStateFlow(false)
+    internal val schoolSavedPassword=_schoolSavedPassword.asStateFlow()
     private var schoolForegroundJob:kotlinx.coroutines.Job?=null
     private val schoolContextReady=MutableStateFlow(false)
     private val _schoolSessionState=MutableStateFlow("未认证")
@@ -183,19 +190,41 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 val stored=schoolStore.read()
                 if(stored!=null && generation==schoolGeneration) repo.migrateVerifiedSchool(stored.schoolId)
                 val school=repo.school.first()
-                if(stored?.schoolId==school.id) stored to schoolStore.readSession() else null
+                if(stored?.schoolId==school.id) {
+                    val session=schoolStore.readSession()
+                    val cookies=schoolStore.readSsoCookies(school.id)
+                    val hasPwd=schoolStore.hasSavedAuthPassword(school.id,stored.studentId)
+                    Triple(stored to session,cookies,hasPwd)
+                } else null
             }.getOrNull() }
             if(generation==schoolGeneration) {
-                _schoolIdentity.value=restored?.first
-                mobileAcademic.bind(restored?.first)
-                teachingSession=restored?.second
-                _schoolSessionState.value=if(restored?.first==null) "未认证" else "身份已记录"
+                val id=restored?.first?.first
+                val session=restored?.first?.second
+                val cookies=restored?.second.orEmpty()
+                val hasPwd=restored?.third==true
+                _schoolIdentity.value=id
+                _schoolSsoCookies.value=cookies
+                _schoolSavedPassword.value=hasPwd
+                mobileAcademic.bind(id)
+                teachingSession=session
+                if(id?.schoolId=="bupt" && cookies.isNotEmpty()) {
+                    BuptWebSessionBridge.syncCookies(cookies)
+                }
+                _schoolSessionState.value=when {
+                    id==null -> "未认证"
+                    session!=null -> "教学云会话已恢复"
+                    cookies.isNotEmpty() -> "CAS 单点会话已保存"
+                    else -> "身份已记录"
+                }
+                if(id?.schoolId=="bupt") {
+                    buptUcloud.bind(id,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
+                }
                 if(teachingSession!=null) refreshSchoolSession()
             }
             schoolContextReady.value=true
         }
     }
-    internal fun submitSchoolLogin(username:String,password:String) {
+    internal fun submitSchoolLogin(username:String,password:String,rememberPassword:Boolean=false) {
         if(_schoolBusy.value || !CampusSchools.isSelected(selectedSchool.value.id) || username.isBlank() || password.isEmpty()) return
         if(selectedSchool.value.id=="tust") {
             launchTust { tustFlow.start(username,password) }
@@ -207,23 +236,121 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 schoolFlow.prepare()
-                val (identity,session)=schoolFlow.login(username,password)
-                try { withContext(Dispatchers.IO) { schoolStore.save(identity,session) } }
+                val outcome=schoolFlow.login(username,password)
+                val identity=outcome.identity
+                val session=outcome.session
+                val ssoCookies=outcome.ssoCookies
+                try {
+                    withContext(Dispatchers.IO) {
+                        schoolStore.save(identity,session,ssoCookies)
+                        if(rememberPassword) schoolStore.saveAuthPassword("bupt",identity.studentId,password)
+                        else schoolStore.clearAuthPassword()
+                    }
+                }
                 catch(e:kotlinx.coroutines.CancellationException) { throw e }
                 catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
                 teachingSession=session
+                _schoolSsoCookies.value=ssoCookies
+                _schoolSavedPassword.value=rememberPassword
+                if(ssoCookies.isNotEmpty()) BuptWebSessionBridge.syncCookies(ssoCookies)
                 // Only acknowledge success after the school response and encrypted save.
                 _schoolLoginSucceeded.value=true
                 kotlinx.coroutines.delay(650)
                 _schoolIdentity.value=identity
                 mobileAcademic.bind(identity)
-                _schoolSessionState.value=if(session!=null) "教学云会话已获取" else "学校身份已校验"
+                buptUcloud.bind(identity,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
+                _schoolSessionState.value=when {
+                    session!=null -> "教学云会话已获取"
+                    ssoCookies.isNotEmpty() -> "CAS 单点会话已保存"
+                    else -> "学校身份已校验"
+                }
                 _schoolStatus.value=""
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
             catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-NET",e) }
             finally { _schoolLoginSucceeded.value=false;schoolFlow.clear();_schoolBusy.value=false }
         }
+    }
+    internal fun saveSchoolAuthPassword(password:String) {
+        val current=_schoolIdentity.value ?: return
+        if(_schoolBusy.value || current.schoolId!="bupt" || password.isEmpty()) return
+        _schoolBusy.value=true
+        _schoolStatus.value=""
+        viewModelScope.launch {
+            try {
+                schoolFlow.prepare()
+                val outcome=schoolFlow.login(current.studentId,password)
+                withContext(Dispatchers.IO) {
+                    schoolStore.save(outcome.identity,outcome.session,outcome.ssoCookies)
+                    schoolStore.saveAuthPassword("bupt",outcome.identity.studentId,password)
+                }
+                teachingSession=outcome.session
+                _schoolSsoCookies.value=outcome.ssoCookies
+                _schoolSavedPassword.value=true
+                if(outcome.ssoCookies.isNotEmpty()) BuptWebSessionBridge.syncCookies(outcome.ssoCookies)
+                buptUcloud.updateSession(outcome.session)
+                if(TeachingCloud.configured) buptUcloud.sync(::ensureFreshTeachingSession)
+                _schoolSessionState.value=if(outcome.session!=null) "教学云会话已获取" else if(outcome.ssoCookies.isNotEmpty()) "CAS 单点会话已保存" else "学校身份已校验"
+                _schoolStatus.value="已加密保存统一认证密码。"
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(e:SchoolLoginException) { _schoolStatus.value=canonicalSchoolMessage(e.friendly) }
+            catch(e:Exception) { _schoolStatus.value=schoolNetworkMessage("BUPT-NET",e) }
+            finally { schoolFlow.clear();_schoolBusy.value=false }
+        }
+    }
+    internal fun forgetSchoolAuthPassword() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { schoolStore.clearAuthPassword() } }
+            _schoolSavedPassword.value=false
+        }
+    }
+    internal fun syncBuptUcloud() {
+        if(_schoolIdentity.value?.schoolId!="bupt") return
+        buptUcloud.sync(::ensureFreshTeachingSession)
+    }
+    internal fun loadBuptAssignmentDetail(assignmentId:String) {
+        if(_schoolIdentity.value?.schoolId!="bupt") return
+        buptUcloud.loadDetail(assignmentId,::ensureFreshTeachingSession)
+    }
+    private suspend fun ensureFreshTeachingSession():TeachingSession? {
+        if(!TeachingCloud.configured) return null
+        val currentId=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" } ?: return null
+        val existing=teachingSession
+        if(existing!=null && !shouldRefreshTeachingSession(existing.expiresAt,System.currentTimeMillis())) {
+            return existing
+        }
+        if(existing!=null) {
+            val refreshed=runCatching { TeachingCloud.refresh(existing) }.getOrNull()
+            if(refreshed!=null) {
+                teachingSession=refreshed
+                withContext(Dispatchers.IO) { runCatching { schoolStore.save(refreshed.identity,refreshed) } }
+                _schoolSessionState.value="教学云会话已刷新"
+                return refreshed
+            }
+        }
+        val fromCookies=runCatching { schoolFlow.mintFromSavedCookies(_schoolSsoCookies.value) }.getOrNull()
+        if(fromCookies?.session!=null && fromCookies.identity.studentId==currentId.studentId) {
+            teachingSession=fromCookies.session
+            _schoolSsoCookies.value=fromCookies.ssoCookies
+            BuptWebSessionBridge.syncCookies(fromCookies.ssoCookies)
+            withContext(Dispatchers.IO) { runCatching { schoolStore.save(fromCookies.identity,fromCookies.session,fromCookies.ssoCookies) } }
+            _schoolSessionState.value="教学云会话已刷新"
+            return fromCookies.session
+        }
+        val savedPwd=withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",currentId.studentId) } ?: return null
+        val relogged=runCatching {
+            schoolFlow.prepare()
+            schoolFlow.login(currentId.studentId,savedPwd)
+        }.getOrNull()
+        if(relogged?.session!=null) {
+            teachingSession=relogged.session
+            _schoolSsoCookies.value=relogged.ssoCookies
+            BuptWebSessionBridge.syncCookies(relogged.ssoCookies)
+            withContext(Dispatchers.IO) { runCatching { schoolStore.save(relogged.identity,relogged.session,relogged.ssoCookies) } }
+            _schoolSessionState.value="教学云会话已刷新"
+            return relogged.session
+        }
+        return null
     }
     internal fun submitTustSms(code:String) {
         if(selectedSchool.value.id!="tust" || !_tustSms.value || _tustMethod.value?.validCode(code)!=true) return
@@ -300,10 +427,16 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolStatus.value="学校会话刷新成功。"
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
             catch(_:SchoolSessionExpired) {
-                teachingSession=null
-                _schoolSessionState.value="会话已过期"
-                withContext(Dispatchers.IO) { runCatching { schoolStore.save(session.identity) } }
-                _schoolStatus.value="请重新登录。"
+                val recovered=ensureFreshTeachingSession()
+                if(recovered!=null) {
+                    buptUcloud.updateSession(recovered)
+                    _schoolStatus.value="学校会话刷新成功。"
+                } else {
+                    teachingSession=null
+                    _schoolSessionState.value="会话已过期"
+                    withContext(Dispatchers.IO) { runCatching { schoolStore.save(session.identity) } }
+                    _schoolStatus.value="请重新登录。"
+                }
             } catch(_:Exception) {
                 _schoolSessionState.value="在线状态待确认"
                 _schoolStatus.value="无法确认在线会话，本机身份记录仍保留。"
@@ -358,8 +491,12 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             _schoolBusy.value=true
             try {
                 mobileAcademic.disconnect(clearIdentity=true)
+                buptUcloud.clear()
+                BuptWebSessionBridge.clearAll()
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolIdentity.value=null
+                _schoolSsoCookies.value=emptyList()
+                _schoolSavedPassword.value=false
                 teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
                 _schoolSessionState.value="未认证"
                 _schoolStatus.value=""
@@ -380,7 +517,11 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
             try {
                 // Fail closed: clear old identity before persisting a different provider.
                 mobileAcademic.disconnect(clearIdentity=true)
+                buptUcloud.clear()
+                BuptWebSessionBridge.clearAll()
                 withContext(Dispatchers.IO) { schoolStore.clear() }
+                _schoolSsoCookies.value=emptyList()
+                _schoolSavedPassword.value=false
                 teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
                 _schoolSessionState.value="未认证";_schoolStatus.value=""
                 repo.setSchool(id)
@@ -400,6 +541,9 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val businessContext=combine(repo.school,schoolCampus,schoolIdentity,qqAccount.state,mobileAcademic.state) {
         school,campus,identity,qq,mobile ->
         CampusBusinessContext.resolve(school,campus,identity,qq.profile!=null,"身份已记录",mobile)
+    }.combine(buptUcloud.state) { context,ucloud ->
+        val scopedUcloud=if(context.school.id=="bupt" && context.identity!=null && ucloud.account==context.identity.studentId) ucloud else BuptUcloudState()
+        context.copy(ucloud=scopedUcloud)
     }.combine(schoolSessionState) { context,label ->
         context.copy(schoolSessionLabel=if(context.identity==null) "未认证" else label)
     }.combine(schoolContextReady) { context,ready ->

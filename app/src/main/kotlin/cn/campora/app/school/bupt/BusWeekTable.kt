@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.bupt
+
+import cn.campora.app.*
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*

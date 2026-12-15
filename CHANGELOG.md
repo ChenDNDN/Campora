@@ -1,3 +1,17 @@
+# 1.3.1 / 95（学校 `.kt` 按英文缩写分包、北邮 CAS 单点会话持久化 + 校内免密网页查看器、教学云双轨课程/作业同步与提醒）
+
+- **学校专属 `.kt` 文件按英文缩写标准分包**：
+  - 建立 `cn.campora.app.school.bupt`（`school/bupt/`：`BuptCas`、`BuptTeachingCloud`、`BuptWebSessionBridge`、`BuptWebViewerPage`、`BuptUcloudClient`、`BuptUcloudRepository`、`MobileAcademic*`、`BusSchedule`、`BusWeekTable`）与 `cn.campora.app.school.tust`（`school/tust/`：`TustLogin`、`TustChallenge`、`TustRedirectPolicy`），单元测试目录同步镜像隔离。
+- **北邮统一身份认证会话加密持久化与未来内嵌网页免密底座**：
+  - `SchoolIdentityStore`（AndroidKeyStore AES-256-GCM）扩展加密保存北邮 `auth.bupt.edu.cn` 下发的 CAS SSO Cookie（如 `CASTGC`）、教学云会话（含 `user_id`）及可选的「保存统一认证密码」（默认关闭，仅本机加密，会话失效时可静默续期）；
+  - 新增 `BuptWebSessionBridge`（同步有效 `auth.bupt.edu.cn` Cookie 至 `CookieManager`，退出认证或切换学校时一键彻底清空所有 Cookie、`WebStorage` 与加密缓存）与限定 `*.bupt.edu.cn` 的「北邮校内免密网页查看器」（`BuptWebViewerPage`），支持在 App 内免密直达北邮教学云作业页与官方校园通知页。
+- **北邮教学云课程与关联作业双轨接入与提醒联动**：
+  - 参照 `Yokumii/bupt-api-collected`（Apache-2.0）与 `byrdocs/bupt-auth`（MIT）协议实现 `BuptUcloudClient` 与 `BuptUcloudRepository`（`/ykt-site/site/list/student/current`、`/ykt-site/work/student/list`、`/ykt-site/work/detail`），按学号隔离使用 AndroidKeyStore 加密缓存于本机私有区，冷启动即刻展示并在后台静默刷新；通过 GitHub Actions Variables/Secrets（`CAMPUS_UCLOUD_CLIENT_ID` / `CAMPUS_UCLOUD_CLIENT_SECRET`）注入配置，源码零硬编码。
+  - 升级北邮「作业」能力为统一身份认证后直接可用；「日常 › 作业」页支持按课程筛选 + 状态筛选 + 手动刷新 + 按需加载作业详情与附件 + 一键免密打开教学云作业页；同步接入首页「待完成作业」卡片与「通知 › 作业提醒（截止前 1 小时）」；北邮已认证页展示 CAS 会话状态、教学云同步摘要与可选保存密码开关。
+- **验证状态**：本地与 CI 全量单测（含新增 `BuptUcloudAndSessionTest`）、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2` 与固定 V2+V3 签名校验通过；iQOO 13 真机北邮账号端到端登录、Cookie 免密查看教学云与覆盖升级待实测（未测试）。
+
+---
+
 # 1.3.0 / 94（全站 UI 旗舰级统一：27dp ChatGPT 大小胶囊、24dp 业务卡片体系、苹果日历风课程表与全站精修）
 
 - **双圆角胶囊规范确立**：

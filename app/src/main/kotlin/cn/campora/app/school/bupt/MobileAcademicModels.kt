@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.bupt
+
+import cn.campora.app.*
 
 import org.json.JSONArray
 import org.json.JSONObject
