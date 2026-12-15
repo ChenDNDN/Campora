@@ -52,7 +52,10 @@ internal object ReminderEngine {
                     if(data.has("examSnapshot")) addAll(ReminderPlan.deadlines(data,ReminderKind.EXAM))
                     else if(!archive) addAll(old.filter { it.kind==ReminderKind.EXAM })
                 }
-                if(opt.homework && archive) addAll(ReminderPlan.deadlines(data,ReminderKind.HOMEWORK))
+                if(opt.homework) {
+                    if(data.has("assignmentSnapshot")) addAll(ReminderPlan.deadlines(data,ReminderKind.HOMEWORK))
+                    else if(!archive) addAll(old.filter { it.kind==ReminderKind.HOMEWORK })
+                }
             }
         }.filter { ReminderPlan.retain(it,now,opt) }.distinct().sortedBy { it.start }
         if(!same || p.getString("campus","")!=campus || options(c).privateLock!=opt.privateLock) clear(c)

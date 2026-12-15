@@ -1,5 +1,9 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.BuptUcloudState
+import cn.campora.app.school.bupt.MobileAcademicState
+import cn.campora.app.school.bupt.UcloudAssignment
+import cn.campora.app.school.bupt.UcloudCourse
 import org.json.JSONObject
 import org.json.JSONArray
 import org.junit.Assert.*
@@ -45,7 +49,10 @@ class CampusBusinessTest {
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"schedule/detail",false))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"map",false))
         assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(guest,"official_cloud",false))
-        assertEquals(AccessGate.OFFLINE_BACKUP_ONLY,CampusBusinessPolicy.gate(guest,"assignments",false))
+        assertEquals(AccessGate.VERIFY_IDENTITY,CampusBusinessPolicy.gate(guest,"assignments",false))
+        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"assignments",false))
+        assertEquals(AccessGate.OPEN,CampusBusinessPolicy.gate(context(),"bupt_web/ucloud",false))
+        assertEquals(AccessGate.UNSUPPORTED,CampusBusinessPolicy.gate(context(CampusSchools.tust,identity.copy(schoolId="tust"),live,campus="tust_binhai"),"bupt_web/ucloud",false))
         assertEquals(AccessGate.SELECT_CAMPUS,CampusBusinessPolicy.gate(context(campus=""),"rooms",false))
     }
     @Test fun archiveNeverAutoMergesIntoLiveOrLeaksAcrossSchool() {
@@ -70,11 +77,22 @@ class CampusBusinessTest {
     }
     @Test fun onlyActualSchoolCapabilitiesAreListed() {
         val normal=CampusBusinessPolicy.visibleGroups(context(),false).flatMap { it.entries }.map { it.route }
-        assertTrue("schedule" in normal && "map" in normal)
-        assertFalse("assignments" in normal || "posts" in normal || "weather" in normal)
+        assertTrue("schedule" in normal && "map" in normal && "assignments" in normal)
+        assertFalse("posts" in normal || "weather" in normal)
         val archive=CampusBusinessPolicy.visibleGroups(context(),true).flatMap { it.entries }.map { it.route }
         assertTrue("assignments" in archive && "posts" in archive)
         assertTrue(CampusBusinessPolicy.visibleGroups(context(CampusSchools.tust),true).isEmpty())
+        val syncedUcloud=BuptUcloudState(
+            account="123456",
+            configured=true,
+            courses=listOf(UcloudCourse("10","数据结构","张老师")),
+            assignments=listOf(UcloudAssignment("99","10","数据结构","第一次实验","2026-12-20 23:59","99")),
+            fetchedAt="2026-12-15T20:00:00+08:00"
+        )
+        val withUcloud=CampusBusinessContext.resolve(CampusSchools.bupt,"shahe",identity,false,"教学云会话已获取",live,syncedUcloud)
+        val projected=CampusBusinessPolicy.data(withUcloud,JSONObject(),false)
+        assertTrue(projected.has("assignmentSnapshot"))
+        assertEquals(1,projected.getJSONObject("assignmentSnapshot").getJSONArray("items").length())
     }
     @Test fun navigationContextResetsOnlyWhenNeeded() {
         assertFalse(CampusNavigationPolicy.requiresReset("bupt" to null,"bupt" to "a",false,false))

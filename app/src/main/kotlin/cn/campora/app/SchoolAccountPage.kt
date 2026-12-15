@@ -1,14 +1,18 @@
 package cn.campora.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
@@ -29,6 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import cn.campora.app.school.bupt.BuptUcloudState
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
@@ -97,26 +104,132 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun SchoolIdentityPage(
     school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
     panel:Color,outline:Color,ink:Color,muted:Color,hideHeader:Boolean=false,
+    hasSsoCookies:Boolean=false,savedPassword:Boolean=false,ucloud:BuptUcloudState=BuptUcloudState(),
+    onSyncUcloud:()->Unit={},onOpenUcloudWeb:()->Unit={},
+    onSavePassword:(String)->Unit={},onForgetPassword:()->Unit={},
     onForget:()->Unit
 ) {
     var confirmClear by remember { mutableStateOf(false) }
+    var passwordDialog by remember { mutableStateOf(false) }
+    var passwordInput by remember { mutableStateOf("") }
+    val dark=LocalCampusDark.current
+    val fill=if(dark) CampusPalette.darkControl else Color.White
+    val buttonInk=if(dark) Color.Black else Color.White
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         SchoolIdentityHeader(school,panel,ink,busy,invisible=hideHeader)
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             AccountCard(panel,outline) {
                 AccountValue("姓名",identity?.name.orEmpty(),ink)
-                HorizontalDivider(Modifier.padding(horizontal=18.dp),color=outline)
+                SettingsCapsuleDivider()
                 AccountValue("学号",identity?.studentId.orEmpty(),ink)
             }
-            Text("信息已加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
+            Text("身份与会话均以本机 AndroidKeyStore 加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
+        }
+        if(school.id=="bupt") {
+            AccountCard(panel,outline) {
+                AccountValue("CAS 单点会话",if(hasSsoCookies) "已保存（支持校内网页免密）" else sessionState,ink)
+                SettingsCapsuleDivider()
+                val ucloudValue=when {
+                    ucloud.busy -> "同步中…"
+                    !ucloud.configured -> "尚未配置客户端"
+                    ucloud.fetchedAt.isNotBlank() -> "${ucloud.courses.size} 门课 · ${ucloud.assignments.size} 项作业"
+                    else -> "待同步"
+                }
+                Row(
+                    Modifier.fillMaxWidth().settingsRowHeight()
+                        .then(if(ucloud.configured && !ucloud.busy && !busy) Modifier.campusClickable(role=Role.Button,onClick=onSyncUcloud) else Modifier)
+                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                    verticalAlignment=Alignment.CenterVertically
+                ) {
+                    Text("教学云同步",fontSize=16.sp,color=ink)
+                    Spacer(Modifier.width(12.dp))
+                    Text(ucloudValue,Modifier.weight(1f),fontSize=14.sp,color=muted,textAlign=TextAlign.End)
+                    if(ucloud.configured) {
+                        Spacer(Modifier.width(8.dp))
+                        if(ucloud.busy) CircularProgressIndicator(Modifier.size(16.dp),color=ink,strokeWidth=2.dp)
+                        else Icon(Icons.Default.Refresh,"同步教学云",tint=muted,modifier=Modifier.size(19.dp))
+                    }
+                }
+                SettingsCapsuleDivider()
+                Row(
+                    Modifier.fillMaxWidth().settingsRowHeight()
+                        .campusClickable(enabled=!busy,role=Role.Button,onClick=onOpenUcloudWeb)
+                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                    verticalAlignment=Alignment.CenterVertically
+                ) {
+                    Text("免密查看教学云作业",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                    Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(20.dp))
+                }
+            }
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        .toggleable(value=savedPassword,enabled=!busy,role=Role.Switch,
+                            interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
+                            onValueChange={ on ->
+                                if(on) { passwordInput="";passwordDialog=true } else onForgetPassword()
+                            })
+                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                    verticalAlignment=Alignment.CenterVertically
+                ) {
+                    Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                    CampusToggle(savedPassword)
+                }
+                Text("可选。开启后仅在本机加密保存，用于 CAS 或教学云会话过期时自动续期。",
+                    color=muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(horizontal=16.dp))
+            }
         }
         AccountActionButton("退出认证",!busy,destructive=true) { confirmClear=true }
-        if(status.isNotBlank() && (status.contains("失败") || sessionState=="会话已过期" || sessionState=="在线状态待确认"))
-            Text(status,fontSize=13.sp,color=muted)
+        if(status.isNotBlank()) Text(status,fontSize=13.sp,color=muted,modifier=Modifier.padding(horizontal=16.dp))
+    }
+    if(passwordDialog) Dialog(
+        onDismissRequest={passwordInput="";passwordDialog=false},
+        properties=DialogProperties(usePlatformDefaultWidth=false)
+    ) {
+        val canSave=!busy && passwordInput.isNotEmpty()
+        Column(
+            Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
+                .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
+                .background(if(dark) panel else Color.White).padding(18.dp)
+        ) {
+            Column(Modifier.padding(horizontal=6.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("保存统一认证密码",color=ink,fontSize=21.sp,fontWeight=FontWeight.SemiBold)
+                Text("再次验证北邮统一认证密码后加密保存，仅用于本机会话失效时自动续期。",color=muted,fontSize=15.sp,lineHeight=22.sp)
+                Spacer(Modifier.height(2.dp))
+                SchoolCredentialField(passwordInput,{passwordInput=it},"统一认证密码",true,!busy,fill,outline,ink,muted) {
+                    if(canSave) {
+                        val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick={
+                    val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
+                },
+                enabled=canSave,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),
+                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
+                interactionSource=rememberCampusPressSource()
+            ) {
+                Text("验证并保存",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick={passwordInput="";passwordDialog=false},
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),
+                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.control(dark),contentColor=ink),
+                interactionSource=rememberCampusPressSource()
+            ) {
+                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
     }
     if(confirmClear) SchoolConfirmationCard(
         title="退出学校认证？",
-        message="将清除本机保存的学校身份和会话凭据。不会影响 Campora 独立账户，也不会注销系统浏览器中的学校会话。",
+        message="将清除本机保存的学校身份、CAS 单点会话 Cookie、教学云缓存与已保存密码。不会影响 Campora 独立账户。",
         confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
         onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }

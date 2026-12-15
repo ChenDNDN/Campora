@@ -1,5 +1,6 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,7 +65,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
-    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
+    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
+    onOpenUcloudWeb:()->Unit={}
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
@@ -232,6 +234,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val tustMethod by vm.tustMethod.collectAsStateWithLifecycle()
     val schoolStatus by vm.schoolStatus.collectAsStateWithLifecycle()
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
+    val schoolSsoCookies by vm.schoolSsoCookies.collectAsStateWithLifecycle()
+    val schoolSavedPassword by vm.schoolSavedPassword.collectAsStateWithLifecycle()
+    val buptUcloudState by vm.buptUcloud.state.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("统一身份认证")}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
@@ -379,8 +384,19 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     } else if(!verifiedForSchool || schoolLoginSucceeded) {
                         SchoolLoginPanel(vm,selectedSchool,schoolBusy,schoolLoginSucceeded,schoolStatus,bg,outline,ink,muted,tustSms,tustMethod,loginDraft,hideHeader=sharedSchoolHeader)
                     } else {
-                        SchoolIdentityPage(selectedSchool,identity,schoolSessionState,schoolBusy,schoolStatus,panel,outline,ink,muted,hideHeader=sharedSchoolHeader,
-                            onForget={vm.forgetSchoolIdentity()})
+                        SchoolIdentityPage(
+                            school=selectedSchool,identity=identity,sessionState=schoolSessionState,
+                            busy=schoolBusy,status=schoolStatus,panel=panel,outline=outline,ink=ink,muted=muted,
+                            hideHeader=sharedSchoolHeader,
+                            hasSsoCookies=schoolSsoCookies.isNotEmpty(),
+                            savedPassword=schoolSavedPassword,
+                            ucloud=buptUcloudState,
+                            onSyncUcloud={vm.syncBuptUcloud()},
+                            onOpenUcloudWeb=onOpenUcloudWeb,
+                            onSavePassword={vm.saveSchoolAuthPassword(it)},
+                            onForgetPassword={vm.forgetSchoolAuthPassword()},
+                            onForget={vm.forgetSchoolIdentity()}
+                        )
                     }
                     }
                     if(hasSchool) Box(

@@ -1,3 +1,10 @@
+## 1.3.1 验收
+
+- 自动化校验：新增 `BuptUcloudAndSessionTest` 覆盖 `school/bupt/` 与 `school/tust/` 目录分包、`BuptWebSessionBridge` 域名白名单与 Cookie 格式化、`PersistedSsoCookie` 序列化与过期过滤、`BuptUcloudClient` 课程/作业/详情解析与快照生成；更新 `CampusBusinessTest` 覆盖北邮实时作业门禁与 `bupt_web/*` 权限隔离；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产与 Release APK `aapt2` / V2+V3 签名校验通过。
+- 真机待验（未测试）：iQOO 13 使用真实北邮账号测试统一身份认证（含可选保存统一认证密码）、`CASTGC` 免密打开教学云作业页与官方校园通知、配置 GitHub Actions 教学云 OAuth 变量后的自动同步与 1 小时作业提醒，以及退出认证/切换学校后的彻底清理。
+
+---
+
 ## 1.3.0 验收
 
 - 自动化校验：`CampusPaletteTest` 新增 `settingsCapsuleRestoresChatGptSmallAndLargeGeometry()` 校验 `54dp / 70dp / 27dp` 大小胶囊规范；全量单测、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验与 Release APK `aapt2`（42 文件、30 `xml/` 折叠混淆、0 UI `drawable/`）及固定 V2+V3 签名校验通过。

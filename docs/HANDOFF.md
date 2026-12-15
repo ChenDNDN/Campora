@@ -1,3 +1,11 @@
+# Campora 1.3.1 / 95
+
+claude/bupt-auth-ucloud-1.3.1 · 基于 main 071cf70（1.3.0 / 94）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。
+
+完成 `school/bupt/` 与 `school/tust/` 分包隔离、北邮 CAS SSO Cookie 加密保存 + 可选保存统一认证密码 + `BuptWebSessionBridge` / `BuptWebViewerPage` 免密网页查看器，以及北邮教学云课程与关联作业原生同步仓库、作业页双筛选、首页计数与 1 小时截止提醒。真机北邮端到端验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.3.0 / 94
 
 claude/ui-overhaul-1.3.0 · 基于 main 08afd3b（1.2.36 / 93）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。

@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.bupt
+
+import cn.campora.app.*
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

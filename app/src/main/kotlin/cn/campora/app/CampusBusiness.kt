@@ -1,10 +1,13 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.BuptUcloudState
+import cn.campora.app.school.bupt.MobileAcademicState
+import cn.campora.app.school.bupt.scopedAcademicData
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Capability is about implemented business behavior, not the user's current permissions. */
-internal enum class ServiceKind { PUBLIC, ACADEMIC, OFFLINE_BACKUP }
+internal enum class ServiceKind { PUBLIC, IDENTITY, ACADEMIC, OFFLINE_BACKUP }
 internal enum class CampusStage { NO_SCHOOL, SCHOOL_SELECTED, IDENTITY_RECORDED, ACADEMIC_CONNECTED }
 internal enum class AccessGate { OPEN, LOADING, SELECT_SCHOOL, VERIFY_IDENTITY, CONNECT_ACADEMIC, SELECT_CAMPUS, OFFLINE_BACKUP_ONLY, UNSUPPORTED }
 
@@ -27,7 +30,7 @@ internal object SchoolProviders {
         override val capabilities=mapOf(
             "schedule" to ServiceKind.ACADEMIC,"grades" to ServiceKind.ACADEMIC,
             "exams" to ServiceKind.ACADEMIC,"rooms" to ServiceKind.ACADEMIC,
-            "assignments" to ServiceKind.OFFLINE_BACKUP,"weather" to ServiceKind.OFFLINE_BACKUP,"posts" to ServiceKind.OFFLINE_BACKUP,
+            "assignments" to ServiceKind.IDENTITY,"weather" to ServiceKind.OFFLINE_BACKUP,"posts" to ServiceKind.OFFLINE_BACKUP,
             "map" to ServiceKind.PUBLIC,"bus" to ServiceKind.PUBLIC,"notices" to ServiceKind.PUBLIC,
             "official_academic" to ServiceKind.PUBLIC,"official_cloud" to ServiceKind.PUBLIC,
             "library" to ServiceKind.PUBLIC,"dining" to ServiceKind.PUBLIC
@@ -55,6 +58,7 @@ internal data class CampusBusinessContext(
     val qqSignedIn:Boolean,
     val schoolSessionLabel:String,
     val mobile:MobileAcademicState,
+    val ucloud:BuptUcloudState=BuptUcloudState(),
     val ready:Boolean=true
 ) {
     val school get()=provider.school
@@ -67,12 +71,13 @@ internal data class CampusBusinessContext(
     val scopeKey:Pair<String,String?> get()=school.id to identity?.studentId
     companion object {
         fun resolve(school:CampusSchool,campus:String,identity:SchoolIdentity?,qqSignedIn:Boolean,
-            schoolSessionLabel:String,mobile:MobileAcademicState):CampusBusinessContext {
+            schoolSessionLabel:String,mobile:MobileAcademicState,ucloud:BuptUcloudState=BuptUcloudState()):CampusBusinessContext {
             val provider=SchoolProviders.resolve(school.id)
             val verified=identity?.takeIf { it.schoolId==provider.school.id && provider.school.id!="none" }
             val scoped=if(provider.supportsMobileAcademic && verified!=null && mobile.account==verified.studentId) mobile else MobileAcademicState()
+            val scopedUcloud=if(provider.school.id=="bupt" && verified!=null && ucloud.account==verified.studentId) ucloud else BuptUcloudState()
             return CampusBusinessContext(provider,CampusSchools.selectedCampus(provider.school,campus),verified,qqSignedIn,
-                if(verified==null) "未认证" else schoolSessionLabel,scoped)
+                if(verified==null) "未认证" else schoolSessionLabel,scoped,scopedUcloud)
         }
     }
 }
@@ -106,12 +111,18 @@ internal object CampusBusinessPolicy {
         if(key in setOf("home","services","my")) return AccessGate.OPEN
         if(!context.ready) return AccessGate.LOADING
         if(context.stage==CampusStage.NO_SCHOOL) return AccessGate.SELECT_SCHOOL
+        if(key.startsWith("bupt_web/")) return if(context.school.id=="bupt") AccessGate.OPEN else AccessGate.UNSUPPORTED
         val group=BusinessNavigation.groups.firstOrNull { it.route==key }
         if(group!=null) return if(visibleGroups(context,archive).any { it.route==key }) AccessGate.OPEN else AccessGate.UNSUPPORTED
         if(key in setOf("rooms","map","bus","weather") && context.provider.capabilities.containsKey(key) && context.campus.isBlank())
             return AccessGate.SELECT_CAMPUS
         return when(context.provider.capabilities[key]) {
             ServiceKind.PUBLIC -> AccessGate.OPEN
+            ServiceKind.IDENTITY -> when {
+                archive -> AccessGate.OPEN
+                context.identity==null -> AccessGate.VERIFY_IDENTITY
+                else -> AccessGate.OPEN
+            }
             ServiceKind.OFFLINE_BACKUP -> if(archive) AccessGate.OPEN else AccessGate.OFFLINE_BACKUP_ONLY
             ServiceKind.ACADEMIC -> when {
                 archive -> AccessGate.OPEN
@@ -135,7 +146,11 @@ internal object CampusBusinessPolicy {
                 }
             }
         }
-        return scopedAcademicData(context.mobile,context.school.id,context.identity,context.campus)
+        val out=scopedAcademicData(context.mobile,context.school.id,context.identity,context.campus)
+        if(context.school.id=="bupt" && context.identity!=null && context.ucloud.account==context.identity.studentId) {
+            context.ucloud.snapshot?.let { out.put("assignmentSnapshot",it) }
+        }
+        return out
     }
     fun reference(context:CampusBusinessContext,reference:JSONObject):JSONObject =
         if(context.ready && context.school.id=="bupt") reference else JSONObject()

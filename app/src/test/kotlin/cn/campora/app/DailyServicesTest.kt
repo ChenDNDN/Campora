@@ -1,5 +1,7 @@
 package cn.campora.app
 
+import cn.campora.app.school.bupt.busTrips
+import cn.campora.app.school.bupt.noticeRows
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test

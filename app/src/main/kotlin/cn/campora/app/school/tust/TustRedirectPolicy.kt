@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.tust
+
+import cn.campora.app.*
 
 import okhttp3.HttpUrl
 

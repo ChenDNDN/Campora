@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.tust
+
+import cn.campora.app.*
 
 import android.util.Base64
 import android.content.Context

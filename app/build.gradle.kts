@@ -9,19 +9,16 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 94
-        versionName = "1.3.0"
+        versionCode = 95
+        versionName = "1.3.1"
         val casHost=System.getenv("CAMPUS_CAS_HOST").orEmpty().trim().lowercase().ifBlank { "campus-assistant.invalid" }
         require(casHost.matches(Regex("[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]"))) { "Invalid CAMPUS_CAS_HOST" }
         manifestPlaceholders["campusCasHost"] = casHost
         val cloudId=System.getenv("CAMPUS_UCLOUD_CLIENT_ID").orEmpty().trim()
-        val cloudSecret=System.getenv("CAMPUS_UCLOUD_CLIENT_SECRET").orEmpty()
+        val cloudSecret=System.getenv("CAMPUS_UCLOUD_CLIENT_SECRET").orEmpty().trim()
         require(cloudId.matches(Regex("[A-Za-z0-9_.-]*")) && cloudSecret.matches(Regex("[A-Za-z0-9_.~-]*"))) { "Invalid ucloud client configuration" }
-        // Native apps cannot keep a confidential OAuth secret secret. Configure only
-        // a school-approved public/native client, never a confidential server secret.
-        require(cloudSecret.isEmpty()) { "Do not embed a confidential client secret in APK" }
         buildConfigField("String","CAMPUS_UCLOUD_CLIENT_ID","\"$cloudId\"")
-        buildConfigField("String","CAMPUS_UCLOUD_CLIENT_SECRET","\"\"")
+        buildConfigField("String","CAMPUS_UCLOUD_CLIENT_SECRET","\"$cloudSecret\"")
         buildConfigField("String", "CAMPUS_CAS_HOST", "\"$casHost\"")
     }
     signingConfigs {

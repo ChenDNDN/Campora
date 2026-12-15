@@ -1,4 +1,6 @@
-package cn.campora.app
+package cn.campora.app.school.bupt
+
+import cn.campora.app.*
 import org.junit.Assert.*
 import org.junit.Test
 class SchoolCasTest {

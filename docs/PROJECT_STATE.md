@@ -1,3 +1,9 @@
+## 1.3.1 / 95
+
+基于 main 071cf70。完成学校专属 `.kt` 文件按英文缩写标准分包（`cn.campora.app.school.bupt` 与 `cn.campora.app.school.tust`）；针对北邮升级统一身份认证会话加密持久化（CAS `CASTGC` Cookie + 教学云会话含 `user_id` + 可选「保存统一认证密码」默认关闭），新增 `BuptWebSessionBridge` 与 `*.bupt.edu.cn` 免密校内网页查看器（直达教学云作业与官方通知，退出一键清空）；新增 `BuptUcloudClient` / `BuptUcloudRepository`（GitHub Actions Variables/Secrets 注入 OAuth 客户端配置、本机加密缓存），并打通「日常 › 作业」课程/状态双筛选、按需详情加载、首页待完成作业与 1 小时截止提醒。详见 [API.md](API.md) 与 [SCHOOL_AUTH.md](SCHOOL_AUTH.md)。
+
+---
+
 ## 1.3.0 / 94
 
 基于 main 08afd3b。完成全站 UI 1.3.0 旗舰级统一：恢复设置页与「我的」页 `27dp` ChatGPT 大小胶囊并将设置垂直间距收紧至 `18dp`、合并「常规」与「学校」分组大胶囊、消除「应用图标」双层套卡；将全部业务页（功能/成绩/考试/作业/空教室/班车/通知/地图/门控）统一升级至 `24dp` 无边框白卡 / OLED 6% 高光细边卡与胶囊筛选芯片；按苹果日历轻盈风重构课程表与班车表；全站统一顶栏悬浮圆钮材质，补齐首页上课实时进度条与校园服务图标底托，统一课程详情自适应面板与教务自定义卡片弹窗。详见 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)。
