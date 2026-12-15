@@ -115,6 +115,14 @@ jobs:
           mkdir -p output
           UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -f "$UNSIGNED"
+          OBFUSCATED="output/app-release-obfuscated.apk"
+          ALIGNED="output/app-release-aligned.apk"
+          # Collapse resource names in resources.arsc while preserving AGP-shortened .xml/.png paths,
+          # then re-align uncompressed resources.arsc (4B) and native .so libraries (16KB) before signing.
+          "$BT/aapt2" optimize --collapse-resource-names --deduplicate-entry-values -o "$OBFUSCATED" "$UNSIGNED"
+          "$BT/zipalign" -P 16 -f 4 "$OBFUSCATED" "$ALIGNED"
+          "$BT/zipalign" -c -P 16 4 "$ALIGNED"
+          rm -f "$OBFUSCATED"
           OUT="output/Campora-${VERSION_NAME}.apk"
           "$BT/apksigner" sign \
             --ks "$KEYSTORE_PATH" \
@@ -127,7 +135,8 @@ jobs:
             --v3-signing-enabled true \
             --v4-signing-enabled false \
             --out "$OUT" \
-            "$UNSIGNED"
+            "$ALIGNED"
+          rm -f "$ALIGNED"
           # apksigner verify uses the APK's manifest minSdk by default. With minSdk 31,
           # Android P+ verification prefers V3 and intentionally skips the V2 path.
           # Verify from API 24 so the verifier exercises V2 for API 24-27 and V3 for API 28+.

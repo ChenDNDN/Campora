@@ -93,7 +93,7 @@ app/src/main/assets/
 
 ## 四、Release 打包优化策略
 
-- **保留 AGP 默认 AAPT2 路径缩短**：不关闭 `android.enableResourceOptimizations`，保持 Release APK 资源表与路径条目体积最优。
+- **AAPT2 路径缩短 + 资源名折叠混淆**：保留 AGP 默认路径缩短（`res/mP.xml` 等，保留 `.xml`/`.png` 扩展名保证 Android `ResourcesImpl` 与系统启动器/通知栏正常加载），并在正式签名流水线中追加 `aapt2 optimize --collapse-resource-names --deduplicate-entry-values` 与 `zipalign -P 16 -f 4`，将 `resources.arsc` 中的明文资源名全部折叠为 `0_resource_name_obfuscated`。
 - **无混淆仅裁剪 R8 资源瘦身**：`release` 开启 `isMinifyEnabled = true` 与 `isShrinkResources = true`，配合 `app/proguard-rules.pro`（`-dontobfuscate`、`-dontoptimize`、保留 `cn.campora.app.**` 与 `com.tencent.**`）及 `res/system/raw/system_keep.xml`（`tools:keep` / `tools:discard`），并在 `AndroidManifest.xml` 中 `tools:node="remove"` 移除未使用的 ZXing `CaptureActivity`，彻底剔除 Glasmio 贴纸（2.21 MB+）、未用音频与旧版通知布局等第三方冗余资源，同时保持应用代码零混淆、堆栈可读。
 
 ---

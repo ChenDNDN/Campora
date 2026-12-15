@@ -1,3 +1,10 @@
+## 1.2.33 验收
+
+- 自动化校验：`CampusPaletteTest` 覆盖 1.2.33 深浅色阶、亮度单调顺序、WCAG AA 对比度、`glassDiffusion = 0.18f` 及 `theme_colors.xml` 30 项令牌 1:1 一致；全量单测、阻塞式 `lintDebug` 与 Release 固定签名构建通过。
+- 真机待验（未测试）：iQOO 13 从 1.2.32 覆盖升级至 1.2.33，在浅色与深色模式下分别检查首页/设置页卡片层次、OLED 碳黑观感，以及 Liquid Glass 悬浮岛（24dp 边距 / 0.18f 扩散 / 蓝色选中透镜）在密集课表滚动时的清晰度与通透度。
+
+---
+
 ## 1.2.32 验收
 
 - 自动化校验：`AppIconTest`（7 域目录/前缀、30 个 `ui_ic_*.xml`、`brand_paths.xml` 单一真源、`ic_stat_campora.xml` 居中平移对称、`assets/school/bupt/`）、`CampusPaletteTest`（`theme_colors.xml` 与 `CampusPalette` 1:1 一致）、`DailyServicesTest`、阻塞式 `lintDebug`、Release APK `aapt2 dump resources` 确认第三方冗余贴纸与无用资源已剔除。

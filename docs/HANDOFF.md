@@ -1,3 +1,11 @@
+# Campora 1.2.33 / 90
+
+claude/palette-glass-polish-1.2.33 · 基于 main ece0f2b（1.2.32 / 89）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。
+
+完成全站深浅中性色阶升级（`#F5F5F7` 灰底白卡 / `#0E0E10` OLED 碳黑阶梯）、`theme_colors.xml` 同步及 Liquid Glass 悬浮岛比例（`24dp` / `368dp`）与 `0.18f` 微清透扩散调校。真机视觉与覆盖安装待 iQOO 13 实测。
+
+---
+
 # Campora 1.2.32 / 89
 
 claude/res-architecture-1.2.32 · 基于 main 89f118b（1.2.31 / 88）· 按所有者授权直接合并并清理历史分支、交付正式签名 APK。

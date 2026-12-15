@@ -1,3 +1,9 @@
+## 1.2.33 / 90
+
+基于 main ece0f2b。升级深浅色中性色阶（浅色 `#F5F5F7` 画布 + `#FFFFFF` 浮起卡片；深色 `#0E0E10` OLED 碳黑画布 + `#1C1C1E/#262628/#2C2C2E/#3A3A3C` 层级），并将 Liquid Glass 底栏调校为 `24dp` 留白 / `368dp` 上限悬浮岛与 `0.18f` 微清透扩散。
+
+---
+
 ## 1.2.32 / 89
 
 基于 main 89f118b。完成 7 域 `res/` 单一真源（`brand_paths.xml`、`*_strings.xml`、`theme_colors.xml`、`system_keep.xml`）、30 个静态 Kotlin UI 矢量迁入 `res/ui/drawable/`、`assets/school/bupt/` 按域归类，以及 Release 无混淆仅裁剪 R8 资源瘦身（保留 AAPT2 路径缩短，剔除 2.2MB+ 第三方无用资源）。规范详见 [RESOURCES.md](RESOURCES.md)。

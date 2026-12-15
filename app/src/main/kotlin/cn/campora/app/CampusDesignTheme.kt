@@ -62,11 +62,11 @@ internal val LocalCampusDark=staticCompositionLocalOf { false }
     }
 }
 
-// The Clear end of Glasmio's diffusion range is shared by light and dark tabs.
-// Keep the real backdrop and moving lens; only the foreground palette varies by mode.
+// Subtle clear-frosted diffusion (0.18f) preserves crisp refraction and specular rim
+// while keeping unselected tab glyphs legible over dense scrolling timetables.
 internal val glassBarAppearance = GlassAppearance(
     adaptiveColorScheme = false,
-    glassDiffusion = 0f
+    glassDiffusion = 0.18f
 )
 
 internal fun glassBarColors(dark: Boolean) =
@@ -97,13 +97,13 @@ internal fun glassBarColors(dark: Boolean) =
     } }
     val dark = LocalCampusDark.current
     val navigationColors = remember(dark) { glassBarColors(dark) }
-    // No full-width backdrop or fade. Keep the capsule anchored when the scanner hides the bars.
+    // Floating Liquid Glass island with generous 24dp side breathing room and 368dp max width.
     Box(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.union(
                 WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
             ))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         CompositionLocalProvider(
@@ -119,7 +119,7 @@ internal fun glassBarColors(dark: Boolean) =
                     onExpand = {},
                     compactProgress = expanded,
                     compactSize = 44.dp,
-                    modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()
+                    modifier = Modifier.widthIn(max = 368.dp).fillMaxWidth()
                         .onGloballyPositioned { onBounds(it.boundsInRoot()) }
                 )
             }
