@@ -1,3 +1,9 @@
+## 1.3.0 / 94
+
+基于 main 08afd3b。完成全站 UI 1.3.0 旗舰级统一：恢复设置页与「我的」页 `27dp` ChatGPT 大小胶囊并将设置垂直间距收紧至 `18dp`、合并「常规」与「学校」分组大胶囊、消除「应用图标」双层套卡；将全部业务页（功能/成绩/考试/作业/空教室/班车/通知/地图/门控）统一升级至 `24dp` 无边框白卡 / OLED 6% 高光细边卡与胶囊筛选芯片；按苹果日历轻盈风重构课程表与班车表；全站统一顶栏悬浮圆钮材质，补齐首页上课实时进度条与校园服务图标底托，统一课程详情自适应面板与教务自定义卡片弹窗。详见 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)。
+
+---
+
 ## 1.2.36 / 93
 
 基于 main 5f35a56。将 30 个 UI 控件图标转为 `res/ui/xml/ui_ic_*.xml` 自定义 `<glyph>` XML（留在 `APK/res/` 可查看 XML 但不可预览图像，运行时由 `UiGlyphLoader.kt` 缓存加载）；调轻经典底栏选中色（`#E5E5EC` / `#1E1E21`）；实现「学校」↔「统一身份认证」转场校徽校名静止固定；重构全站深浅色至 Apple iOS + ChatGPT 风格（浅色 `#F2F2F7` + 无边框纯白卡；深色纯黑 `#000000` + `#1C1C1E` 6% 白高光细边）；更新三份法务文档并将 `LegalWebPage.kt` 改为原生 Compose 阅读器接入设置页同款顶部模糊；按大厂卡片层级重构 `CampusAppAccountPage.kt`（含 `#12B7F5` QQ 登录主按钮）。详见 [RESOURCES.md](RESOURCES.md) 与 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)。

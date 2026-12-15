@@ -1,6 +1,7 @@
 package cn.campora.app
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,12 +11,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable private fun AcademicToggle(label:String,checked:Boolean,enabled:Boolean,panel:Color,outline:Color,ink:Color,onChange:(Boolean)->Unit) {
@@ -70,7 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,repo::setAutoRefresh)
             Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                 MobileQuery.entries.forEachIndexed { i,kind ->
-                    if(i>0) HorizontalDivider(color=outline)
+                    if(i>0) SettingsCapsuleDivider()
                     Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=ready) {
                         repo.query(kind,"",campus)
                     }.padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -96,15 +101,51 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         }
         if(state.account==account && state.status.isNotBlank()) Text(state.status,color=muted,fontSize=14.sp)
     }
-    if(passwordDialog) AlertDialog(
+    if(passwordDialog) Dialog(
         onDismissRequest={savedInput="";passwordDialog=false},
-        title={Text("保存教务密码")},
-        text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text("再次验证密码后加密保存，仅用于本机自动重新登录。")
-            SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) { }
-        }},
-        confirmButton={TextButton(interactionSource=rememberCampusPressSource(),enabled=ready && savedInput.isNotBlank(),onClick={
-            val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
-        }) { Text("验证并保存") }},
-        dismissButton={TextButton(interactionSource=rememberCampusPressSource(),onClick={savedInput="";passwordDialog=false}) { Text("取消") }})
+        properties=DialogProperties(usePlatformDefaultWidth=false)
+    ) {
+        val canSave=ready && savedInput.isNotBlank()
+        Column(
+            Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
+                .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
+                .background(if(dark) panel else Color.White).padding(18.dp)
+        ) {
+            Column(Modifier.padding(horizontal=6.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("保存教务密码",color=ink,fontSize=21.sp,fontWeight=FontWeight.SemiBold)
+                Text("再次验证密码后加密保存，仅用于本机自动重新登录。",color=muted,fontSize=15.sp,lineHeight=22.sp)
+                Spacer(Modifier.height(2.dp))
+                SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) {
+                    if(canSave) {
+                        val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick={
+                    val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+                },
+                enabled=canSave,
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),
+                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
+                interactionSource=rememberCampusPressSource()
+            ) {
+                Text("验证并保存",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick={savedInput="";passwordDialog=false},
+                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                shape=RoundedCornerShape(50),
+                colors=ButtonDefaults.buttonColors(
+                    containerColor=CampusPalette.control(dark),contentColor=ink
+                ),
+                interactionSource=rememberCampusPressSource()
+            ) {
+                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
+    }
 }

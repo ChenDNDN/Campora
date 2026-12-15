@@ -356,7 +356,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 35.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
-            verticalArrangement=Arrangement.spacedBy(32.dp)
+            verticalArrangement=Arrangement.spacedBy(18.dp)
         ) {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
@@ -421,7 +421,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
                                 Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                                     group.codes.forEachIndexed { index,code ->
-                                        if(index>0) HorizontalDivider(Modifier.padding(horizontal=SettingsCapsule.horizontal),color=outline)
+                                        if(index>0) SettingsCapsuleDivider()
                                         Column(Modifier.fillMaxWidth().padding(horizontal=SettingsCapsule.horizontal,vertical=14.dp),
                                             verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                             Text(code,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=ink)
@@ -450,7 +450,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     item(key="selected-school") {
                         SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
                     }
-                    item(key="school-identity") {
+                    item(key="school-core-group") {
                         AccountCard(panel,outline) {
                             Row(Modifier.fillMaxWidth().settingsRowHeight()
                                 .campusClickable(enabled=hasSchool && !schoolBusy,role=Role.Button) { auth() }
@@ -461,11 +461,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                             }
-                        }
-                    }
-                    if(selectedSchool.id=="bupt") {
-                        item(key="school-academic") {
-                            AccountCard(panel,outline) {
+                            if(selectedSchool.id=="bupt") {
+                                SettingsCapsuleDivider()
                                 Row(Modifier.fillMaxWidth().settingsRowHeight()
                                     .campusClickable(enabled=!schoolBusy) { openSection("教务查询") }
                                     .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -474,52 +471,48 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(22.dp))
                                 }
                             }
-                        }
-                    }
-                    item(key="school-campus") {
-                        key(selectedSchool.id) {
-                            GeneralChoiceCapsule("常用校区",schoolCampus,availableCampuses,
-                                panel,outline,ink,muted,enabled=hasSchool && !schoolBusy,
-                                emptyLabel=campusLabel,onSelect={vm.campus(it)})
+                            SettingsCapsuleDivider()
+                            key(selectedSchool.id) {
+                                GeneralChoiceRow("常用校区",schoolCampus,availableCampuses,
+                                    ink,muted,enabled=hasSchool && !schoolBusy,
+                                    emptyLabel=campusLabel,onSelect={vm.campus(it)})
+                            }
                         }
                     }
                     item(key="change-school") {
                         Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
-                            Text("切换学校",fontSize=16.sp,color=ink)
+                            Text("切换学校",fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
                         }
                     }
                 }
                 "常规" -> {
-                    item(key="general-haptics") {
-                        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
-                            .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
-                                indication=LocalIndication.current,onValueChange={vm.haptics(it)})
-                            .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                            verticalAlignment=Alignment.CenterVertically) {
-                            Text("触觉反馈",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                            CampusToggle(hapticsEnabled)
-                        }
-                    }
-                    item(key="general-appearance") {
-                        GeneralChoiceCapsule("外观",mode,
-                            listOf("system" to "系统","light" to "浅色","dark" to "深色"),
-                            panel,outline,ink,muted,onSelect={vm.theme(it)})
-                    }
-                    item(key="general-navigation") {
-                        GeneralChoiceCapsule("标签栏",design.id,
-                            CampusDesignTheme.entries.map { it.id to it.label },
-                            panel,outline,ink,muted,onSelect={ id ->
-                                val next=CampusDesignTheme.fromId(id)
-                                if(!applyingTheme && next!=design) {
-                                    applyingTheme=true
-                                    vm.setDesignTheme(next,onSaved={applyingTheme=false},onFailure={applyingTheme=false})
-                                }
-                            })
-                    }
-                    item(key="general-icon") {
+                    item(key="general-group") {
                         AccountCard(panel,outline) {
+                            Row(Modifier.fillMaxWidth().settingsRowHeight()
+                                .toggleable(value=hapticsEnabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
+                                    indication=LocalIndication.current,onValueChange={vm.haptics(it)})
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("触觉反馈",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                CampusToggle(hapticsEnabled)
+                            }
+                            SettingsCapsuleDivider()
+                            GeneralChoiceRow("外观",mode,
+                                listOf("system" to "系统","light" to "浅色","dark" to "深色"),
+                                ink,muted,onSelect={vm.theme(it)})
+                            SettingsCapsuleDivider()
+                            GeneralChoiceRow("标签栏",design.id,
+                                CampusDesignTheme.entries.map { it.id to it.label },
+                                ink,muted,onSelect={ id ->
+                                    val next=CampusDesignTheme.fromId(id)
+                                    if(!applyingTheme && next!=design) {
+                                        applyingTheme=true
+                                        vm.setDesignTheme(next,onSaved={applyingTheme=false},onFailure={applyingTheme=false})
+                                    }
+                                })
+                            SettingsCapsuleDivider()
                             Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("应用图标") }
                                 .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                                 verticalAlignment=Alignment.CenterVertically) {
@@ -533,43 +526,46 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
                 "应用图标" -> item {
                     val cardSurface=CampusPalette.card(dark)
+                    val unselectedStroke=CampusPalette.cardBorder(dark)
                     Column(Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp)) {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                                AppIconOption.entries.forEach { option ->
-                                    val selected=appIcon==option
-                                    val borderColor by animateColorAsState(if(selected) ink else outline,label="iconOptionBorder")
-                                    Column(
-                                        Modifier.weight(1f)
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(cardSurface)
-                                            .border(if(selected) 2.dp else 1.dp,borderColor,RoundedCornerShape(22.dp))
-                                            .campusClickable(enabled=!applyingIcon) {
-                                                if(option!=appIcon) iconConfirmation=option
-                                            }
-                                            .padding(vertical=18.dp,horizontal=12.dp),
-                                        horizontalAlignment=Alignment.CenterHorizontally
-                                    ) {
-                                        val optionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
-                                        Image(
-                                            painter=painterResource(option.artworkRes),
-                                            contentDescription="${optionLabel}应用图标",
-                                            contentScale=ContentScale.Crop,
-                                            modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(1.dp,outline.copy(alpha=0.6f),RoundedCornerShape(22.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            AppIconOption.entries.forEach { option ->
+                                val selected=appIcon==option
+                                val borderColor by animateColorAsState(if(selected) ink else unselectedStroke,label="iconOptionBorder")
+                                Column(
+                                    Modifier.weight(1f)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(cardSurface)
+                                        .then(
+                                            if(selected) Modifier.border(2.dp,borderColor,RoundedCornerShape(24.dp))
+                                            else if(borderColor.alpha>0f) Modifier.border(.5.dp,borderColor,RoundedCornerShape(24.dp))
+                                            else Modifier
                                         )
-                                        Spacer(Modifier.height(12.dp))
-                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                            Text(optionLabel,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
-                                            if(selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(18.dp))
+                                        .campusClickable(enabled=!applyingIcon) {
+                                            if(option!=appIcon) iconConfirmation=option
                                         }
+                                        .padding(vertical=22.dp,horizontal=12.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally
+                                ) {
+                                    val optionLabel=androidx.compose.ui.res.stringResource(option.labelRes)
+                                    Image(
+                                        painter=painterResource(option.artworkRes),
+                                        contentDescription="${optionLabel}应用图标",
+                                        contentScale=ContentScale.Crop,
+                                        modifier=Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).border(.5.dp,outline,RoundedCornerShape(22.dp))
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                        Text(optionLabel,fontSize=16.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,color=ink)
+                                        if(selected) Icon(Icons.Default.Check,"已选中",tint=ink,modifier=Modifier.size(18.dp))
                                     }
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             "切换图标需要退出应用。确认后将关闭 Campora，请从桌面重新打开。",
-                            color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=6.dp)
+                            color=muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(horizontal=6.dp)
                         )
                     }
                 }
@@ -622,11 +618,11 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     item(key="about-links") {
                         Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
                             AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/campus-assistant/blob/main/README.md") }
-                            HorizontalDivider(color=outline)
+                            SettingsCapsuleDivider()
                             AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
-                            HorizontalDivider(color=outline)
+                            SettingsCapsuleDivider()
                             AboutMenuRow("隐私政策",ink,muted) { openSection("隐私政策") }
-                            HorizontalDivider(color=outline)
+                            SettingsCapsuleDivider()
                             AboutMenuRow("开源许可",ink,muted) { openSection("开源许可") }
                         }
                     }
@@ -832,7 +828,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @Composable internal fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
     Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
         entries.forEachIndexed { i,e ->
-            if(i>0) HorizontalDivider(color=outline)
+            if(i>0) SettingsCapsuleDivider(startIndent=if(e.icon!=null) 56.dp else SettingsCapsule.horizontal)
             val actionModifier=if(e.checked!=null) Modifier.toggleable(
                 value=e.checked,role=Role.Switch,interactionSource=rememberCampusPressSource(),
                 indication=LocalIndication.current,onValueChange={e.action()}
@@ -856,9 +852,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 }
 
 
-/** Shared single-choice control for appearance, tab bar and school campus. */
-@Composable internal fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
-    panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
+/** Shared single-choice row for grouped Settings/School cards (without outer capsule). */
+@Composable internal fun GeneralChoiceRow(label:String,selected:String,options:List<Pair<String,String>>,
+    ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
     val selectable=enabled && options.isNotEmpty()
     val menu=remember { MutableTransitionState(false) }
     LaunchedEffect(selectable) { if(!selectable) menu.targetState=false }
@@ -866,7 +862,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val triggerPressed by triggerSource.collectIsPressedAsState()
     val shade=(if(LocalCampusDark.current) Color.White else Color.Black).copy(alpha=.10f)
     Box(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+        Row(Modifier.fillMaxWidth().settingsRowHeight()
             .background(if(triggerPressed && selectable) shade else Color.Transparent)
             .clickable(enabled=selectable,role=Role.Button,interactionSource=triggerSource,indication=null) { menu.targetState=!menu.targetState }
             .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -899,5 +895,13 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
             }
         }
+    }
+}
+
+/** Shared single-choice control wrapped in a standalone 27dp small capsule. */
+@Composable internal fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
+    panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
+    Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+        GeneralChoiceRow(label,selected,options,ink,muted,enabled,emptyLabel,onSelect)
     }
 }

@@ -1,11 +1,18 @@
 package cn.campora.app
 
 import android.net.Uri
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -173,7 +180,20 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                             Text(if(mins>=60) "距离上课还有 ${mins/60} 小时 ${mins%60} 分钟" else "距离上课还有 ${mins} 分钟",
                                 fontSize=13.sp,color=green)
                         } else if(feature.date==date && state==HomeLessonState.ONGOING) {
-                            Text("课程进行中",fontSize=13.sp,color=green)
+                            val totalMins=java.time.Duration.between(feature.start,feature.end).toMinutes().coerceAtLeast(1L)
+                            val elapsedMins=java.time.Duration.between(feature.start,now.toLocalTime()).toMinutes().coerceIn(0L,totalMins)
+                            val remainMins=(totalMins-elapsedMins).coerceAtLeast(0L)
+                            val pulse=rememberInfiniteTransition(label="liveClassPulse").animateFloat(
+                                initialValue=.35f,targetValue=1f,
+                                animationSpec=infiniteRepeatable(tween(1100,easing=FastOutSlowInEasing),RepeatMode.Reverse),
+                                label="liveClassAlpha"
+                            )
+                            HomeProgress(elapsedMins.toFloat()/totalMins.toFloat(),green)
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(green.copy(alpha=pulse.value)))
+                                Text(if(remainMins>0L) "课程进行中 · 距下课还有 ${remainMins} 分钟" else "课程即将结束",
+                                    fontSize=13.sp,fontWeight=FontWeight.Medium,color=green)
+                            }
                         }
                         Text(if(schedule?.optBoolean("mobileLive")==true) "最近教务查询" else "离线课表记录",fontSize=12.sp,color=muted)
                     } else {
@@ -204,15 +224,21 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 HomeSection("校园服务","全部服务",{go("services")})
                 HomeSurface {
                     if(bupt) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal=5.dp,vertical=5.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=8.dp)) {
                             listOf(Triple(SettingsGlyphs.identity,"成绩查询","grades"),Triple(SettingsGlyphs.classroom,"空闲教室","rooms"),
                                 Triple(SettingsGlyphs.map,"校园地图","map"),Triple(SettingsGlyphs.bus,"校际班车","bus"))
                                 .filter { context.provider.capabilities.containsKey(it.third) }.forEach { (icon,label,route) ->
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).campusClickable(role=Role.Button){go(route)}
-                                    .padding(horizontal=3.dp,vertical=13.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                    .padding(horizontal=3.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,
                                     verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    Icon(icon,null,modifier=Modifier.size(25.dp))
-                                    Text(label,fontSize=12.sp,textAlign=TextAlign.Center,lineHeight=16.sp)
+                                    Box(
+                                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+                                            .background(CampusPalette.control(dark)),
+                                        contentAlignment=Alignment.Center
+                                    ) {
+                                        Icon(icon,null,tint=CampusPalette.ink(dark),modifier=Modifier.size(22.dp))
+                                    }
+                                    Text(label,fontSize=12.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,lineHeight=16.sp)
                                 }
                             }
                         }
