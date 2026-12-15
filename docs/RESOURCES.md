@@ -1,6 +1,6 @@
 # Campora Android 资源存储、编译期图标生成与保护规范
 
-自 **1.2.34** 起，Campora 将资源严格划分为三大层：**仅系统必需的 6 域 Android `res/`**、**不进入 APK `res/` 的编译期 UI 矢量源目录 `icons/ui/`**，以及**按域归类的 `assets/`**，兼顾源码维护清晰度与 APK 内控件图标防直接预览。
+自 **1.2.35** 起，Campora 在源码 `app/src/main/res/` 下保持 **7 域统一归档**，但 Gradle Android `res.directories` 仅注册 6 个系统必需域，第 7 域 `res/ui/drawable/` 仅作为编译期代码生成输入源（**绝不打包进 APK `res/`**），兼顾源码统一管理与 APK 内控件图标防直接预览。
 
 ---
 
@@ -54,10 +54,10 @@ app/src/main/res/
 
 ---
 
-## 二、`app/src/main/icons/ui/`（编译期代码生成，不打包进 APK `res/`）
+## 二、`app/src/main/res/ui/drawable/`（留在源码 `res/` 内，仅编译期代码生成，不打包进 APK `res/`）
 
-30 个应用自研 UI 控件矢量图标（`ui_ic_tab_*.xml` 4 个、`ui_ic_scan_*.xml` 4 个、`ui_ic_settings_*.xml` 22 个）以标准 Android `<vector>` XML 存放在 `app/src/main/icons/ui/`（**不注册到 Android `res/`**）：
-- **源码维护**：在 Android Studio 中可像普通 XML 一样直接可视化预览、增删和修改单个图标文件。
+30 个应用自研 UI 控件矢量图标（`ui_ic_tab_*.xml` 4 个、`ui_ic_scan_*.xml` 4 个、`ui_ic_settings_*.xml` 22 个）以标准 Android `<vector>` XML 统一归档于 `app/src/main/res/ui/drawable/`（**不注册到 Gradle `res.directories`**）：
+- **源码维护**：在源码 `res/` 体系内与其余 6 域整齐并列，IDE 中可直接可视化预览、增删和修改单个图标文件。
 - **编译期生成**：`app/build.gradle.kts` 中的缓存任务 `GenerateUiVectorsTask` 在编译期将 XML 路径命令直接生成为 `CamporaUiVectors.kt`（原生 Compose `ImageVector.Builder` 字节码，不产生任何 APK `res/` XML 文件）。
 - **APK 效果**：打包后的 Release APK 的 `res/` 中**0 个 UI 控件 XML**（仅保留上述 12 个系统必需文件），第三方无法在 APK 浏览器里直接预览应用控件图标。
 
@@ -89,7 +89,7 @@ app/src/main/assets/
 | `res/launcher/mipmap-anydpi-v26/` | `ic_launcher` | Android 标准启动器与包级图标入口 |
 | `res/notification/{drawable,values}/` | `ic_stat_`、`notif_` | 状态栏/通知中心小图标与通知渠道文案 |
 | `res/school/drawable*/` | `school_` | 按 `school_<类型>_<schoolId>` 命名 |
-| `icons/ui/` | `ui_ic_` | 编译期生成为 `CamporaUiVectors`，不进入 APK `res/` |
+| `res/ui/drawable/` | `ui_ic_` | 留在源码 `res/` 体系内但仅由编译期生成为 `CamporaUiVectors`，不进入 APK `res/` |
 | `res/theme/values*/` | `theme_` | 主题色板令牌与深浅色窗口样式 |
 | `res/system/{raw,xml}/` | `system_` | FileProvider、资源裁剪规则等系统配置 |
 

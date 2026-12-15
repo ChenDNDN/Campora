@@ -1,3 +1,13 @@
+## 1.2.35 当前视觉与动效基线
+
+- **浅色中性层级**：画布 `#EFEFF4` + 纯白浮起卡片 `#FFFFFF`（`lightControl` `#E3E3E8`、`lightSelected` `#DADAE0`、`lightOutline` `#DFDFE5`、`lightInk` `#1C1C1E`、`lightMuted` `#6E6E73`）。
+- **深色 OLED 碳黑层级**：保持 1.2.33 的 `#0E0E10` 画布 + `#1C1C1E / #262628 / #2C2C2E / #3A3A3C` 层级。
+- **经典标签栏**：切换标签时选中高亮胶囊直接与图标变色/填充同帧达到 100% 亮度（无 150ms 延迟淡入）；Liquid Glass 悬浮岛底栏保持 `24dp` 留白、`368dp` 上限与 `0.18f` 扩散。
+- **页面转场与返回手势**：普通页面/设置页采用 50% / 50% 对称淡入淡出交接，按钮返回与系统返回手势收尾统一使用同一正向临界阻尼弹簧（400/1.0）；扫一扫进出与手势收尾统一使用 320ms `FastOutSlowIn` 淡入淡出。
+- **页面结构**：「学校」页与「统一身份认证」页共用垂直居中 `SchoolIdentityHeader`（82dp 校徽 + 26sp 校名）；「关于」页顶部直接展示 Campora 品牌信息（82dp 图标 + 版本/标语/简介），下方展示 4 项功能按钮卡片。
+
+---
+
 ## 1.2.33 当前视觉基线
 
 - **浅色中性层级**：画布 `#F5F5F7` + 纯白浮起卡片 `#FFFFFF`（`lightControl` `#EBEBF0`、`lightSelected` `#E5E5EA`、`lightInk` `#1C1C1E`、`lightMuted` `#6E6E73`、`lightOutline` `#E5E5EA`）。

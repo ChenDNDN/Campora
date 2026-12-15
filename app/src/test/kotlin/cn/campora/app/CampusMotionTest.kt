@@ -39,7 +39,7 @@ class CampusMotionTest {
         val settings=root.copy(settings=listOf(""))
         val child=settings.copy(settings=listOf("","常规"))
         val pairs=listOf(root to detail,settings to child,root to settings)
-        assertEquals(.42f,PageMotion.handoff,.00001f)
+        assertEquals(.50f,PageMotion.handoff,.00001f)
         assertEquals(1f,PageMotion.outgoingAlpha(0f),.00001f)
         assertEquals(0f,PageMotion.incomingAlpha(0f),.00001f)
         assertEquals(0f,PageMotion.outgoingAlpha(PageMotion.handoff),.00001f)
@@ -51,8 +51,8 @@ class CampusMotionTest {
             val gesture=CampusMotionLeg(b,a,predictive=true)
             assertTrue(push.forward)
             assertFalse(pop.forward)
-            assertEquals(0f,pop.contentAlpha(true,.58f),.00001f)
-            assertEquals(0f,pop.contentAlpha(false,.58f),.00001f)
+            assertEquals(0f,pop.contentAlpha(true,.50f),.00001f)
+            assertEquals(0f,pop.contentAlpha(false,.50f),.00001f)
             for(i in 0..100) {
                 val p=i/100f
                 for(leg in listOf(push,pop,gesture)) {
@@ -79,29 +79,33 @@ class CampusMotionTest {
         }
     }
 
-    @Test fun uninterruptedTimeCurvesAreMirroredIncludingScanner() {
+    @Test fun buttonBackAndGestureSettleShareSameForwardCurveAndCalmScannerFade() {
+        assertEquals(320,PageMotion.scannerDurationMs)
+        assertEquals(320,PageMotion.scannerRemainingDurationMs(0f,1f))
+        assertEquals(160,PageMotion.scannerRemainingDurationMs(0.5f,1f))
+        assertEquals(1,PageMotion.scannerRemainingDurationMs(1f,1f))
         for(scanner in listOf(false,true)) {
-            assertEquals(0f,PageMotion.timeProgress(0f,true,scanner),.00001f)
-            assertEquals(1f,PageMotion.timeProgress(1f,false,scanner),.00001f)
-            for(i in 0..100) {
-                val t=i/100f
-                val push=PageMotion.timeProgress(t,true,scanner)
-                val pop=PageMotion.timeProgress(1f-t,false,scanner)
-                assertEquals(1f,push+pop,.00001f)
+            assertEquals(0f,PageMotion.timeProgress(0f,scanner),.00001f)
+            assertEquals(1f,PageMotion.timeProgress(1f,scanner),.00001f)
+            var prev=0f
+            for(i in 1..100) {
+                val cur=PageMotion.timeProgress(i/100f,scanner)
+                assertTrue(cur>=prev-1e-5f)
+                prev=cur
             }
         }
         val root=CampusMotionScene("home",CampusMainPage("home",1))
         val detail=root.copy(page=CampusMainPage("weather",2))
         val push=CampusMotionLeg(root,detail)
         val pop=CampusMotionLeg(detail,root)
+        val gesture=CampusMotionLeg(detail,root,predictive=true)
         for(i in 0..100) {
-            val t=i/100f
-            val p=PageMotion.timeProgress(t,true)
-            val q=PageMotion.timeProgress(1f-t,false)
-            for(upper in listOf(true,false)) {
-                assertEquals(push.pageAlpha(upper,p),pop.pageAlpha(upper,q),.0001f)
-                assertEquals(push.pageOffset(upper,p),pop.pageOffset(upper,q),.0001f)
-            }
+            val p=i/100f
+            // Equal 50/50 fade-out and fade-in windows for push, button pop, and gesture pop.
+            assertEquals(push.contentAlpha(true,p),pop.contentAlpha(true,p),.0001f)
+            assertEquals(push.contentAlpha(false,p),pop.contentAlpha(false,p),.0001f)
+            assertEquals(pop.contentAlpha(true,p),gesture.contentAlpha(true,p),.0001f)
+            assertEquals(pop.contentAlpha(false,p),gesture.contentAlpha(false,p),.0001f)
         }
     }
 

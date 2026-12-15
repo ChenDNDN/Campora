@@ -1,3 +1,11 @@
+# Campora 1.2.35 / 92
+
+claude/ux-polish-1.2.35 · 基于 main d4ca5e5（1.2.34 / 91）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。
+
+完成 `res/ui/drawable/` 归位且不进 APK `res/`、按钮与系统手势返回动画统一（含扫一扫 320ms 淡出）、经典底栏即时高亮、浅色 `#EFEFF4` 灰底白卡强化、「学校」页与「关于」页布局整合。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.2.34 / 91
 
 claude/hide-ui-icons-from-apk-res-1.2.34 · 基于 main edfa9d3（1.2.33 / 90）· 按所有者授权直接合并、删临时分支并交付正式签名 APK。

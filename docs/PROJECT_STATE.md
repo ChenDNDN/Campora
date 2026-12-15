@@ -1,3 +1,9 @@
+## 1.2.35 / 92
+
+基于 main d4ca5e5。将 30 个 UI 控件 XML 归位源码 `res/ui/drawable/` 但保持不进入 Android `res.directories`（APK `res/` 维持 12 文件、0 控件 XML 预览）；统一按钮返回与系统手势返回曲线（普通页 50/50 对称淡入淡出 + 同源弹簧，扫一扫 320ms 舒缓淡出）；经典底栏高亮改为与图标同帧即时达到最亮；浅色画布调至 `#EFEFF4` 拉开白卡层次；「学校」页对齐统一身份认证页垂直排布；「关于」页整合 Campora 介绍至上方、按钮置于下方。
+
+---
+
 ## 1.2.34 / 91
 
 基于 main edfa9d3。将 30 个自研 UI 控件矢量 XML 从 `res/ui/` 迁出至 `app/src/main/icons/ui/`，改由 Gradle 缓存任务 `GenerateUiVectorsTask` 在编译期生成 `CamporaUiVectors` 编入 DEX，彻底消除 APK `res/` 中的控件图标 XML 预览（Release APK `res/` 缩减至 12 个系统必需文件，并继续执行 AAPT2 资源名折叠混淆）。详见 [RESOURCES.md](RESOURCES.md)。

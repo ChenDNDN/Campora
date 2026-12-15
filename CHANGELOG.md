@@ -1,3 +1,14 @@
+# 1.2.35 / 92（`res/ui` 编译期归位、返回动画一致化、经典底栏即时高亮与页面排版精修）
+
+- **30 个 UI 控件 XML 归位源码 `res/ui/drawable/` 且禁止 APK 预览**：将 30 个控件 XML 移回 `app/src/main/res/ui/drawable/` 统一管理，但不注册至 Gradle `res.directories`，继续由 `GenerateUiVectorsTask` 编译期生成 `CamporaUiVectors` 编入 DEX，确保打包后的 APK `res/` 仅保留 12 个系统必需文件（0 个可预览控件 XML）。
+- **按钮返回与系统返回手势动画完全一致（含扫一扫）**：普通页面/设置页交接点调整为 50% / 50% 严格对称（淡出与淡入同样平稳），点击返回按钮与系统返回手势收尾统一使用同一套正向临界阻尼物理弹簧；扫一扫页面淡入淡出放慢至舒缓的 320ms `FastOutSlowIn`，且手势松手收尾统一按剩余比例走同一 320ms 淡出曲线。
+- **经典标签栏高亮即时同步**：移除 `BottomNavigation.kt` 中选中胶囊的 150ms 淡入动画，使高亮背景与图标变色/填充在同一帧同步达到最亮。
+- **浅色模式背景与卡片区分度增强**：浅色画布由 `#F5F5F7` 调整为经典 iOS Grouped `#EFEFF4`（次级控件 `#E3E3E8`、选中 `#DADAE0`、细边框 `#DFDFE5`），与纯白卡片 `#FFFFFF` 拉开清晰层次；同步更新 `theme_colors.xml`。
+- **「学校」与「关于」页面排版整合**：「学校」页顶部改用与「统一身份认证」页一致的居中垂直 `SchoolIdentityHeader`（82dp 圆形校徽 + 居中 26sp 校名）；「关于」页直接将原「Campora Android 版」品牌信息、版本号、标语与简介整合至上方（82dp 图标紧凑一屏），下方排列 4 项功能按钮卡片并移除冗余二级子页。
+- **验证状态**：本地与 CI 全量单测、阻塞式 `lintDebug`、APK `res/` 12 文件审计与固定签名校验通过；iQOO 13 真机手势动画、浅色对比度及页面观感待实测。
+
+---
+
 # 1.2.34 / 91（30 个 UI 控件图标迁出 APK `res/` 改为编译期代码生成）
 
 - **编译期 UI 矢量生成（隐藏 APK `res/` 控件 XML 预览）**：将 30 个应用自研 UI 控件图标（`ui_ic_tab_*` 4、`ui_ic_scan_*` 4、`ui_ic_settings_*` 22）从 `app/src/main/res/ui/drawable/` 迁至不参与 Android `res` 打包的 `app/src/main/icons/ui/`，通过 `app/build.gradle.kts` 内置缓存任务 `GenerateUiVectorsTask` 在编译期自动生成 `CamporaUiVectors.kt`（原生 Compose `ImageVector.Builder` 字节码）。

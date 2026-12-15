@@ -1,8 +1,5 @@
 package cn.campora.app
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
@@ -65,13 +62,8 @@ internal val destinations = listOf(
         destinations.forEach { item ->
             val active = selected==item.route
             val interaction=rememberCampusPressSource()
-            // Interpolate alpha only, never the RGB of transparent black.
-            // The departing tab clears immediately so two pills cannot appear selected.
-            val opacity by animateFloatAsState(
-                targetValue=if(active) 1f else 0f,
-                animationSpec=tween(if(active) 150 else 0,easing=FastOutSlowInEasing),label="navigation pill opacity"
-            )
-            val pill=selectedColor.copy(alpha=if(active) opacity.coerceIn(0f,1f) else 0f)
+            // Highlight pill reaches full brightness on the exact same frame as the icon color/fill switch.
+            val pill=if(active) selectedColor else Color.Transparent
             // The 62dp full-width slot owns the touch target; the 48dp pill is visual only.
             Box(Modifier.weight(1f).fillMaxHeight()
                 .selectable(selected=active,role=Role.Tab,interactionSource=interaction,indication=null,onClick={onSelect(item.route)})
