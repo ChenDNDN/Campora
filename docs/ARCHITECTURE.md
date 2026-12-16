@@ -21,15 +21,21 @@
 
 `ReminderCoordinator` 在业务状态就绪后按学校和身份隔离计划，使用独立的离线授权。`ReminderPlan` 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 `ReminderEvent`。`ReminderEngine` 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。课程卡使用固定标识，其他提醒按事件去重。当前版本未实现远程推送。
 
-## 目标包结构演进
+## 现行包结构（`cn.campora.app`）
 
-当前 `cn.campora.app` 根包下的源文件将按领域整理进单模块子包（入口类 `MainActivity` 及 `AndroidManifest.xml` 引用的系统组件继续保留在 `cn.campora.app` 以保障覆盖安装兼容性）：
+自 `1.3.10` 起，`:app` 内全部源码与单元测试已完成单模块按领域分包；`AndroidManifest.xml` 中直接声明的入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）继续保留在根包 `cn.campora.app` 以保障覆盖安装与系统广播兼容：
 
-- `cn.campora.app.design` — 主题、色板、阴影、顶栏、底栏、控件与触觉
-- `cn.campora.app.motion` — 转场控制器、矢量形变、抽屉与搜索动效
+- `cn.campora.app` — 入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）
+- `cn.campora.app.design` — 主题、色板、阴影、顶栏、底栏、图标与触觉
+- `cn.campora.app.motion` — 转场控制器、矢量形变、抽屉、搜索动效与滚动记忆
 - `cn.campora.app.navigation` — 主标签与业务/个人管理导航
-- `cn.campora.app.feature.*` — 首页、日常、教务、账户、设置、扫码等业务界面与逻辑
-- `cn.campora.app.reminder` — 本地通知与日程提醒调度
-- `cn.campora.app.school.{bupt,tust}` — 各高校专属认证、教务与校园服务实现
+- `cn.campora.app.data` — DataStore、本机备份编解码、Campora Cloud API 与 QQ 账户仓库
+- `cn.campora.app.school` — 多高校抽象、通用认证/登录/诊断面板，以及 `school.bupt`、`school.tust` 各高校专属实现
+- `cn.campora.app.feature.academic` — 课程表、考试、课程详情抽屉与教务逻辑
+- `cn.campora.app.feature.home` — 首页仪表盘、日常频道页、校园服务与地图灯箱
+- `cn.campora.app.feature.account` — Campora ID 账户与资料编辑页
+- `cn.campora.app.feature.settings` — 独立全屏设置页与原生法务阅读器
+- `cn.campora.app.feature.scanner` — 相机/相册扫码与码制解析
+- `cn.campora.app.reminder` — 本地通知、日程计划与 OriginOS SuperX 适配
 
 更早期的 1.2 业务隔离设计见 [archive/ARCHITECTURE_1_2.md](archive/ARCHITECTURE_1_2.md)。

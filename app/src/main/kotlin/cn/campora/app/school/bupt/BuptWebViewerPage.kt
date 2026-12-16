@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import cn.campora.app.*
+import cn.campora.app.design.*
+import cn.campora.app.school.*
 
 /** Scoped official BUPT campus web viewer (Teaching Cloud homework / campus notices).
  *  Injects persisted encrypted auth.bupt.edu.cn CAS cookies before load so BUPT SSO opens

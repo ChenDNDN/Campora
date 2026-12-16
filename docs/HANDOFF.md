@@ -1,3 +1,9 @@
+# Campora 1.3.10 / 104
+
+`refactor/android-package-structure` · 基于 main fdec603（PR #79 仓库规范化）。完成 `:app` 源码与单元测试按领域分包整理（11 个子包 + 3 个根包 Manifest 入口组件），本地通过 `:app:testDebugUnitTest`（138 项全通过）、`:app:lintDebug` 与 `:app:assembleDebug` 验证；iQOO 13 真机覆盖安装验收待实测（未测试）。
+
+---
+
 # Campora 1.3.9 / 103
 
 基于 main bc6f450（1.3.8 / 102）· 按所有者 `/grill-me` 决策提交 PR，经 CI 校验后合并并发布 `v1.3.9`。

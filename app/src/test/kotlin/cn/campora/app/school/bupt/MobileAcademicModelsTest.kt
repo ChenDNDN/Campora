@@ -6,6 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import cn.campora.app.data.*
+import cn.campora.app.school.*
 
 class MobileAcademicModelsTest {
     @Test fun scheduleAndWeekZero() {

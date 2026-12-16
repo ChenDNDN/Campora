@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.campora.app.design.*
 
 @Composable internal fun BusWeekTable(
     trips: List<NoticeTrip>,

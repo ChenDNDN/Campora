@@ -17,6 +17,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import cn.campora.app.data.*
+import cn.campora.app.feature.home.*
+import cn.campora.app.school.*
 
 internal data class MobileAcademicState(
     val account:String?=null,val connected:Boolean=false,val busy:Boolean=false,val loginSucceeded:Boolean=false,val status:String="",

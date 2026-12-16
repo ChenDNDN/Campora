@@ -53,8 +53,13 @@ Campora/
 ├── app/                     # Android 主应用模块（applicationId: cn.campora.app）
 │   └── src/main/
 │       ├── kotlin/cn/campora/app/
-│       │   ├── school/bupt/ # 北京邮电大学专属认证、教务、教学云与班车模块
-│       │   └── school/tust/ # 天津科技大学专属认证与校区模块
+│       │   ├── design/      # 设计系统、双主题、色板、阴影、顶/底栏与触觉
+│       │   ├── motion/      # Campus Motion 2.1 转场、形变、抽屉与动效
+│       │   ├── navigation/  # 四主标签与个人/业务导航
+│       │   ├── data/        # DataStore、备份编解码、云端 API 与 QQ 账户仓库
+│       │   ├── feature/     # home / academic / account / settings / scanner 业务模块
+│       │   ├── reminder/    # 本地提醒调度与 OriginOS SuperX 适配
+│       │   └── school/      # 多高校抽象与 bupt/、tust/ 专属实现
 │       ├── res/             # 按 6+1 职责域组织的资源目录（见 docs/RESOURCES.md）
 │       └── assets/          # 离线法务文本、学校参考数据与地图资源
 ├── macrobenchmark/          # 本地转场与性能基准测试模块

@@ -13,6 +13,7 @@ import org.jsoup.Jsoup
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+import cn.campora.app.data.*
 
 internal data class UcloudCourse(
     val id: String,

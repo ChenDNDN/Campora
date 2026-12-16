@@ -2,8 +2,6 @@ package cn.campora.app.school.bupt
 
 import android.net.Uri
 import cn.campora.app.BuildConfig
-import cn.campora.app.SchoolIdentity
-import cn.campora.app.SchoolLoginException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,6 +15,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
+import cn.campora.app.data.*
+import cn.campora.app.school.*
 
 internal object SchoolCas {
     const val officialPortal = "https://auth.bupt.edu.cn/authserver/login"

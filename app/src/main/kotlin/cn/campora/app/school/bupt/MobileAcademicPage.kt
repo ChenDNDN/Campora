@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cn.campora.app.design.*
+import cn.campora.app.feature.account.*
+import cn.campora.app.school.*
 
 @Composable private fun AcademicToggle(label:String,checked:Boolean,enabled:Boolean,panel:Color,outline:Color,ink:Color,onChange:(Boolean)->Unit) {
     Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()

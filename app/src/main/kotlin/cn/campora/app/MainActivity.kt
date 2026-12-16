@@ -91,6 +91,17 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import cn.campora.app.data.*
+import cn.campora.app.design.*
+import cn.campora.app.feature.academic.*
+import cn.campora.app.feature.account.*
+import cn.campora.app.feature.home.*
+import cn.campora.app.feature.scanner.*
+import cn.campora.app.feature.settings.*
+import cn.campora.app.motion.*
+import cn.campora.app.navigation.*
+import cn.campora.app.reminder.*
+import cn.campora.app.school.*
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()

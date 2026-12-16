@@ -8,6 +8,8 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.security.MessageDigest
+import cn.campora.app.data.*
+import cn.campora.app.feature.academic.*
 
 /** Convert only known business fields; never persist or render arbitrary response payloads. */
 internal object MobileAcademicModels {

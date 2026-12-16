@@ -1,10 +1,10 @@
 package cn.campora.app.school.bupt
 
-import cn.campora.app.PersistedSsoCookie
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import cn.campora.app.school.*
 
 class BuptUcloudAndSessionTest {
     @Test fun schoolSpecificKotlinFilesAreSeparatedBySchoolCode() {

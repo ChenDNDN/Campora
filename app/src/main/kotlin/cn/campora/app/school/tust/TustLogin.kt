@@ -23,6 +23,8 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import cn.campora.app.data.*
+import cn.campora.app.school.*
 
 /** Experimental native adapter. Reference: RoomGap CAS protocol (MIT).
  * Only the owner enters the password and any SMS code. No MFA bypass. */
