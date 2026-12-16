@@ -1,3 +1,9 @@
+## 1.3.4 / 98
+
+基于 main 7d436f5。统一设置首页及全部子页（含法务页）顶部模糊至主页面标准（`topHeight = maxOf(safeTop + 80.dp, 112.dp)` + `.background(bg)` + `mainHeaderBrush(80.dp)` 平滑遮罩 + 状态栏防误触层）；将设置页搜索框与关闭圆钮的阴影/描边完全对齐顶栏悬浮圆钮规范（浅色纯白无边框 + `Content 0.85f` 轻影，深色无影 + `0.5dp` 6% 白边，修复关闭圆钮双重 alpha 衰减并锁定 `X` 形态收回不变形为放大镜）；将课程表基准行高由 `54dp` 压缩至紧凑单屏 `40dp`（表头 `42dp`，保留左侧 3 行时间与不透明全显课程块）。
+
+---
+
 ## 1.3.3 / 97
 
 基于 main a0504d2。完成 Android 端对接 `https://api.campora.cn`（QQ 账户本机优先 + 后台静默云端同步、云端账户 ID 展示、退出会话吊销与「注销云端账户」、启动静默检查更新与「关于」页手动检查更新弹窗、首页可关闭活跃公告条）；同步更新应用内 `privacy.html` / `terms.html` 如实披露云端存储与注销权利；新增仓库 `website/`（`campora.cn` 旗舰官网 + 与 App 同步的法务页与 `assetlinks.json`）与 `server/`（无密钥 FastAPI 后端、Caddyfile 与 `deploy.sh` 一键部署脚本），并发布公开 GitHub Release `v1.3.3`。

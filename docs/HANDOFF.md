@@ -1,3 +1,11 @@
+# Campora 1.3.4 / 98
+
+claude/polish-1.3.4 · 基于 main 7d436f5（1.3.3 / 97 + 文档同步 #68/#69）· 按所有者 `/grill-me` 决策直接合并、删临时分支并交付正式签名 APK。
+
+完成设置首页及子页顶部模糊与主页面 `mainHeaderBrush` / `topHeight` / `background(bg)` / `blockChromeTouches()` 100% 对齐；将设置页搜索框与右侧关闭圆钮统一至顶栏悬浮圆钮材质规范（浅色无边框纯白 + `Content 0.85f` 轻影，深色无影 + `0.5dp` 6% 白边，消除双重 alpha 衰减与收回形变为放大镜问题）；并将课程表行高压缩至紧凑单屏 `40dp`。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.3.3 / 97
 
 claude/cloud-account-web-1.3.3 · 基于 main a0504d2（1.3.2 / 96）· 按所有者 `/grill-me` 决策直接合并、删临时分支、发布公开 GitHub Release `v1.3.3` 并交付正式签名 APK 与香港 ECS 一键同步脚本。
