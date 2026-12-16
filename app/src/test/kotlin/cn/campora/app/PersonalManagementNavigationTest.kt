@@ -7,7 +7,8 @@ class PersonalManagementNavigationTest {
     @Test fun schoolEntryAndAccountHaveIndependentRoots() {
         assertEquals(listOf("学校"),PersonalManagementNavigation.initialStack(PersonalManagementNavigation.section("my/school","bupt")!!))
         assertEquals(listOf("选择学校"),PersonalManagementNavigation.initialStack(PersonalManagementNavigation.section("my/school","none")!!))
-        assertEquals(listOf("账户"),PersonalManagementNavigation.initialStack(PersonalManagementNavigation.section("settings/account","bupt")!!))
+        assertEquals(listOf("账户与安全"),PersonalManagementNavigation.initialStack(PersonalManagementNavigation.section("settings/account","bupt")!!))
+        assertEquals(listOf("账户与安全"),PersonalManagementNavigation.initialStack("账户"))
         assertEquals(listOf(""),PersonalManagementNavigation.initialStack(PersonalManagementNavigation.section("settings","bupt")!!))
     }
     @Test fun directSchoolShortcutsReturnToActualCaller() {

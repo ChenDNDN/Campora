@@ -1,3 +1,11 @@
+# Campora 1.3.5 / 99
+
+claude/unified-account-blur-1.3.5 · 基于 main 77d3c73（1.3.4 / 98 + 服务端/官网同步 #71）· 按所有者 `/grill-me` 决策直接合并、删临时分支、发布公开 GitHub Release `v1.3.5` 并交付正式签名 APK。
+
+完成全栈 `Campora ID` 统一账户体系（邮箱注册/登录 + QQ 登录 + 双向绑定/安全解绑 + 修改昵称 + 「账户与安全」重命名 + 可跳过首次引导页）、全站 `.spatialBlur().background(bg)` 修复与两段式 `6dp → 18dp` 渐进模糊 + `78dp` 顶栏统一、贴右紧凑 A–Z 首字母栏、日常顶栏 3 次震动根治与频道长按拖动排序。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.3.4 / 98
 
 claude/polish-1.3.4 · 基于 main 7d436f5（1.3.3 / 97 + 文档同步 #68/#69）· 按所有者 `/grill-me` 决策直接合并、删临时分支并交付正式签名 APK。

@@ -121,6 +121,8 @@ class CampusRepository(private val context: Context) {
     val appIcon = context.settings.data.map { AppIconOption.fromId(it[stringPreferencesKey("app_icon")]) }
     internal val dailyChannels = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { DailyChannelPolicy.normalize(it[stringPreferencesKey("daily_channels")]) }
     internal suspend fun setDailyChannels(channels:List<DailyDestination>) { context.settings.edit { it[stringPreferencesKey("daily_channels")] = DailyChannelPolicy.encode(channels) } }
+    internal val accountOnboardingSeen = context.settings.data.catch { e -> if(e is java.io.IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw e }.map { it[booleanPreferencesKey("account_onboarding_seen")] ?: false }
+    internal suspend fun markAccountOnboardingSeen() { context.settings.edit { it[booleanPreferencesKey("account_onboarding_seen")] = true } }
     suspend fun setTheme(value:String) { context.settings.edit { it[stringPreferencesKey("theme")] = value } }
     suspend fun setCampus(value:String) { context.settings.edit { it[stringPreferencesKey("campus")] = value } }
     internal val tustCampus=context.settings.data.map { it[stringPreferencesKey("campus_tust")] ?: "" }
@@ -567,6 +569,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,dailyDestinations)
     internal fun setDailyChannels(channels:List<DailyDestination>) = run { repo.setDailyChannels(channels) }
+    internal val accountOnboardingSeen:StateFlow<Boolean?> = repo.accountOnboardingSeen.stateIn(viewModelScope,SharingStarted.Eagerly,null)
+    internal fun markAccountOnboardingSeen() = run { repo.markAccountOnboardingSeen() }
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
     private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()

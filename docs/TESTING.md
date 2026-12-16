@@ -1,3 +1,10 @@
+## 1.3.5 验收
+
+- 自动化校验：扩展 `CamporaCloudApiTest`（`Campora ID`、邮箱注册/登录解析、邮箱格式校验、冲突与最后一种方式解绑错误映射）与 `PersonalManagementNavigationTest`（「账户与安全」及旧 `"账户"` 栈兼容迁移）；`python -m py_compile server/main.py` 语法通过；全量单元测试、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名、0 UI `drawable/`）与固定 V2+V3 签名校验通过。
+- 真机待验（未测试）：iQOO 13 实测首次进入账户引导页与右上角跳过、邮箱注册生成 `Campora ID` 与绑定 QQ、QQ 登录绑定邮箱与解绑保护、修改昵称、全站主页/日常/功能/我的/设置/法务页顶部与底部两段式渐进模糊一致性、贴右紧凑 A–Z 首字母选择栏与气泡对齐、长按日常顶栏仅震动 1 次，以及长按拖动排序日常频道。
+
+---
+
 ## 1.3.4 验收
 
 - 自动化校验：全量单元测试、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名、0 UI `drawable/`）与固定 V2+V3 签名校验通过。

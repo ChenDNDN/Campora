@@ -14,14 +14,36 @@ import org.json.JSONObject
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
+internal class CamporaCloudApiException(
+    val code: Int,
+    val detail: String
+) : Exception("cloud_http_${code}_$detail")
+
+internal data class CamporaCloudUser(
+    val userId: Long,
+    val accountUid: String,
+    val email: String = "",
+    val qqBound: Boolean = false,
+    val openId: String = "",
+    val nickname: String = "",
+    val avatarUrl: String? = null,
+    val hasPassword: Boolean = false
+)
+
 internal data class CamporaCloudAuthResult(
     val token: String,
     val expiresAtSec: Long,
-    val userId: Long,
-    val openId: String,
-    val nickname: String,
-    val avatarUrl: String?
-)
+    val user: CamporaCloudUser
+) {
+    val userId: Long get() = user.userId
+    val accountUid: String get() = user.accountUid
+    val email: String get() = user.email
+    val qqBound: Boolean get() = user.qqBound
+    val openId: String get() = user.openId
+    val nickname: String get() = user.nickname
+    val avatarUrl: String? get() = user.avatarUrl
+    val hasPassword: Boolean get() = user.hasPassword
+}
 
 internal data class CamporaAppVersionInfo(
     val latestVersionName: String,
@@ -56,27 +78,76 @@ internal data class CamporaCloudMetaState(
 }
 
 internal object CamporaCloudCodec {
+    private val emailRegex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}$")
+
+    fun isValidEmail(raw: String): Boolean {
+        val clean = raw.trim()
+        return clean.length in 5..128 && emailRegex.matches(clean)
+    }
+
     fun safeHttpsUrl(raw: String): String? = runCatching {
         val uri = URI(raw.trim())
         if (uri.scheme?.lowercase() != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) null
         else uri.toASCIIString()
     }.getOrNull()
 
+    fun parseErrorDetail(body: String): String = runCatching {
+        JSONObject(body).optString("detail", "").trim()
+    }.getOrDefault("")
+
+    fun friendlyError(error: Throwable, fallback: String): String {
+        val api = error as? CamporaCloudApiException ?: return fallback
+        return when (api.detail) {
+            "invalid_email" -> "邮箱格式不正确，请检查后重试"
+            "invalid_password_length" -> "密码长度需为 8 至 128 位"
+            "email_already_registered" -> "该邮箱已注册 Campora 账户，请直接登录"
+            "invalid_credentials" -> "邮箱、Campora ID 或密码不正确"
+            "email_already_bound" -> "该邮箱已绑定其他 Campora 账户"
+            "qq_already_bound" -> "该 QQ 已绑定其他 Campora 账户"
+            "invalid_nickname" -> "昵称不能为空且不超过 64 个字符"
+            "cannot_unbind_last_method" -> "请至少保留邮箱或 QQ 中的一种登录方式"
+            "invalid_or_expired_token", "missing_bearer_token", "empty_bearer_token" -> "云端登录状态已失效，请重新登录"
+            "qq_token_invalid", "qq_app_id_mismatch" -> "QQ 授权校验未通过，请重新授权"
+            else -> fallback
+        }
+    }
+
+    fun parseUser(user: JSONObject): CamporaCloudUser {
+        val userId = user.getLong("id")
+        val openId = user.optString("qq_openid", "").takeUnless { it == "null" }.orEmpty().trim()
+        val rawUid = user.optString("account_uid", "").takeUnless { it == "null" }.orEmpty().trim()
+        val accountUid = rawUid.ifBlank { "CMP-${userId.toString().padStart(6, '0')}" }
+        val email = user.optString("email", "").takeUnless { it == "null" }.orEmpty().trim().lowercase()
+        val qqBound = if (user.has("qq_bound")) user.optBoolean("qq_bound", openId.isNotBlank()) else openId.isNotBlank()
+        val hasPassword = user.optBoolean("has_password", email.isNotBlank())
+        require(userId > 0L && (openId.isNotBlank() || email.isNotBlank() || rawUid.isNotBlank()))
+        return CamporaCloudUser(
+            userId = userId,
+            accountUid = accountUid.take(32),
+            email = email.take(128),
+            qqBound = qqBound,
+            openId = openId.take(256),
+            nickname = user.optString("nickname", "").takeUnless { it == "null" }.orEmpty().trim().take(128),
+            avatarUrl = QqSessionRules.avatar(user.optString("avatar_url", "").takeUnless { it == "null" }.orEmpty()),
+            hasPassword = hasPassword
+        )
+    }
+
+    fun parseUserEnvelope(raw: String): CamporaCloudUser {
+        val json = JSONObject(raw)
+        return parseUser(json.getJSONObject("user"))
+    }
+
     fun parseAuthResult(raw: String): CamporaCloudAuthResult {
         val json = JSONObject(raw)
         val token = json.getString("token").trim()
         val expiresAtSec = json.getLong("expires_at")
-        val user = json.getJSONObject("user")
-        val userId = user.getLong("id")
-        val openId = user.getString("qq_openid").trim()
-        require(token.isNotBlank() && token.length <= 512 && userId > 0L && openId.isNotBlank() && expiresAtSec > 0L)
+        val user = parseUser(json.getJSONObject("user"))
+        require(token.isNotBlank() && token.length <= 512 && expiresAtSec > 0L)
         return CamporaCloudAuthResult(
             token = token,
             expiresAtSec = expiresAtSec,
-            userId = userId,
-            openId = openId,
-            nickname = user.optString("nickname").trim().take(128),
-            avatarUrl = QqSessionRules.avatar(user.optString("avatar_url"))
+            user = user
         )
     }
 
@@ -142,6 +213,52 @@ internal class CamporaCloudClient(
         return cleanBase + path
     }
 
+    private fun executeJson(req: Request): String {
+        http.newCall(req).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                throw CamporaCloudApiException(resp.code, CamporaCloudCodec.parseErrorDetail(body))
+            }
+            return body
+        }
+    }
+
+    suspend fun registerWithEmail(
+        email: String,
+        password: String,
+        nickname: String = ""
+    ): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject()
+                .put("email", email.trim())
+                .put("password", password)
+                .put("nickname", nickname.trim())
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/auth/register"))
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseAuthResult(executeJson(req))
+        }
+    }
+
+    suspend fun loginWithEmail(
+        identifier: String,
+        password: String
+    ): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject()
+                .put("identifier", identifier.trim())
+                .put("password", password)
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/auth/login"))
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseAuthResult(executeJson(req))
+        }
+    }
+
     suspend fun syncQqLogin(accessToken: String): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = JSONObject().put("access_token", accessToken).toString()
@@ -149,11 +266,86 @@ internal class CamporaCloudClient(
                 .url(url("/v1/auth/qq"))
                 .post(payload.toRequestBody(jsonMedia))
                 .build()
-            http.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) error("cloud_auth_http_${resp.code}")
-                CamporaCloudCodec.parseAuthResult(body)
-            }
+            CamporaCloudCodec.parseAuthResult(executeJson(req))
+        }
+    }
+
+    suspend fun bindEmail(
+        token: String,
+        email: String,
+        password: String
+    ): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject()
+                .put("email", email.trim())
+                .put("password", password)
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/account/bind/email"))
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun bindQq(
+        token: String,
+        accessToken: String
+    ): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().put("access_token", accessToken).toString()
+            val req = Request.Builder()
+                .url(url("/v1/account/bind/qq"))
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun unbindEmail(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/account/bind/email"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun unbindQq(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/account/bind/qq"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun updateNickname(token: String, nickname: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().put("nickname", nickname.trim()).toString()
+            val req = Request.Builder()
+                .url(url("/v1/account/profile"))
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun fetchMe(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me"))
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
         }
     }
 
@@ -176,7 +368,10 @@ internal class CamporaCloudClient(
                 .delete()
                 .build()
             http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful && resp.code != 404) error("cloud_delete_http_${resp.code}")
+                if (!resp.isSuccessful && resp.code != 404) {
+                    val body = resp.body?.string().orEmpty()
+                    throw CamporaCloudApiException(resp.code, CamporaCloudCodec.parseErrorDetail(body))
+                }
             }
         }
     }
@@ -184,22 +379,14 @@ internal class CamporaCloudClient(
     suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo> = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder().url(url("/v1/app/version")).get().build()
-            http.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) error("cloud_version_http_${resp.code}")
-                CamporaCloudCodec.parseAppVersion(body)
-            }
+            CamporaCloudCodec.parseAppVersion(executeJson(req))
         }
     }
 
     suspend fun fetchNotices(): Result<List<CamporaCloudNotice>> = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder().url(url("/v1/notices")).get().build()
-            http.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) error("cloud_notices_http_${resp.code}")
-                CamporaCloudCodec.parseNotices(body)
-            }
+            CamporaCloudCodec.parseNotices(executeJson(req))
         }
     }
 }
@@ -218,8 +405,8 @@ internal class CamporaCloudRepository(
             }
         }
         scope.launch {
-            client.fetchNotices().onSuccess { list ->
-                _state.value = _state.value.copy(notices = list)
+            client.fetchNotices().onSuccess { items ->
+                _state.value = _state.value.copy(notices = items)
             }
         }
     }
@@ -228,19 +415,20 @@ internal class CamporaCloudRepository(
         if (_state.value.checkingVersion) return
         _state.value = _state.value.copy(checkingVersion = true, versionError = "")
         scope.launch {
-            val result = client.fetchAppVersion()
-            result.onSuccess { info ->
-                _state.value = _state.value.copy(
-                    versionInfo = info,
-                    checkingVersion = false,
-                    versionError = ""
-                )
-                onResult(info, "")
-            }.onFailure {
-                val msg = "检查更新失败，请稍后重试"
-                _state.value = _state.value.copy(checkingVersion = false, versionError = msg)
-                onResult(null, msg)
-            }
+            client.fetchAppVersion()
+                .onSuccess { info ->
+                    _state.value = _state.value.copy(
+                        versionInfo = info,
+                        checkingVersion = false,
+                        versionError = ""
+                    )
+                    onResult(info, "")
+                }
+                .onFailure {
+                    val err = "暂时无法连接 Campora 服务器检查更新"
+                    _state.value = _state.value.copy(checkingVersion = false, versionError = err)
+                    onResult(null, err)
+                }
         }
     }
 

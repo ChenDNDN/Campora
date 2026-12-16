@@ -1,3 +1,11 @@
+## 1.3.5 当前视觉与交互基线
+
+- **全站两段式渐进高斯模糊与 `78dp` 顶栏统一**：所有主页面、设置首页、全部设置子页与三份原生法务页统一包裹于外层 `Box(Modifier.fillMaxSize().spatialBlur(...).background(bg))`（不透明底色进入 GPU 模糊图层内部，彻底消除裸文字锐字穿透）；顶栏统一采用 `WindowInsets.statusBarsIgnoringVisibility`、`78dp` 高度、`6dp → 18dp` 两段式渐进高斯模糊金字塔与 `48%` 中段通透 `mainHeaderBrush`。
+- **账户与安全 & 首次登录引导**：首次进入且未登录时全屏展示 Campora 账户引导页（右上角胶囊「跳过」）；原「账户」升级为「账户与安全」，展示可一键复制的 `Campora ID`（`CMP-XXXX-XXXX`）、昵称编辑、邮箱/QQ 双向绑定与至少保留一种登录方式的安全解绑。
+- **紧凑右侧首字母栏 & 日常频道长按拖拽**：学校/错误码页首字母栏贴右 `0dp`、宽 `18dp`、每格 `15dp + 1dp` 垂直居中紧凑排布并精准对齐水滴气泡；日常顶栏长按单次触觉反馈呼出频道管理，采用三横线拖拽手柄 + 长按浮起拖动排序。
+
+---
+
 ## 1.3.4 当前视觉与交互基线
 
 - **全站顶部模糊与遮罩统一**：主页面、设置首页、全部设置子页及三份原生法务页统一使用 `.background(bg).spatialBlur(1f, top = true, topHeight = maxOf(safeTop + headerHeight, 112.dp))` + `mainHeaderBrush(...)` 平滑渐变遮罩 + 状态栏区 `blockChromeTouches()` 防误触保护。
