@@ -80,13 +80,14 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             changeStack(if(migrated.getOrNull(1)=="统一身份认证") listOf("","学校")+migrated.drop(1) else migrated)
         }
         if(sectionStack.any { it=="隐私说明" }) changeStack(sectionStack.map { if(it=="隐私说明") "隐私政策" else it })
+        if(sectionStack.any { it=="账户" }) changeStack(sectionStack.map { if(it=="账户") "账户与安全" else it })
         if(sectionStack.lastOrNull()=="常用校区") changeStack(sectionStack.dropLast(1).ifEmpty { listOf("学校") })
         if(schoolFlow) {
             val restored=sectionStack.filter(PersonalManagementNavigation::isSchoolPage)
             changeStack(restored.ifEmpty { PersonalManagementNavigation.initialStack(initialSection) })
-        } else if(initialSection=="账户") {
+        } else if(initialSection=="账户与安全" || initialSection=="账户") {
             // The personal header opens a standalone account flow and returns to My.
-            changeStack(sectionStack.filter { it=="账户" || it=="隐私政策" }.ifEmpty { listOf("账户") })
+            changeStack(sectionStack.map { if(it=="账户") "账户与安全" else it }.filter { it=="账户与安全" || it=="隐私政策" }.ifEmpty { listOf("账户与安全") })
         } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
             // A restored legacy Settings stack must not expose the removed school entry.
             changeStack(listOf(""))
@@ -292,7 +293,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val loginDraft=remember(selectedSchool.id) { loginDrafts.getOrPut(selectedSchool.id) { SchoolLoginDraft() } }
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val groups=listOf(
-        listOf(SettingEntry("账户",SettingsGlyphs.account,trailing=qqState.profile?.nickname?.ifBlank { "已登录" } ?: "未登录",keywords="QQ 登录 独立账户"){openSection("账户")}),
+        listOf(SettingEntry("账户与安全",SettingsGlyphs.account,trailing=qqState.profile?.let { it.nickname.ifBlank { it.accountUid.ifBlank { "已登录" } } } ?: "未登录",keywords="账户 账户与安全 Campora ID 邮箱 注册 登录 QQ 绑定 解绑 安全 密码 昵称"){openSection("账户与安全")}),
         listOf(
             SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
@@ -320,9 +321,10 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         found+listOf(extra).filter{it.isNotEmpty()}
     }
-    val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val settingsTopSpace=maxOf(safeTop+80.dp,MainChromeMetrics.topBlurDp.dp)
+    val safeTop=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+    val safeBottom=WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val settingsHeaderHeight=78.dp
+    val settingsTopSpace=maxOf(safeTop+settingsHeaderHeight,MainChromeMetrics.topBlurDp.dp)
     val settingsTopGuard=safeTop+MainChromeMetrics.topSolidExtraDp.dp
     // Opening always has one continuous progress source. On native hide both X
     // and system dismissal sample the same IME timeline, without restarting a tween.
@@ -367,28 +369,36 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             "开源许可" -> "licenses.html"
             else -> null
         }
+        Box(
+            Modifier.fillMaxSize()
+                .spatialBlur(
+                    1f,
+                    top=true,
+                    bottomEnabled=if(legalAsset!=null) false else keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()),
+                    topHeight=settingsTopSpace
+                )
+                .background(bg)
+        ) {
         if(legalAsset!=null) {
             LegalWebPage(
                 asset=legalAsset,
                 dark=dark,
                 open=open,
-                topInset=safeTop+80.dp,
+                topInset=settingsTopSpace,
                 bottomInset=safeBottom+28.dp,
-                modifier=Modifier.fillMaxSize().background(bg)
-                    .spatialBlur(1f,top=true,bottomEnabled=false,topHeight=settingsTopSpace)
+                modifier=Modifier.fillMaxSize()
             )
         } else LazyColumn(
-            Modifier.fillMaxSize().background(bg)
-                .spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()),topHeight=settingsTopSpace),
+            Modifier.fillMaxSize(),
             state=pageListState,
-            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 35.dp else 16.dp,top=safeTop+80.dp,
+            contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 22.dp else 16.dp,top=settingsTopSpace,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
             verticalArrangement=Arrangement.spacedBy(18.dp)
         ) {
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
-                "账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
+                "账户与安全","账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
                 "统一身份认证" -> item(key="school-auth-form") {
                     // Fixed content spacing: never measure the footer against the IME viewport.
                     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
@@ -744,6 +754,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
             }
         }
+        }
         },overlay={
         if(schoolPicker || errorPicker) {
             var pressedLetter by remember { mutableStateOf<Char?>(null) }
@@ -751,83 +762,87 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 letterIndex[letter]?.let { index -> indexScope.launch { pageListState.scrollToItem(index) } }
             }
             val latestJump by rememberUpdatedState(jump)
-            val indexTop=safeTop+80.dp
-            val indexBottom=safeBottom+if(schoolPicker) 100.dp else 24.dp
+            val indexTop=settingsTopSpace
+            val indexBottom=safeBottom+if(schoolPicker) 96.dp else 24.dp
             val currentLetter=pressedLetter
             val bubbleFill=if(dark) CampusPalette.darkPopup else CampusPalette.lightCard
             val bubbleStroke=CampusPalette.outlineStrong(dark)
             val railActiveBg=CampusPalette.accent(dark)
             val railActiveInk=CampusPalette.onAccent(dark)
-            if(currentLetter!=null) BoxWithConstraints(Modifier.align(Alignment.CenterEnd)
-                .padding(end=37.dp,top=indexTop,bottom=indexBottom).width(66.dp).fillMaxHeight()) {
-                // Allow the bubble to extend into the padding at A/Z so its tip stays on the letter.
-                val center=maxHeight*((currentLetter-'A'+.5f)/26f)
-                Box(Modifier.offset(y=center-27.5.dp).size(66.dp,55.dp)) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val unit=size.height/55f
-                        val path=androidx.compose.ui.graphics.Path().apply {
-                            moveTo(27.5f*unit,0f)
-                            cubicTo(43f*unit,0f,49f*unit,13f*unit,57f*unit,21f*unit)
-                            quadraticTo(60f*unit,24f*unit,65f*unit,26.4f*unit)
-                            quadraticTo(67f*unit,27.5f*unit,65f*unit,28.6f*unit)
-                            quadraticTo(60f*unit,31f*unit,57f*unit,34f*unit)
-                            cubicTo(49f*unit,42f*unit,43f*unit,55f*unit,27.5f*unit,55f*unit)
-                            cubicTo(-9.2f*unit,55f*unit,-9.2f*unit,0f,27.5f*unit,0f)
-                            close()
+            BoxWithConstraints(Modifier.align(Alignment.CenterEnd)
+                .padding(top=indexTop,bottom=indexBottom).width(92.dp).fillMaxHeight()) {
+                val railHeight=minOf(maxHeight,415.dp)
+                val railTop=(maxHeight-railHeight)/2f
+                val slotStep=railHeight/26f
+                if(currentLetter!=null) {
+                    val center=railTop+slotStep*((currentLetter-'A')+.5f)
+                    Box(Modifier.align(Alignment.TopStart).offset(y=center-27.5.dp).size(66.dp,55.dp)) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            val unit=size.height/55f
+                            val path=androidx.compose.ui.graphics.Path().apply {
+                                moveTo(27.5f*unit,0f)
+                                cubicTo(43f*unit,0f,49f*unit,13f*unit,57f*unit,21f*unit)
+                                quadraticTo(60f*unit,24f*unit,65f*unit,26.4f*unit)
+                                quadraticTo(67f*unit,27.5f*unit,65f*unit,28.6f*unit)
+                                quadraticTo(60f*unit,31f*unit,57f*unit,34f*unit)
+                                cubicTo(49f*unit,42f*unit,43f*unit,55f*unit,27.5f*unit,55f*unit)
+                                cubicTo(-9.2f*unit,55f*unit,-9.2f*unit,0f,27.5f*unit,0f)
+                                close()
+                            }
+                            drawPath(path,bubbleFill)
+                            drawPath(path,bubbleStroke,style=androidx.compose.ui.graphics.drawscope.Stroke(width=.75.dp.toPx()))
                         }
-                        drawPath(path,bubbleFill)
-                        drawPath(path,bubbleStroke,style=androidx.compose.ui.graphics.drawscope.Stroke(width=.75.dp.toPx()))
-                    }
-                    Box(Modifier.size(55.dp),contentAlignment=Alignment.Center) {
-                        Text(currentLetter.toString(),fontSize=26.sp,lineHeight=30.sp,maxLines=1,
-                            fontWeight=FontWeight.Bold,color=ink)
+                        Box(Modifier.size(55.dp),contentAlignment=Alignment.Center) {
+                            Text(currentLetter.toString(),fontSize=26.sp,lineHeight=30.sp,maxLines=1,
+                                fontWeight=FontWeight.Bold,color=ink)
+                        }
                     }
                 }
-            }
-            Column(Modifier.align(Alignment.CenterEnd).padding(end=1.dp,top=indexTop,bottom=indexBottom)
-                .width(29.dp).fillMaxHeight()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
-                        fun choose(y:Float) {
-                            if(size.height<=0) return
-                            val letter='A'+(y/size.height*26f).toInt().coerceIn(0,25)
-                            if(pressedLetter!=letter) {
-                                pressedLetter=letter
-                                latestJump(letter)
+                Column(Modifier.align(Alignment.CenterEnd).width(18.dp).height(railHeight)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                            fun choose(y:Float) {
+                                if(size.height<=0) return
+                                val letter='A'+(y/size.height*26f).toInt().coerceIn(0,25)
+                                if(pressedLetter!=letter) {
+                                    pressedLetter=letter
+                                    latestJump(letter)
+                                }
                             }
+                            down.consume();choose(down.position.y)
+                            try {
+                                while(true) {
+                                    val event=awaitPointerEvent(PointerEventPass.Initial)
+                                    val change=event.changes.firstOrNull { it.id==down.id }?:break
+                                    change.consume()
+                                    if(!change.pressed) break
+                                    choose(change.position.y)
+                                }
+                            } finally { pressedLetter=null }
                         }
-                        down.consume();choose(down.position.y)
-                        try {
-                            while(true) {
-                                val event=awaitPointerEvent(PointerEventPass.Initial)
-                                val change=event.changes.firstOrNull { it.id==down.id }?:break
-                                change.consume()
-                                if(!change.pressed) break
-                                choose(change.position.y)
+                    },horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.SpaceBetween) {
+                    ('A'..'Z').forEach { letter ->
+                        val available=letter in letterIndex
+                        val selected=pressedLetter==letter
+                        Box(Modifier.fillMaxWidth().height(15.dp).semantics {
+                            if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
+                        },contentAlignment=Alignment.Center) {
+                            Box(Modifier.size(15.dp).clip(CircleShape)
+                                .background(if(selected) railActiveBg else Color.Transparent),
+                                contentAlignment=Alignment.Center) {
+                                Text(letter.toString(),fontSize=9.5.sp,lineHeight=11.sp,
+                                    fontWeight=if(selected) FontWeight.Bold else if(available) FontWeight.Medium else FontWeight.Normal,
+                                    color=if(selected) railActiveInk else if(available) ink.copy(alpha=.78f) else muted.copy(alpha=.30f))
                             }
-                        } finally { pressedLetter=null }
-                    }
-                },horizontalAlignment=Alignment.CenterHorizontally) {
-                ('A'..'Z').forEach { letter ->
-                    val available=letter in letterIndex
-                    val selected=pressedLetter==letter
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).semantics {
-                        if(available) onClick(label="跳转到 "+letter) { jump(letter);true }
-                    },contentAlignment=Alignment.Center) {
-                        Box(Modifier.size(minOf(maxHeight,maxWidth,21.dp)).clip(CircleShape)
-                            .background(if(selected) railActiveBg else Color.Transparent),
-                            contentAlignment=Alignment.Center) {
-                            Text(letter.toString(),fontSize=10.sp,
-                                fontWeight=if(selected) FontWeight.Bold else if(available) FontWeight.Medium else FontWeight.Normal,
-                                color=if(selected) railActiveInk else if(available) ink.copy(alpha=.78f) else muted.copy(alpha=.30f))
                         }
                     }
                 }
             }
         }
         if(pageSection.isEmpty() && query.isNotBlank() && displayed.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(top=safeTop+80.dp,bottom=safeBottom+92.dp),
+            Box(Modifier.fillMaxSize().padding(top=settingsTopSpace,bottom=safeBottom+92.dp),
                 contentAlignment=Alignment.Center) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -842,8 +857,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(settingsTopGuard).blockChromeTouches())
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-            .background(mainHeaderBrush(80.dp))
-            .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
+            .background(mainHeaderBrush(settingsHeaderHeight))
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(settingsHeaderHeight)
+            .padding(horizontal=16.dp,vertical=10.dp)) {
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(horizontal=56.dp).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
         }
         if(schoolPicker) {
@@ -924,7 +940,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         }
         if(sharedSchoolHeader) {
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top=safeTop+80.dp,start=16.dp,end=16.dp)) {
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top=settingsTopSpace,start=16.dp,end=16.dp)) {
                 SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy)
             }
         }

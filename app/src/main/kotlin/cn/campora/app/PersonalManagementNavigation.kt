@@ -12,7 +12,7 @@ internal object PersonalManagementNavigation {
         val selected=CampusSchools.isSelected(schoolId)
         return when(route) {
             "settings" -> ""
-            "settings/account" -> "账户"
+            "settings/account" -> "账户与安全"
             "settings/data" -> "数据管理"
             "my/school" -> if(selected) "学校" else "选择学校"
             "my/auth" -> if(selected) "统一身份认证" else "选择学校"
@@ -25,7 +25,8 @@ internal object PersonalManagementNavigation {
         }
     }
     fun initialStack(section:String):List<String> = when(section) {
-        "学校","选择学校","账户","统一身份认证","教务查询","数据管理" -> listOf(section)
+        "账户" -> listOf("账户与安全")
+        "学校","选择学校","账户与安全","统一身份认证","教务查询","数据管理" -> listOf(section)
         else -> listOf("")
     }
     fun afterSchoolSelection(origin:List<String>,target:String):SchoolSelectionDestination {

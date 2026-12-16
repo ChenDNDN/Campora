@@ -178,7 +178,7 @@ private fun buildRichText(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = topInset + 4.dp, bottom = bottomInset),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = topInset, bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         itemsIndexed(blocks, key = { index, _ -> "$asset-$index" }) { index, block ->

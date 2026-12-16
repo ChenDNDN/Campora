@@ -1,3 +1,22 @@
+# 1.3.5 / 99（Campora ID 统一账户体系与首次登录引导、全站渐进模糊根治与统一、右侧紧凑字母栏、日常震动修复与长按拖动排序）
+
+- **`Campora ID` 统一账户体系（邮箱 + QQ + 双向绑定与安全解绑）**：
+  - 服务端 `server/main.py` 无损迁移 SQLite `users` 表，新增全球唯一 `account_uid`（`Campora ID`，格式 `CMP-XXXX-XXXX`，老 QQ 用户自动补齐零丢失）、`email` 与 `PBKDF2-HMAC-SHA256`（310,000 次迭代加盐）`password_hash`，开放 `/v1/auth/register`、`/v1/auth/login`（支持邮箱或 `Campora ID` + 密码）、`/v1/account/bind/email`、`/v1/account/bind/qq`、`DELETE /v1/account/bind/{email,qq}`（严格要求至少保留一种登录方式）及 `/v1/account/profile`（修改昵称）；
+  - 原「账户」入口与页面正式升级为 **「账户与安全」**，支持一键复制 `Campora ID`、修改昵称、邮箱/QQ 双向绑定与防冲突提示（`409` 拒绝抢占）、安全解绑、退出登录与永久注销；
+  - 新增 **首次进入 App 账户注册与登录引导页**（仅首次且未登录时全屏弹出，右上角提供「跳过」胶囊按钮；跳过或登录后持久化记录，不再反复打扰；已登录老用户自动跳过）。
+- **全站顶部与底部渐进模糊 100% 统一与根治**：
+  - 修正 `MainActivity` 与 `NativeSettings` 中 `.background(bg)` 与 `.spatialBlur(...)` 的 Modifier 包裹顺序，改为外层 `Box` 上的 **`.spatialBlur(...).background(bg)`**，彻底消除透明底采样导致的「大卡片很糊、裸文字/法务页锐字穿透」差异；
+  - 主页面、设置首页、全部设置子页与三份原生法务页统一收归 `78dp` 顶栏高度与 `WindowInsets.statusBarsIgnoringVisibility`；
+  - `GlassNavigation` 升级为 `6dp → 18dp` 两段式渐进高斯模糊金字塔，并将 `mainHeaderBrush` 中段遮罩调轻至 `48%`，全站顶部与底部渐进模糊更均匀通透。
+- **切换学校 & 认证错误码 右侧首字母选择栏精修**：
+  - 字母栏靠右收窄至 `18dp`（贴右 `0dp`、列表右边距释放至 `22dp`），改为垂直居中紧凑排布（每格 `15dp` + `1dp` 间距，总高约 `415dp`），水滴放大气泡精准对齐新坐标。
+- **「日常」顶栏 3 次震动修复与频道长按拖动排序**：
+  - 修复开启触觉反馈后长按日常顶栏频道触发 3 次震动的 Bug（关闭 `combinedClickable` 内置震动并改用普通 `MutableInteractionSource`，短按仅轻震 1 次、长按仅触发 1 次 `LONG_PRESS`）；
+  - 「日常频道」管理面板与「设置 › 常规 › 日常频道」移除上下箭头按钮，升级为原生 **长按拖动排序**（三横线拖拽手柄提示、长按浮起缩放与阴影、跨越中线实时换位轻震反馈，并阻止弹窗误下滑关闭）。
+- **验证状态**：本地与 CI 全量单元测试（含扩展 `CamporaCloudApiTest`、`PersonalManagementNavigationTest`）、`python -m py_compile server/main.py`、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2` 与固定 V2+V3 签名校验通过；同步发布 GitHub Release `v1.3.5` 与服务端/官网配置；iQOO 13 真机验收待实测（未测试）。
+
+---
+
 # 1.3.4 / 98（设置页及子页顶部模糊与主页面完全对齐、搜索框阴影与关闭图标规范化、课程表紧凑 40dp 行高）
 
 - **设置首页及全部子页（含法务页）顶部模糊与主页面完全一致**：

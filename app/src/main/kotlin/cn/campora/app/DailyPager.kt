@@ -1,9 +1,13 @@
 package cn.campora.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -16,9 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,11 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 
 internal data class DailyDestination(val route: String, val label: String)
@@ -143,6 +149,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     val underlineGap = with(density) { (fontSize.toPx() * DailyHeaderMetrics.underlineGapFraction).toDp() }
     val scope = rememberCoroutineScope()
     val tapFeedback = rememberCampusTapFeedback()
+    val longPressFeedback = rememberCampusLongPressFeedback()
     var firstWidth by remember(channels.firstOrNull()?.route) { mutableIntStateOf(0) }
     val arrowSlotDp = 30.dp
     val arrowSlotPx = with(density) { arrowSlotDp.toPx() }
@@ -164,8 +171,8 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
         val count = channels.size.coerceAtLeast(1)
         val minimum = maxWidth / count
-        val leftFade by androidx.compose.animation.core.animateFloatAsState(if (left) 1f else 0f, label = "daily left")
-        val rightFade by androidx.compose.animation.core.animateFloatAsState(if (right) 1f else 0f, label = "daily right")
+        val leftFade by animateFloatAsState(if (left) 1f else 0f, label = "daily left")
+        val rightFade by animateFloatAsState(if (right) 1f else 0f, label = "daily right")
         Box(
             Modifier.fillMaxWidth()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -202,7 +209,8 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                     val active = index == selected
                     val color = CampusPalette.tabInk(dark, active, glass, ink)
                     val requester = remember(item.route) { BringIntoViewRequester() }
-                    val source = rememberCampusPressSource()
+                    // Plain interaction source + hapticFeedbackEnabled=false avoids 3x buzz on long-press.
+                    val source = remember { MutableInteractionSource() }
                     LaunchedEffect(settled, channels) {
                         if (settled == index) requester.bringIntoView()
                     }
@@ -216,9 +224,13 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                                 interactionSource = source,
                                 indication = null,
                                 role = Role.Tab,
-                                onClick = { onSelect(index) },
-                                onLongClick = {
+                                hapticFeedbackEnabled = false,
+                                onClick = {
                                     tapFeedback()
+                                    onSelect(index)
+                                },
+                                onLongClick = {
+                                    longPressFeedback()
                                     onLongPressManage()
                                 }
                             )
@@ -270,6 +282,18 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     }
 }
 
+@Composable private fun DragHandleGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(18.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val x0 = size.width * .15f
+        val x1 = size.width * .85f
+        listOf(.28f, .50f, .72f).forEach { frac ->
+            val y = size.height * frac
+            drawLine(tint, Offset(x0, y), Offset(x1, y), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+    }
+}
+
 @Composable internal fun DailyChannelManagerContent(
     channels: List<DailyDestination>,
     panel: Color,
@@ -279,11 +303,21 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
     onUpdate: (List<DailyDestination>) -> Unit
 ) {
     val dark = LocalCampusDark.current
+    val density = LocalDensity.current
+    val tapFeedback = rememberCampusTapFeedback()
+    val longPressFeedback = rememberCampusLongPressFeedback()
     val hidden = DailyChannelPolicy.hidden(channels)
+    val latestChannels by rememberUpdatedState(channels)
+    val latestUpdate by rememberUpdatedState(onUpdate)
+    var draggingRoute by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val rowHeightPx = with(density) { SettingsCapsule.smallHeight.toPx() }
+    var measuredRowHeight by remember { mutableFloatStateOf(rowHeightPx) }
+
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "已显示频道（${channels.size}/${dailyDestinations.size}）",
+                "已显示频道（${channels.size}/${dailyDestinations.size}）· 长按拖动排序",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = muted,
@@ -291,50 +325,82 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
             )
             Column(Modifier.fillMaxWidth().settingsCapsule(panel, outline)) {
                 channels.forEachIndexed { index, item ->
+                    val isDragging = draggingRoute == item.route
+                    val liftScale by animateFloatAsState(if (isDragging) 1.02f else 1f, label = "channel drag scale")
                     if (index > 0) SettingsCapsuleDivider()
                     Row(
                         Modifier.fillMaxWidth()
+                            .zIndex(if (isDragging) 2f else 0f)
+                            .onSizeChanged { if (it.height > 0) measuredRowHeight = it.height.toFloat() }
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                scaleX = liftScale
+                                scaleY = liftScale
+                            }
+                            .then(
+                                if (isDragging) {
+                                    Modifier
+                                        .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 16.dp, strength = .85f) else Modifier)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (dark) CampusPalette.darkPopup else CampusPalette.lightCard)
+                                } else Modifier
+                            )
+                            .pointerInput(item.route, channels.size) {
+                                if (channels.size <= 1) return@pointerInput
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        longPressFeedback()
+                                        draggingRoute = item.route
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        draggingRoute = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggingRoute = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        val currentList = latestChannels
+                                        val currentIndex = currentList.indexOfFirst { it.route == item.route }
+                                        if (currentIndex < 0) return@detectDragGesturesAfterLongPress
+                                        val step = measuredRowHeight.coerceAtLeast(1f)
+                                        var nextOffset = dragOffsetY + dragAmount.y
+                                        var targetIndex = currentIndex
+                                        while (nextOffset > step * .5f && targetIndex < currentList.lastIndex) {
+                                            targetIndex++
+                                            nextOffset -= step
+                                        }
+                                        while (nextOffset < -step * .5f && targetIndex > 0) {
+                                            targetIndex--
+                                            nextOffset += step
+                                        }
+                                        if (targetIndex != currentIndex) {
+                                            tapFeedback()
+                                            latestUpdate(DailyChannelPolicy.move(currentList, currentIndex, targetIndex))
+                                        }
+                                        val maxUp = -targetIndex * step * .35f
+                                        val maxDown = (currentList.lastIndex - targetIndex) * step * .35f
+                                        dragOffsetY = nextOffset.coerceIn(minOf(-step * .55f, maxUp), maxOf(step * .55f, maxDown))
+                                    }
+                                )
+                            }
                             .settingsRowHeight()
                             .padding(horizontal = SettingsCapsule.horizontal, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        DragHandleGlyph(
+                            tint = if (channels.size > 1) (if (isDragging) ink else muted.copy(alpha = .75f)) else muted.copy(alpha = .28f)
+                        )
                         Text(item.label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = ink)
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape)
-                                .background(if (index > 0) CampusPalette.control(dark) else Color.Transparent)
-                                .campusClickable(enabled = index > 0, role = Role.Button) {
-                                    onUpdate(DailyChannelPolicy.move(channels, index, index - 1))
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.KeyboardArrowUp,
-                                "上移 ${item.label}",
-                                tint = if (index > 0) ink else muted.copy(alpha = .28f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape)
-                                .background(if (index < channels.lastIndex) CampusPalette.control(dark) else Color.Transparent)
-                                .campusClickable(enabled = index < channels.lastIndex, role = Role.Button) {
-                                    onUpdate(DailyChannelPolicy.move(channels, index, index + 1))
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                "下移 ${item.label}",
-                                tint = if (index < channels.lastIndex) ink else muted.copy(alpha = .28f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                         val canRemove = channels.size > 1
                         Box(
                             Modifier.size(34.dp).clip(CircleShape)
                                 .background(if (canRemove) CampusDanger.copy(alpha = if (dark) .2f else .12f) else Color.Transparent)
-                                .campusClickable(enabled = canRemove, role = Role.Button) {
+                                .campusClickable(enabled = canRemove && draggingRoute == null, role = Role.Button) {
                                     onUpdate(DailyChannelPolicy.remove(channels, item.route))
                                 },
                             contentAlignment = Alignment.Center
@@ -350,7 +416,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                 }
             }
             Text(
-                "至少保留 1 个频道；长按「日常」顶栏任意频道标签也可随时调整顺序与显示。",
+                "长按任意频道行并上下拖动即可排序，至少保留 1 个频道；长按「日常」顶栏任意标签也可呼出管理面板。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = muted,

@@ -292,7 +292,12 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     var dailyChannelSheetOpen by rememberSaveable { mutableStateOf(false) }
     val glassMode=design==CampusDesignTheme.LIQUID_GLASS
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
+    val onboardingSeen by vm.accountOnboardingSeen.collectAsStateWithLifecycle()
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
+    LaunchedEffect(onboardingSeen,qqState.profile) {
+        if(onboardingSeen==false && qqState.profile!=null) vm.markAccountOnboardingSeen()
+    }
+    val showOnboarding=onboardingSeen==false && qqState.profile==null
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
@@ -541,9 +546,10 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                     val headerHeight=if(daily) dailyFloatingHeaderHeight() else 78.dp
                                     val topSpace=maxOf(statusTop+headerHeight,MainChromeMetrics.topBlurDp.dp)
                                     Box(Modifier.fillMaxSize()) {
-                                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                                        Box(Modifier.fillMaxSize()
                                             .spatialBlur(1f,top=true,bottomEnabled=root && !glassMode,
-                                            bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)) {
+                                            bottomHeight=bottomBlur,bottomSolid=bottomGuard,topHeight=topSpace)
+                                            .background(MaterialTheme.colorScheme.background)) {
                                             CompositionLocalProvider(LocalPageTop provides topSpace,
                                                 LocalPageBottom provides (navBottom+if(root) 98.dp else 16.dp)) { body() }
                                         }
@@ -756,6 +762,16 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
+        if(showOnboarding) {
+            BackHandler(enabled=true) { vm.markAccountOnboardingSeen() }
+            CampusAccountOnboardingScreen(
+                repo=vm.qqAccount,
+                appIcon=appIcon,
+                open=::open,
+                onSkip=vm::markAccountOnboardingSeen,
+                onAuthenticated=vm::markAccountOnboardingSeen
+            )
+        }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }
         if(forceUpdateInfo!=null) SchoolConfirmationCard(
             title="需要更新至 Campora ${forceUpdateInfo.latestVersionName}",
@@ -1357,11 +1373,16 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(profile?.nickname?.ifBlank { "QQ 账户" } ?: "登录账户",
+                    Text(profile?.nickname?.ifBlank { "Campora 用户" } ?: "登录 / 注册账户",
                         fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(if(profile==null) "登录并管理你的应用账户" else "QQ 账户",
-                        fontSize=14.sp,lineHeight=19.sp,color=muted)
+                    Text(when {
+                        profile==null -> "使用邮箱或 QQ 生成 Campora ID"
+                        profile.accountUid.isNotBlank() -> "Campora ID · ${profile.accountUid}"
+                        profile.email.isNotBlank() -> profile.email
+                        else -> "QQ 账户"
+                    },
+                        fontSize=14.sp,lineHeight=19.sp,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
         }

@@ -61,7 +61,7 @@ internal val CampusHeaderButtonSize=48.dp
 internal val LocalPageTop=staticCompositionLocalOf { 12.dp }
 internal val LocalPageBottom=staticCompositionLocalOf { 12.dp }
 
-// Two native Gaussian blur branches are composited with a continuous alpha mask.
+// Two-stage native Gaussian blur pyramid composited with continuous alpha masks.
 private const val gradientMask = """
 uniform shader image;
 uniform float2 extent;
@@ -70,29 +70,68 @@ uniform float headerHeight;
 uniform float bottomHeight;
 uniform float bottomSolid;
 uniform float bottomEnabled;
+uniform float topStart;
+uniform float topEnd;
+uniform float bottomBandStart;
+uniform float bottomBandEnd;
 half4 main(float2 p) {
-    float weight = topMode > 0.5
-        ? max(1.0-smoothstep(headerHeight*0.35,headerHeight,p.y),bottomEnabled*smoothstep(extent.y-bottomHeight,extent.y-bottomSolid,p.y))
-        : 1.0-smoothstep(0.0,extent.x,p.x);
-    return image.eval(p)*half(clamp(weight,0.0,1.0));
+    float topW = 1.0 - smoothstep(headerHeight * topStart, headerHeight * topEnd, p.y);
+    float botW = bottomEnabled * smoothstep(extent.y - bottomHeight * bottomBandStart, extent.y - bottomSolid * bottomBandEnd, p.y);
+    float weight = topMode > 0.5 ? max(topW, botW) : 1.0 - smoothstep(0.0, extent.x, p.x);
+    return image.eval(p) * half(clamp(weight, 0.0, 1.0));
 }
 """
 
 @RequiresApi(33)
+private fun maskedBlurStage(
+    blur: NativeEffect,
+    w: Float,
+    h: Float,
+    top: Boolean,
+    header: Float,
+    bottomHeight: Float,
+    bottomSolid: Float,
+    bottomEnabled: Boolean,
+    topStart: Float,
+    topEnd: Float,
+    bottomBandStart: Float,
+    bottomBandEnd: Float
+): NativeEffect {
+    val mask = RuntimeShader(gradientMask)
+    mask.setFloatUniform("extent", w, h)
+    mask.setFloatUniform("topMode", if (top) 1f else 0f)
+    mask.setFloatUniform("headerHeight", header)
+    mask.setFloatUniform("bottomHeight", bottomHeight)
+    mask.setFloatUniform("bottomSolid", bottomSolid)
+    mask.setFloatUniform("bottomEnabled", if (bottomEnabled) 1f else 0f)
+    mask.setFloatUniform("topStart", topStart)
+    mask.setFloatUniform("topEnd", topEnd)
+    mask.setFloatUniform("bottomBandStart", bottomBandStart)
+    mask.setFloatUniform("bottomBandEnd", bottomBandEnd)
+    return NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask, "image"), blur)
+}
+
+@RequiresApi(33)
 private fun spatialEffect(w:Float,h:Float,p:Float,density:Float,top:Boolean,header:Float,bottomHeight:Float,bottomSolid:Float,bottomEnabled:Boolean):NativeEffect {
-    val weak=if(top) NativeEffect.createOffsetEffect(0f,0f)
-        else NativeEffect.createBlurEffect(17f*density*p,17f*density*p,Shader.TileMode.CLAMP)
-    val r=(if(top) 15f else 44f)*density*p
-    val strong=NativeEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP)
-    val mask=RuntimeShader(gradientMask)
-    mask.setFloatUniform("extent",w,h)
-    mask.setFloatUniform("topMode",if(top) 1f else 0f)
-    mask.setFloatUniform("headerHeight",header)
-    mask.setFloatUniform("bottomHeight",bottomHeight)
-    mask.setFloatUniform("bottomSolid",bottomSolid)
-    mask.setFloatUniform("bottomEnabled",if(bottomEnabled) 1f else 0f)
-    val masked=NativeEffect.createChainEffect(NativeEffect.createRuntimeShaderEffect(mask,"image"),strong)
-    return NativeEffect.createBlendModeEffect(weak,masked,BlendMode.SRC_OVER)
+    if (!top) {
+        val weak = NativeEffect.createBlurEffect(17f * density * p, 17f * density * p, Shader.TileMode.CLAMP)
+        val strong = NativeEffect.createBlurEffect(44f * density * p, 44f * density * p, Shader.TileMode.CLAMP)
+        val masked = maskedBlurStage(strong, w, h, false, header, bottomHeight, bottomSolid, bottomEnabled, 0f, 1f, 1f, 1f)
+        return NativeEffect.createBlendModeEffect(weak, masked, BlendMode.SRC_OVER)
+    }
+    val sharp = NativeEffect.createOffsetEffect(0f, 0f)
+    val midBlur = NativeEffect.createBlurEffect(6f * density * p, 6f * density * p, Shader.TileMode.CLAMP)
+    val strongBlur = NativeEffect.createBlurEffect(18f * density * p, 18f * density * p, Shader.TileMode.CLAMP)
+    val midMasked = maskedBlurStage(
+        midBlur, w, h, true, header, bottomHeight, bottomSolid, bottomEnabled,
+        topStart = 0.58f, topEnd = 1.00f, bottomBandStart = 1.00f, bottomBandEnd = 1.35f
+    )
+    val stage1 = NativeEffect.createBlendModeEffect(sharp, midMasked, BlendMode.SRC_OVER)
+    val strongMasked = maskedBlurStage(
+        strongBlur, w, h, true, header, bottomHeight, bottomSolid, bottomEnabled,
+        topStart = 0.30f, topEnd = 0.78f, bottomBandStart = 0.78f, bottomBandEnd = 1.00f
+    )
+    return NativeEffect.createBlendModeEffect(stage1, strongMasked, BlendMode.SRC_OVER)
 }
 
 internal fun Modifier.spatialBlur(progress:Float,top:Boolean=false,bottomHeight:Dp=112.dp,bottomSolid:Dp=39.dp,bottomEnabled:Boolean=true,topHeight:Dp=MainChromeMetrics.topBlurDp.dp):Modifier {
@@ -143,9 +182,9 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 @Composable internal fun mainHeaderBrush(height:Dp):Brush {
     val bg=MaterialTheme.colorScheme.background
     val status=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
-    val solid=((status+MainChromeMetrics.topSolidExtraDp.dp)/(status+height)).coerceIn(0f,.95f)
+    val solid=((status+6.dp)/(status+height)).coerceIn(0f,.95f)
     return Brush.verticalGradient(0f to bg,solid to bg,
-        (solid+(1f-solid)*.42f) to bg.copy(alpha=.64f),1f to Color.Transparent)
+        (solid+(1f-solid)*.45f) to bg.copy(alpha=.48f),1f to Color.Transparent)
 }
 /** Use one clipped disc for fill and pressed state, including camera controls.
  * No inset IconButton ripple or outer shadow can alter the apparent diameter. */

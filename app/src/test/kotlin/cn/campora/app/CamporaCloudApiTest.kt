@@ -70,6 +70,41 @@ class CamporaCloudApiTest {
     }
 
     @Test
+    fun parseEmailAndCamporaIdAuthResultAndFriendlyErrors() {
+        val raw = """
+            {
+              "token": "tok_email_987654",
+              "expires_at": 1800001000,
+              "user": {
+                "id": 7,
+                "account_uid": "CMP-8F3K-92AQ",
+                "email": "student@campora.cn",
+                "qq_bound": false,
+                "qq_openid": "",
+                "nickname": "CamporaStudent",
+                "avatar_url": "",
+                "has_password": true
+              }
+            }
+        """.trimIndent()
+        val res = CamporaCloudCodec.parseAuthResult(raw)
+        assertEquals("CMP-8F3K-92AQ", res.accountUid)
+        assertEquals("student@campora.cn", res.email)
+        assertFalse(res.qqBound)
+        assertTrue(res.hasPassword)
+        assertTrue(CamporaCloudCodec.isValidEmail("student@campora.cn"))
+        assertFalse(CamporaCloudCodec.isValidEmail("not-an-email"))
+        assertEquals(
+            "该邮箱已绑定其他 Campora 账户",
+            CamporaCloudCodec.friendlyError(CamporaCloudApiException(409, "email_already_bound"), "fallback")
+        )
+        assertEquals(
+            "请至少保留邮箱或 QQ 中的一种登录方式",
+            CamporaCloudCodec.friendlyError(CamporaCloudApiException(400, "cannot_unbind_last_method"), "fallback")
+        )
+    }
+
+    @Test
     fun safeHttpsUrlRejectsInsecureSchemesAndCredentials() {
         assertEquals("https://api.campora.cn/health", CamporaCloudCodec.safeHttpsUrl("https://api.campora.cn/health"))
         assertNull(CamporaCloudCodec.safeHttpsUrl("http://api.campora.cn/health"))
