@@ -34,6 +34,8 @@ internal data class QqProfile(
     val openId:String="",
     val nickname:String="",
     val avatar:String?=null,
+    val qqAvatarUrl:String?=null,
+    val customAvatar:Boolean=false,
     val accountUid:String="",
     val email:String="",
     val qqBound:Boolean=openId.isNotBlank(),
@@ -61,17 +63,19 @@ internal object QqSessionRules {
         return now+seconds*1000L
     }
     fun remainingSeconds(now:Long,expires:Long):Long = if(now<0 || expires<=now) 0 else (expires-now)/1000L
-    // Prefer the largest authorized QQ image; do not derive a QQ number or
-    // rewrite CDN paths. The optional high-resolution field may be absent.
+    // Prefer the largest authorized QQ image and upgrade legacy 40/100/140px
+    // qlogo.cn sizes to 640px for crisp high-DPI display.
     fun bestAvatar(fields:(String)->String):String? =
         listOf("figureurl_qq","figureurl_qq_2","figureurl_qq_1","figureurl_2","figureurl_1","figureurl")
             .firstNotNullOfOrNull { avatar(fields(it)) }
     fun avatar(raw:String):String? = runCatching {
-        val u=URI(raw)
+        val u=URI(raw.trim())
         val host=u.host?.lowercase() ?: return null
         if(u.userInfo!=null || u.port!=-1 || (host!="qlogo.cn" && !host.endsWith(".qlogo.cn"))) return null
         if(u.scheme!="https" && u.scheme!="http") return null
-        URI("https",null,host,-1,u.path,u.query,null).toASCIIString()
+        val upgradedPath=u.path?.replace(Regex("/(40|100|140)$"),"/640")
+        val upgradedQuery=u.query?.replace(Regex("(^|&)spec=(40|100|140)(&|$)"),"$1spec=640$3")
+        URI("https",null,host,-1,upgradedPath,upgradedQuery,null).toASCIIString()
     }.getOrNull()
 }
 
@@ -94,7 +98,9 @@ private class QqSession(
         profile=QqProfile(
             openId=auth.openId.ifBlank { profile.openId },
             nickname=auth.nickname.ifBlank { profile.nickname },
-            avatar=auth.avatarUrl ?: profile.avatar,
+            avatar=auth.avatarUrl ?: if(auth.user.customAvatar) null else profile.avatar,
+            qqAvatarUrl=auth.user.qqAvatarUrl ?: profile.qqAvatarUrl,
+            customAvatar=auth.user.customAvatar,
             accountUid=auth.accountUid,
             email=auth.email,
             qqBound=auth.qqBound,
@@ -111,7 +117,9 @@ private class QqSession(
         profile=QqProfile(
             openId=user.openId,
             nickname=user.nickname.ifBlank { profile.nickname },
-            avatar=user.avatarUrl ?: if(user.qqBound) profile.avatar else null,
+            avatar=user.avatarUrl,
+            qqAvatarUrl=user.qqAvatarUrl ?: if(user.qqBound) profile.qqAvatarUrl else null,
+            customAvatar=user.customAvatar,
             accountUid=user.accountUid,
             email=user.email,
             qqBound=user.qqBound,
@@ -128,6 +136,8 @@ private class QqSession(
         .put("openid",profile.openId)
         .put("nickname",profile.nickname)
         .put("avatar",profile.avatar.orEmpty())
+        .put("qq_avatar",profile.qqAvatarUrl.orEmpty())
+        .put("custom_avatar",profile.customAvatar)
         .put("account_uid",profile.accountUid)
         .put("email",profile.email)
         .put("qq_bound",profile.qqBound)
@@ -145,6 +155,8 @@ private class QqSession(
                 openId=auth.openId,
                 nickname=auth.nickname,
                 avatar=auth.avatarUrl,
+                qqAvatarUrl=auth.user.qqAvatarUrl,
+                customAvatar=auth.user.customAvatar,
                 accountUid=auth.accountUid,
                 email=auth.email,
                 qqBound=auth.qqBound,
@@ -172,11 +184,14 @@ private class QqSession(
             val validQq=openId.isNotBlank() && openId.length<=256 && qqToken.isNotBlank() && qqToken.length<=4096
             val validCloud=cloudToken.isNotBlank() && cloudUserId>0L && cloudExpires>0L
             require(validQq || validCloud)
+            val parsedAvatar=CamporaCloudCodec.safeAvatarUrl(j.optString("avatar"))
             return QqSession(
                 profile=QqProfile(
                     openId=openId,
                     nickname=j.optString("nickname").take(128),
-                    avatar=QqSessionRules.avatar(j.optString("avatar")),
+                    avatar=parsedAvatar,
+                    qqAvatarUrl=QqSessionRules.avatar(j.optString("qq_avatar")),
+                    customAvatar=j.optBoolean("custom_avatar",parsedAvatar?.contains("/v1/avatars/")==true),
                     accountUid=accountUid,
                     email=email,
                     qqBound=qqBound,
@@ -508,6 +523,147 @@ internal class QqAccountRepository(
         }
     }
 
+    fun uploadAvatar(imageBase64:String,onDone:(Boolean)->Unit={}) {
+        val current=session ?: return
+        if(_state.value.busy || _state.value.cloudBusy) return
+        _state.value=_state.value.copy(cloudBusy=true,message="正在上传头像")
+        cloudSyncJob?.cancel()
+        cloudSyncJob=scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.uploadAvatar(it,imageBase64) },
+                onFailure={ Result.failure(it) }
+            )
+            val latest=session ?: run { _state.value=_state.value.copy(cloudBusy=false); onDone(false); return@launch }
+            res.onSuccess { user ->
+                val updated=latest.withCloudUser(user)
+                runCatching { store.save(updated) }
+                session=updated
+                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="头像已更新")
+                onDone(true)
+            }.onFailure { err ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"上传头像失败，请稍后重试")
+                )
+                onDone(false)
+            }
+        }
+    }
+
+    fun clearAvatar(onDone:(Boolean)->Unit={}) {
+        val current=session ?: return
+        if(_state.value.busy || _state.value.cloudBusy) return
+        _state.value=_state.value.copy(cloudBusy=true,message="正在清除头像")
+        cloudSyncJob?.cancel()
+        cloudSyncJob=scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.deleteAvatar(it) },
+                onFailure={ Result.failure(it) }
+            )
+            val latest=session ?: run { _state.value=_state.value.copy(cloudBusy=false); onDone(false); return@launch }
+            res.onSuccess { user ->
+                val updated=latest.withCloudUser(user)
+                runCatching { store.save(updated) }
+                session=updated
+                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="已清除头像")
+                onDone(true)
+            }.onFailure { err ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"清除头像失败，请稍后重试")
+                )
+                onDone(false)
+            }
+        }
+    }
+
+    fun restoreQqAvatar(onDone:(Boolean)->Unit={}) {
+        val current=session ?: return
+        if(_state.value.busy || _state.value.cloudBusy) return
+        _state.value=_state.value.copy(cloudBusy=true,message="正在恢复 QQ 高清头像")
+        cloudSyncJob?.cancel()
+        cloudSyncJob=scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.restoreQqAvatar(it) },
+                onFailure={ Result.failure(it) }
+            )
+            val latest=session ?: run { _state.value=_state.value.copy(cloudBusy=false); onDone(false); return@launch }
+            res.onSuccess { user ->
+                val updated=latest.withCloudUser(user)
+                runCatching { store.save(updated) }
+                session=updated
+                _state.value=_state.value.copy(profile=updated.profile,cloudBusy=false,message="已恢复 QQ 高清头像")
+                onDone(true)
+            }.onFailure { err ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"恢复 QQ 头像失败，请稍后重试")
+                )
+                onDone(false)
+            }
+        }
+    }
+
+    fun changePassword(currentPassword:String,newPassword:String,onDone:(Boolean)->Unit={}) {
+        val current=session ?: return
+        if(_state.value.busy || _state.value.cloudBusy) return
+        _state.value=_state.value.copy(cloudBusy=true,message="正在修改密码")
+        cloudSyncJob?.cancel()
+        cloudSyncJob=scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.changePassword(it,currentPassword,newPassword) },
+                onFailure={ Result.failure(it) }
+            )
+            res.onSuccess { revoked ->
+                val suffix=if(revoked>0) "，并已退出其他 $revoked 台设备" else ""
+                _state.value=_state.value.copy(cloudBusy=false,message="密码已修改$suffix")
+                onDone(true)
+            }.onFailure { err ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"修改密码失败，请稍后重试")
+                )
+                onDone(false)
+            }
+        }
+    }
+
+    fun refreshSessions(onResult:(Int,Int)->Unit) {
+        val current=session ?: return
+        scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.fetchSessions(it) },
+                onFailure={ Result.failure(it) }
+            )
+            res.onSuccess { (active,other) -> onResult(active,other) }
+        }
+    }
+
+    fun revokeOtherSessions(onDone:(Int)->Unit={}) {
+        val current=session ?: return
+        if(_state.value.busy || _state.value.cloudBusy) return
+        _state.value=_state.value.copy(cloudBusy=true,message="正在退出其他设备")
+        cloudSyncJob?.cancel()
+        cloudSyncJob=scope.launch {
+            val res=ensureCloudToken(current).fold(
+                onSuccess={ cloudClient.revokeOtherSessions(it) },
+                onFailure={ Result.failure(it) }
+            )
+            res.onSuccess { revoked ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=if(revoked>0) "已退出其他 $revoked 台设备" else "当前没有其他活跃设备"
+                )
+                onDone(revoked)
+            }.onFailure { err ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"操作失败，请稍后重试")
+                )
+            }
+        }
+    }
+
     fun unbindEmail() {
         val current=session ?: return
         if(_state.value.busy || _state.value.cloudBusy) return
@@ -758,12 +914,14 @@ internal class QqAccountRepository(
             val callback=listener(id,{ j ->
                 val ret=j.optInt("ret",-1)
                 if(ret==0) {
-                    val avatar=QqSessionRules.bestAvatar { j.optString(it) } ?: current.profile.avatar
+                    val qqAvatar=QqSessionRules.bestAvatar { j.optString(it) }
                     val latest=session ?: current
+                    val keepCustom=latest.profile.customAvatar
                     val next=QqSession(
                         latest.profile.copy(
                             nickname=latest.profile.nickname.ifBlank { j.optString("nickname").take(128) },
-                            avatar=avatar
+                            avatar=if(keepCustom) latest.profile.avatar else (qqAvatar ?: latest.profile.avatar),
+                            qqAvatarUrl=qqAvatar ?: latest.profile.qqAvatarUrl
                         ),
                         latest.token,latest.expires,latest.cloudToken,latest.cloudExpires,latest.cloudUserId
                     )

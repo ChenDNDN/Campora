@@ -91,29 +91,41 @@ internal object CourseSheetInfo {
                     .verticalScroll(rememberScrollState())
                     .padding(start = 22.dp, end = 16.dp, bottom = 22.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(4.dp, 22.dp).background(courseColor(name), CircleShape))
-                    Text(
-                        name,
-                        Modifier.weight(1f).padding(horizontal = 10.dp).semantics { heading() },
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 21.sp,
-                        lineHeight = 27.sp
-                    )
-                    IconButton(
-                        onClick = { scope.launch { state.hide(); if (!state.isVisible) onDismiss() } },
-                        interactionSource = rememberCampusPressSource()
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Row(
+                        Modifier.weight(1f).height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            Modifier.size(32.dp).background(CampusPalette.control(dark), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Close, "关闭课程详情", Modifier.size(18.dp))
-                        }
+                            Modifier.width(4.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 3.dp)
+                                .background(courseColor(name), CircleShape)
+                        )
+                        Text(
+                            name,
+                            Modifier.weight(1f).padding(start = 10.dp, end = 8.dp).semantics { heading() },
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 21.sp,
+                            lineHeight = 27.sp
+                        )
+                    }
+                    Box(
+                        Modifier.size(32.dp)
+                            .background(CampusPalette.control(dark), CircleShape)
+                            .campusClickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                scope.launch { state.hide(); if (!state.isVisible) onDismiss() }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, "关闭课程详情", Modifier.size(18.dp))
                     }
                 }
                 if (course != null) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         CourseSheetInfo.time(course),
                         fontSize = 15.sp,

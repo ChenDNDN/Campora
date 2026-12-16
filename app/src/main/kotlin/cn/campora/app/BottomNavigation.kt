@@ -118,7 +118,8 @@ internal val destinations = listOf(
                 }
                 "my" -> {
                     val head=Offset(12f,7.2f)
-                    if(selected) drawCircle(color,3.8f,head) else drawCircle(color,3.8f,head,style=stroke)
+                    if(selected) drawCircle(color,3.8f,head)
+                    drawCircle(color,3.8f,head,style=stroke)
                     val body=Path().apply {
                         moveTo(3.8f,20.2f);lineTo(3.8f,18.8f)
                         cubicTo(3.8f,12.7f,20.2f,12.7f,20.2f,18.8f)

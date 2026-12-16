@@ -89,6 +89,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         } else if(initialSection=="账户与安全" || initialSection=="账户") {
             // The personal header opens a standalone account flow and returns to My.
             changeStack(sectionStack.map { if(it=="账户") "账户与安全" else it }.filter { it=="账户与安全" || it=="隐私政策" }.ifEmpty { listOf("账户与安全") })
+        } else if(initialSection=="编辑资料") {
+            changeStack(sectionStack.filter { it=="编辑资料" }.ifEmpty { listOf("编辑资料") })
         } else if(sectionStack.any(PersonalManagementNavigation::isSchoolPage)) {
             // A restored legacy Settings stack must not expose the removed school entry.
             changeStack(listOf(""))
@@ -398,6 +400,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
                 "账户与安全","账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
+                "编辑资料" -> item { CampusEditProfilePage(vm.qqAccount,panel,outline,ink,muted) }
                 "统一身份认证" -> item(key="school-auth-form") {
                     // Fixed content spacing: never measure the footer against the IME viewport.
                     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,

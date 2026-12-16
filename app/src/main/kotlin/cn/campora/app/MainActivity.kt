@@ -85,10 +85,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
     private val campusVm:CampusViewModel by viewModels()
@@ -555,6 +557,9 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                         }
                                         Box(Modifier.fillMaxWidth().height(topGuard).blockChromeTouches())
                                         CampusPageHeaderBackdrop(headerHeight) {
+                                            if(root && tab=="home" && tab==activeTab) {
+                                                HomeFloatingHeaderTitle(data,business,archive)
+                                            }
                                             if(daily && tab==activeTab) {
                                                 DailyTabStrip(
                                                     channels=dailyChannels,
@@ -1305,32 +1310,194 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 }
 
 @Composable private fun Bus(ref:JSONObject,campus:String,open:(String)->Unit) {
-    var early by rememberSaveable { mutableStateOf(false) }
+    var from by rememberSaveable(campus) { mutableStateOf(if(campus=="shahe") "shahe" else "xitucheng") }
     val schedule=ref.optJSONObject("busSchedule")
+    val dark=LocalCampusDark.current
+    val ink=CampusPalette.ink(dark)
+    val muted=CampusPalette.muted(dark)
+    val divider=CampusPalette.divider(dark)
+    val nextBg=if(dark) Color(0xFF22362B) else Color(0xFFE7F6EE)
+    val nextInk=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+
+    var nowBeijing by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))) }
+    LaunchedEffect(Unit) {
+        while(true) {
+            delay(30_000L)
+            nowBeijing=ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+        }
+    }
+
+    val todayDow=nowBeijing.dayOfWeek.value
+    val nowMinutes=nowBeijing.hour*60+nowBeijing.minute
+    val fromArray=schedule?.optJSONArray(from)
+    val trips=remember(fromArray) { noticeRows(fromArray) }
+    val todayTrips=remember(fromArray,todayDow) { busTrips(fromArray,todayDow) }
+    val nextBus=remember(fromArray,todayDow,nowMinutes) { nextBusTrip(fromArray,todayDow,nowMinutes) }
+    val tomorrowDow=if(todayDow==7) 1 else todayDow+1
+    val tomorrowFirst=remember(fromArray,tomorrowDow) { busTrips(fromArray,tomorrowDow).firstOrNull() }
+    val boardingPoint=if(from=="shahe") "学生活动中心南侧" else "教三楼西侧"
+
     Page {
-        item {
-            Heading("校际班车","2026 年秋季学期 · 后勤部 8 月 19 日通知")
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                CampusPillChip(selected=!early,label="9 月 7 日起") { early=false }
-                CampusPillChip(selected=early,label="8 月 27 日至 9 月 4 日") { early=true }
+        item(key="bus-header") {
+            Heading("校际班车","2026 年 9 月 7 日起执行 · 后勤部通知")
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(CampusPalette.control(dark))
+                    .padding(4.dp),
+                horizontalArrangement=Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("xitucheng" to "西土城 → 沙河","shahe" to "沙河 → 西土城").forEach { (key,label) ->
+                    val selected=from==key
+                    Box(
+                        Modifier.weight(1f)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if(selected) CampusPalette.card(dark) else Color.Transparent)
+                            .campusClickable(role=Role.Tab) { from=key },
+                        contentAlignment=Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            fontSize=14.sp,
+                            fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color=if(selected) ink else muted
+                        )
+                    }
+                }
             }
         }
-        // Keep the order and the seven columns of the two original notice tables.
-        listOf("xitucheng","shahe").forEach { from ->
-            val to=if(from=="shahe") "xitucheng" else "shahe"
-            item(key="bus/$from") {
-                Text(campusName(from)+" → "+campusName(to),fontWeight=FontWeight.SemiBold,fontSize=17.sp)
-                Text("发车地点 · "+(if(from=="shahe") "学生活动中心南侧" else "教三楼西侧")+
-                    (if(from==campus) "（常用校区）" else ""),
-                    color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp)
-                Spacer(Modifier.height(8.dp))
-                val trips=remember(schedule,from,early) { noticeRows(schedule?.optJSONArray(from),from,early) }
-                BusWeekTable(trips,if(early) null else today().dayOfWeek.value)
-            }
-        }
-        item {
+        item(key="bus-next-overview") {
             Panel {
-                Text("乘车提醒",fontWeight=FontWeight.SemiBold)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "发车地点 · $boardingPoint",
+                        fontSize=13.5.sp,
+                        fontWeight=FontWeight.Medium,
+                        color=muted
+                    )
+                    if(from==campus) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(CampusPalette.control(dark))
+                                .padding(horizontal=8.dp,vertical=3.dp)
+                        ) {
+                            Text("常用校区",fontSize=11.sp,fontWeight=FontWeight.Medium,color=muted)
+                        }
+                    }
+                }
+                HorizontalDivider(thickness=.5.dp,color=divider)
+                if(nextBus!=null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            Text("今日下一班",fontSize=12.5.sp,color=muted)
+                            Row(
+                                verticalAlignment=Alignment.Bottom,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    nextBus.time,
+                                    fontSize=30.sp,
+                                    lineHeight=34.sp,
+                                    fontWeight=FontWeight.Bold,
+                                    color=ink,
+                                    style=LocalTextStyle.current.copy(fontFeatureSettings="tnum")
+                                )
+                                Text(
+                                    "大巴 ${nextBus.count} 辆",
+                                    fontSize=13.sp,
+                                    color=muted,
+                                    modifier=Modifier.padding(bottom=4.dp)
+                                )
+                            }
+                        }
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(nextBg)
+                                .padding(horizontal=12.dp,vertical=6.dp)
+                        ) {
+                            Text(
+                                formatBusCountdown(nextBus.minutesRemaining),
+                                fontSize=13.sp,
+                                fontWeight=FontWeight.SemiBold,
+                                color=nextInk
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                            Text("今日班次已结束",fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=ink)
+                            tomorrowFirst?.let { (time,count) ->
+                                Text(
+                                    "明日首班 $time · 大巴 $count 辆",
+                                    fontSize=13.sp,
+                                    color=muted,
+                                    style=LocalTextStyle.current.copy(fontFeatureSettings="tnum")
+                                )
+                            }
+                        }
+                    }
+                }
+                if(todayTrips.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(6.dp)
+                    ) {
+                        todayTrips.forEach { (time,count) ->
+                            val dep=parseBusMinutes(time) ?: 0
+                            val isNext=nextBus?.time==time
+                            val passed=dep<nowMinutes
+                            Box(
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(if(isNext) nextBg else CampusPalette.control(dark))
+                                    .padding(horizontal=10.dp,vertical=4.dp)
+                            ) {
+                                Text(
+                                    if(count>1) "$time×$count" else time,
+                                    fontSize=12.sp,
+                                    fontWeight=if(isNext) FontWeight.SemiBold else FontWeight.Normal,
+                                    color=when {
+                                        isNext -> nextInk
+                                        passed -> muted.copy(alpha=.5f)
+                                        else -> ink
+                                    },
+                                    style=LocalTextStyle.current.copy(fontFeatureSettings="tnum")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item(key="bus-week-table-$from") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.SpaceBetween
+            ) {
+                Text("一周时刻表",fontWeight=FontWeight.SemiBold,fontSize=16.sp,color=ink)
+                Text("共 ${trips.size} 个发车时段",fontSize=12.5.sp,color=muted)
+            }
+            Spacer(Modifier.height(8.dp))
+            BusWeekTable(trips,todayDow,nextBus?.time)
+        }
+        item(key="bus-notice") {
+            Panel {
+                Text("乘车提醒",fontWeight=FontWeight.SemiBold,color=ink)
                 CampusHintNote("教学用车优先，建议提前 5 分钟候车。假期内停运，法定节假日安排以学校放假通知为准。",
                     color=MaterialTheme.colorScheme.onSurface,fontSize=14.sp,lineHeight=20.sp)
                 CampusHintNote("离线时刻表，临时调整请以校方最新通知为准。校园服务热线 62281234。",
@@ -1362,7 +1529,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
     }
     Page {
         item(key="my-account-header") {
-            Row(Modifier.fillMaxWidth().campusProfileClickable { go("settings/account") }
+            Row(Modifier.fillMaxWidth().campusProfileClickable { go(if(profile!=null) "my/profile" else "settings/account") }
                 .padding(start=4.dp,end=4.dp,top=10.dp,bottom=18.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(64.dp).clip(RoundedCornerShape(50))

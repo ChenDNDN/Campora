@@ -16,7 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable internal fun BusWeekTable(trips: List<NoticeTrip>, today: Int?) {
+@Composable internal fun BusWeekTable(
+    trips: List<NoticeTrip>,
+    today: Int?,
+    nextTime: String? = null
+) {
     if (trips.isEmpty()) {
         Text("暂无班次数据，请核对原通知", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
@@ -29,24 +33,56 @@ import androidx.compose.ui.unit.sp
     val muted = CampusPalette.muted(dark)
     val accent = CampusPalette.accent(dark)
     val onAccent = CampusPalette.onAccent(dark)
+    val nextBg = if (dark) Color(0xFF22362B) else Color(0xFFE7F6EE)
+    val nextInk = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
     val shape = RoundedCornerShape(24.dp)
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(
         Modifier.fillMaxWidth()
+            .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 24.dp, strength = .7f) else Modifier)
             .clip(shape)
             .background(cardFill)
             .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, shape) else Modifier)
     ) {
-        val timeWidth = 56.dp * fontScale
+        val timeWidth = 58.dp * fontScale
         val dayWidth = maxOf((maxWidth - timeWidth - .5.dp) / 7, 36.dp * fontScale)
-        val rowHeight = 38.dp * fontScale
+        val rowHeight = 40.dp * fontScale
         val labels = listOf("一", "二", "三", "四", "五", "六", "日")
         val totalHeight = rowHeight * (trips.size + 1)
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(timeWidth)) {
-                BusCell("发车", true, false, false, ink, muted, accent, onAccent, divider, Modifier.fillMaxWidth().height(rowHeight))
+                BusCell(
+                    label = "发车",
+                    header = true,
+                    active = false,
+                    isNext = false,
+                    topLine = false,
+                    ink = ink,
+                    muted = muted,
+                    accent = accent,
+                    onAccent = onAccent,
+                    nextBg = nextBg,
+                    nextInk = nextInk,
+                    divider = divider,
+                    modifier = Modifier.fillMaxWidth().height(rowHeight)
+                )
                 trips.forEach { row ->
-                    BusCell(row.time, false, false, true, ink, muted, accent, onAccent, divider, Modifier.fillMaxWidth().height(rowHeight))
+                    val rowIsNext = nextTime != null && row.time == nextTime
+                    BusCell(
+                        label = row.time,
+                        header = false,
+                        active = rowIsNext,
+                        isNext = false,
+                        topLine = true,
+                        ink = if (rowIsNext) nextInk else ink,
+                        muted = muted,
+                        accent = accent,
+                        onAccent = onAccent,
+                        nextBg = nextBg,
+                        nextInk = nextInk,
+                        divider = divider,
+                        modifier = Modifier.fillMaxWidth().height(rowHeight)
+                    )
                 }
             }
             Box(Modifier.width(.5.dp).height(totalHeight).background(divider))
@@ -55,15 +91,40 @@ import androidx.compose.ui.unit.sp
                     val active = index + 1 == today
                     Column(
                         Modifier.width(dayWidth)
-                            .background(if (active) accent.copy(alpha = if (dark) .05f else .035f) else Color.Transparent)
+                            .background(if (active) accent.copy(alpha = if (dark) .055f else .035f) else Color.Transparent)
                     ) {
-                        BusCell("周$label", true, active, false, ink, muted, accent, onAccent, divider, Modifier.fillMaxWidth().height(rowHeight))
+                        BusCell(
+                            label = "周$label",
+                            header = true,
+                            active = active,
+                            isNext = false,
+                            topLine = false,
+                            ink = ink,
+                            muted = muted,
+                            accent = accent,
+                            onAccent = onAccent,
+                            nextBg = nextBg,
+                            nextInk = nextInk,
+                            divider = divider,
+                            modifier = Modifier.fillMaxWidth().height(rowHeight)
+                        )
                         trips.forEach { row ->
                             val count = row.counts[index]
+                            val cellIsNext = active && count > 0 && nextTime != null && row.time == nextTime
                             BusCell(
-                                if (count == 0) "—" else "${count}辆",
-                                false, active, true, ink, muted, accent, onAccent, divider,
-                                Modifier.fillMaxWidth().height(rowHeight)
+                                label = if (count == 0) "—" else "${count}辆",
+                                header = false,
+                                active = active,
+                                isNext = cellIsNext,
+                                topLine = true,
+                                ink = ink,
+                                muted = muted,
+                                accent = accent,
+                                onAccent = onAccent,
+                                nextBg = nextBg,
+                                nextInk = nextInk,
+                                divider = divider,
+                                modifier = Modifier.fillMaxWidth().height(rowHeight)
                             )
                         }
                     }
@@ -71,11 +132,12 @@ import androidx.compose.ui.unit.sp
             }
         }
     }
-    Text(
-        "车型为大巴，— 表示该时段无班车",
+    CampusHintNote(
+        "车型均为大巴，“—”表示该时段无班车",
         fontSize = 12.sp,
+        lineHeight = 17.sp,
         color = muted,
-        modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 10.dp, start = 4.dp)
     )
 }
 
@@ -83,38 +145,69 @@ import androidx.compose.ui.unit.sp
     label: String,
     header: Boolean,
     active: Boolean,
+    isNext: Boolean,
     topLine: Boolean,
     ink: Color,
     muted: Color,
     accent: Color,
     onAccent: Color,
+    nextBg: Color,
+    nextInk: Color,
     divider: Color,
     modifier: Modifier
 ) {
     Box(modifier) {
-        if (topLine) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(.5.dp).background(divider.copy(alpha = divider.alpha * .75f)))
+        if (topLine) {
+            Box(
+                Modifier.align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(.5.dp)
+                    .background(divider.copy(alpha = divider.alpha * .75f))
+            )
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (header && active) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(accent)
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, fontSize = 11.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = onAccent)
-                }
-            } else {
-                Text(
-                    label,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    fontWeight = if (header || active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = when {
-                        label == "—" -> muted.copy(alpha = .45f)
-                        header -> muted
-                        else -> ink
+            when {
+                header && active -> {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(accent)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, fontSize = 11.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = onAccent)
                     }
-                )
+                }
+                isNext -> {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(nextBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            fontWeight = FontWeight.Bold,
+                            color = nextInk,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+                else -> {
+                    Text(
+                        label,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        fontWeight = if (header || active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = when {
+                            label == "—" -> muted.copy(alpha = .4f)
+                            header -> muted
+                            else -> ink
+                        },
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
             }
         }
     }

@@ -27,6 +27,8 @@ internal data class CamporaCloudUser(
     val openId: String = "",
     val nickname: String = "",
     val avatarUrl: String? = null,
+    val qqAvatarUrl: String? = null,
+    val customAvatar: Boolean = false,
     val hasPassword: Boolean = false
 )
 
@@ -63,6 +65,7 @@ internal data class CamporaCloudNotice(
     val title: String,
     val content: String,
     val level: String = "info",
+    val pinned: Boolean = false,
     val publishedAtSec: Long = 0L
 )
 
@@ -91,6 +94,22 @@ internal object CamporaCloudCodec {
         else uri.toASCIIString()
     }.getOrNull()
 
+    fun safeAvatarUrl(raw: String): String? {
+        val clean = raw.trim()
+        if (clean.isEmpty()) return null
+        QqSessionRules.avatar(clean)?.let { return it }
+        return runCatching {
+            val uri = URI(clean)
+            val host = uri.host?.lowercase() ?: return null
+            val apiHost = runCatching { URI(BuildConfig.CAMPORA_API_BASE_URL).host?.lowercase() }.getOrNull()
+            val allowedHost = host == "api.campora.cn" || (apiHost != null && host == apiHost)
+            val path = uri.path ?: return null
+            if (uri.scheme?.lowercase() != "https" || uri.userInfo != null || !allowedHost) return null
+            if (!path.startsWith("/v1/avatars/")) return null
+            uri.toASCIIString()
+        }.getOrNull()
+    }
+
     fun parseErrorDetail(body: String): String = runCatching {
         JSONObject(body).optString("detail", "").trim()
     }.getOrDefault("")
@@ -100,6 +119,11 @@ internal object CamporaCloudCodec {
         return when (api.detail) {
             "invalid_email" -> "邮箱格式不正确，请检查后重试"
             "invalid_password_length" -> "密码长度需为 8 至 128 位"
+            "invalid_current_password" -> "当前密码不正确"
+            "password_not_set" -> "当前账户尚未设置邮箱密码"
+            "avatar_too_large" -> "头像文件过大，请重新选择图片"
+            "unsupported_avatar_format", "invalid_avatar_base64" -> "暂不支持该图片格式，请选择 JPG、PNG 或 WebP"
+            "no_qq_avatar_available" -> "暂无可恢复的 QQ 头像，请重新授权 QQ 后重试"
             "email_already_registered" -> "该邮箱已注册 Campora 账户，请直接登录"
             "invalid_credentials" -> "邮箱、Campora ID 或密码不正确"
             "email_already_bound" -> "该邮箱已绑定其他 Campora 账户"
@@ -121,6 +145,9 @@ internal object CamporaCloudCodec {
         val qqBound = if (user.has("qq_bound")) user.optBoolean("qq_bound", openId.isNotBlank()) else openId.isNotBlank()
         val hasPassword = user.optBoolean("has_password", email.isNotBlank())
         require(userId > 0L && (openId.isNotBlank() || email.isNotBlank() || rawUid.isNotBlank()))
+        val avatarUrl = safeAvatarUrl(user.optString("avatar_url", "").takeUnless { it == "null" }.orEmpty())
+        val qqAvatarUrl = QqSessionRules.avatar(user.optString("qq_avatar_url", "").takeUnless { it == "null" }.orEmpty())
+        val customAvatar = user.optBoolean("custom_avatar", avatarUrl?.contains("/v1/avatars/") == true)
         return CamporaCloudUser(
             userId = userId,
             accountUid = accountUid.take(32),
@@ -128,7 +155,9 @@ internal object CamporaCloudCodec {
             qqBound = qqBound,
             openId = openId.take(256),
             nickname = user.optString("nickname", "").takeUnless { it == "null" }.orEmpty().trim().take(128),
-            avatarUrl = QqSessionRules.avatar(user.optString("avatar_url", "").takeUnless { it == "null" }.orEmpty()),
+            avatarUrl = avatarUrl,
+            qqAvatarUrl = qqAvatarUrl,
+            customAvatar = customAvatar,
             hasPassword = hasPassword
         )
     }
@@ -187,6 +216,7 @@ internal object CamporaCloudCodec {
                         title = title.take(120),
                         content = content.take(500),
                         level = item.optString("level", "info").trim().lowercase(),
+                        pinned = item.optBoolean("pinned", false) || item.optInt("pinned", 0) != 0,
                         publishedAtSec = item.optLong("published_at", 0L)
                     )
                 )
@@ -335,6 +365,82 @@ internal class CamporaCloudClient(
                 .post(payload.toRequestBody(jsonMedia))
                 .build()
             CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun uploadAvatar(token: String, imageBase64: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().put("image_base64", imageBase64).toString()
+            val req = Request.Builder()
+                .url(url("/v1/me/avatar"))
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun deleteAvatar(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/avatar"))
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun restoreQqAvatar(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/avatar/qq"))
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseUserEnvelope(executeJson(req))
+        }
+    }
+
+    suspend fun changePassword(
+        token: String,
+        currentPassword: String,
+        newPassword: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject()
+                .put("current_password", currentPassword)
+                .put("new_password", newPassword)
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/me/password"))
+                .header("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            JSONObject(executeJson(req)).optInt("revoked_other_sessions", 0)
+        }
+    }
+
+    suspend fun fetchSessions(token: String): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/sessions"))
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+            val json = JSONObject(executeJson(req))
+            json.optInt("active_sessions", 1) to json.optInt("other_sessions", 0)
+        }
+    }
+
+    suspend fun revokeOtherSessions(token: String): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url(url("/v1/me/sessions/revoke-others"))
+                .header("Authorization", "Bearer $token")
+                .post("{}".toRequestBody(jsonMedia))
+                .build()
+            JSONObject(executeJson(req)).optInt("revoked_sessions", 0)
         }
     }
 
