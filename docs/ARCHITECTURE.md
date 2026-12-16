@@ -1,19 +1,35 @@
-# Campora 架构总览（1.2.24）
+# Campora Android 架构总览
 
-当前工程采用单主模块 `:app` + Git 子模块组合构建 `third_party/glasmio`（固定 `v0.1.6`）+ 可选本地 `:macrobenchmark` 模块；Android Application ID、Gradle namespace、全部 Kotlin 源码与测试包统一为 `cn.campora.app`。`app/src/main/res/` 按 6 个职责域目录组织，详见 [RESOURCES.md](RESOURCES.md)；1.2 业务隔离与权限边界细则另见 [ARCHITECTURE_1_2.md](ARCHITECTURE_1_2.md)。
+本仓库为 **Campora Android 客户端** 开源仓库，采用单主模块 `:app` + Git 子模块组合构建 `third_party/glasmio`（固定 `v0.1.6`）+ 可选本地 `:macrobenchmark` 模块。后端服务与官网由独立私有仓库维护，客户端仅通过 HTTPS 公开接口契约与之通信。
 
-## 主要分层与核心文件（`app/src/main/kotlin/cn/campora/app/`）
+- **统一身份**：`applicationId`、Gradle `namespace`、全部 Kotlin 源码与测试根包统一为 `cn.campora.app`。
+- **工具链**：`compileSdk 37.1` / `targetSdk 36` / `minSdk 31`；AGP `9.4.1` / Gradle `9.6` / Kotlin `2.4.21` / JDK `21`。
+- **资源域划分**：`app/src/main/res/` 严格按 `brand/`、`launcher/`、`notification/`、`school/`、`theme/`、`system/`（及 `ui/` 非 Drawable 自定义 `<glyph>` XML）组织，详见 [RESOURCES.md](RESOURCES.md)。
 
-- **入口、导航与动效**：`MainActivity.kt`、`BusinessNavigation.kt`（四个独立返回栈主标签：`主页 / 日常 / 功能 / 我的`）、`CampusMotionController`（Campus Motion 2.1 单控制器镜像转场与不透明预测返回）、`PageScrollMemory.kt`、`DrawerMotion.kt`（左上角按钮打开的 80% 宽侧推面板）。
-- **设计系统与双主题**：`CampusDesignTheme.kt`（经典与 Liquid Glass 双主题，Liquid Glass 基于 `third_party/glasmio` v0.1.6）、`CampusPalette.kt`（方案 A 石墨灰深色与浅色语义色板）、`CampusElevation.kt`（三瓣高斯近似阴影）、`CampusFixedHeader` / `CampusMorph`（固定顶栏按钮槽位与连续 Bézier 图标形变）、`BottomNavigation.kt`、`GlassNavigation.kt`、`CampusHaptics.kt`。
-- **设置与系统能力**：`NativeSettings.kt`（独立全屏设置覆盖层、IME 联动搜索、顶部溢出菜单与内置离线法律文档受限本地 WebView）、`AppIcon.kt`（`.LauncherDark` / `.LauncherLight` 桌面别名在 `onStop()` 延迟切换，API 33+ 使用原子 API）、`CampusScanner.kt` / `GlassScannerChrome.kt`（原生相机 + 相册选图 ZXing 多码制与反色识别）。
-- **多高校与账户/教务模块**：`CampusSchool.kt`（支持 `none` / `bupt` / `tust`）、`SchoolProviders` / `CampusBusinessPolicy` / `PersonalManagementNavigation`、`QqAccountRepository.kt`（QQ Connect SDK 3.5.20，隐私同意门控 + AndroidKeyStore AES-GCM 本地加密会话，与学校身份独立）、`SchoolAuth.kt` / `SchoolTeachingCloud.kt` / `MobileAcademic.kt`（BUPT 实验性认证与移动教务客户端）、`TustLogin.kt` / `TustChallenge.kt`（TUST 实验性 CAS + 二次认证）。
-- **数据、备份与本地提醒**：`Data.kt`（DataStore 偏好与严格校验 `app = "cn.campora.app"` / `schemaVersion = 1` 的 `BackupCodec`）、`AcademicLogic.kt`、`ReminderCoordinator` / `ReminderEngine` / `VivoReminder`（课程动态通知、OriginOS SuperX 适配与考试/离线作业/班车本地调度）。
+## 核心模块与职责
 
-## 1.2.7+ 本地提醒机制
+- **应用入口与导航动效**：`MainActivity`、`BusinessNavigation`（四独立返回栈主标签：`主页 / 日常 / 功能 / 我的`）、`CampusMotionController`（Campus Motion 2.1 单控制器镜像转场与不透明预测返回）、`PushDrawerMotion`（左上角 80% 宽侧推面板）、`PageScrollMemory`。
+- **设计系统与双主题**：`CampusDesignTheme`（Classic 与 Liquid Glass 双主题）、`CampusPalette`（浅色 `#F2F2F7` + 无边框纯白卡；深色 OLED 纯黑 `#000000` + `#1C1C1E` 6% 白高光细边）、`CampusElevation`、`CampusFixedHeader`、`CampusMorph`、`BottomNavigation`、`GlassNavigation`、`BottomBlurPolicy`、`CampusHaptics`。
+- **设置、法务与系统能力**：`NativeSettings`（独立全屏设置覆盖层、IME 联动搜索与顶部溢出菜单）、`LegalWebPage`（内置法务文档原生 Compose 阅读器）、`AppIcon`（`.LauncherDark` / `.LauncherLight` 桌面图标别名延迟切换）、`CampusScanner`（原生相机 + 相册选图 ZXing 扫码）。
+- **云端账户与多高校业务**：
+  - `CamporaCloudApi`：对接 `https://api.campora.cn` 的统一 Campora ID（邮箱/密码 + QQ 登录、资料与头像同步、设备会话管理、版本检查与首页公告）。
+  - `QqAccountRepository`：QQ Connect SDK 3.5.20 集成、合规勾选门控与 AndroidKeyStore AES-GCM 本地加密会话。
+  - `CampusSchool`、`SchoolAuth`、`SchoolLoginPanel`、`school/bupt/`、`school/tust/`：多高校抽象与按学校英文缩写隔离的专属业务（BUPT 认证/移动教务/教学云作业/免密校内网页查看器/班车；TUST 认证与校区管理）。
+- **本地数据、备份与提醒**：`Data`（DataStore 偏好与严格校验 `app = "cn.campora.app"` / `schemaVersion = 1` 的 `BackupCodec`）、`AcademicLogic`、`ReminderEngine` / `ReminderPlan` / `ReminderSettings` / `VivoReminder`（课程动态通知、OriginOS SuperX 适配与考试/作业/班车本地调度）。
 
-`ReminderCoordinator` 在业务状态就绪后按学校和身份隔离计划，使用独立的离线授权。`ReminderPlan` 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 `ReminderEvent`。`ReminderEngine` 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。系统负责通知倒计时，课中进度每五分钟计划一次刷新。课程卡使用固定标识，其他提醒按事件去重。本版未实现消息中心或远程推送。
+## 本地提醒机制
 
-## 长期演进目标
+`ReminderCoordinator` 在业务状态就绪后按学校和身份隔离计划，使用独立的离线授权。`ReminderPlan` 将课表、可解析的考试与待交作业、常用校区的常规班次映射成 `ReminderEvent`。`ReminderEngine` 在 IO 协程中串行更新最少必要字段，只保留下一个调度时刻，收到闹钟、重启、改时或更新广播后重新计算。课程卡使用固定标识，其他提醒按事件去重。当前版本未实现远程推送。
 
-多模块拆分（`core/*`、`feature/*`、`university/*`）、Room 加密本地持久化与独立后台同步调度为后续演进方向，按实际业务增长推进，避免过度设计。
+## 目标包结构演进
+
+当前 `cn.campora.app` 根包下的源文件将按领域整理进单模块子包（入口类 `MainActivity` 及 `AndroidManifest.xml` 引用的系统组件继续保留在 `cn.campora.app` 以保障覆盖安装兼容性）：
+
+- `cn.campora.app.design` — 主题、色板、阴影、顶栏、底栏、控件与触觉
+- `cn.campora.app.motion` — 转场控制器、矢量形变、抽屉与搜索动效
+- `cn.campora.app.navigation` — 主标签与业务/个人管理导航
+- `cn.campora.app.feature.*` — 首页、日常、教务、账户、设置、扫码等业务界面与逻辑
+- `cn.campora.app.reminder` — 本地通知与日程提醒调度
+- `cn.campora.app.school.{bupt,tust}` — 各高校专属认证、教务与校园服务实现
+
+更早期的 1.2 业务隔离设计见 [archive/ARCHITECTURE_1_2.md](archive/ARCHITECTURE_1_2.md)。
