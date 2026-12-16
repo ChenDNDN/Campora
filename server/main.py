@@ -142,11 +142,11 @@ def health():
 @app.get("/v1/app/version")
 def app_version():
     return {
-        "latestVersionName": "1.3.3",
-        "latestVersionCode": 97,
+        "latestVersionName": "1.3.4",
+        "latestVersionCode": 98,
         "minSupportedVersionCode": 80,
         "forceUpdate": False,
-        "releaseNotes": "Campora 1.3.3：对接 Campora 云端服务（QQ 账户后台同步与云端注销、关于页检查更新、首页活跃公告），并同步上线 campora.cn 官网与法务页面。",
+        "releaseNotes": "Campora 1.3.4：统一设置页及全部子页（含法务页）顶部模糊与主页面标准、对齐搜索框阴影与锁定关闭 X 图标，并将课程表压缩至紧凑单屏 40dp 行高。",
         "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
     }
 
