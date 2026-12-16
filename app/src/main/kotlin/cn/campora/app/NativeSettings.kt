@@ -322,6 +322,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     }
     val safeTop=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val safeBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val settingsTopSpace=maxOf(safeTop+80.dp,MainChromeMetrics.topBlurDp.dp)
+    val settingsTopGuard=safeTop+MainChromeMetrics.topSolidExtraDp.dp
     // Opening always has one continuous progress source. On native hide both X
     // and system dismissal sample the same IME timeline, without restarting a tween.
     val openProgress by animateFloatAsState(
@@ -372,10 +374,12 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 open=open,
                 topInset=safeTop+80.dp,
                 bottomInset=safeBottom+28.dp,
-                modifier=Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=false)
+                modifier=Modifier.fillMaxSize().background(bg)
+                    .spatialBlur(1f,top=true,bottomEnabled=false,topHeight=settingsTopSpace)
             )
         } else LazyColumn(
-            Modifier.fillMaxSize().spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty())),
+            Modifier.fillMaxSize().background(bg)
+                .spatialBlur(1f,top=true,bottomEnabled=keepSettingsBottomBlur(hasSearchBar=pageSection.isEmpty()),topHeight=settingsTopSpace),
             state=pageListState,
             contentPadding=PaddingValues(start=16.dp,end=if(schoolPicker || errorPicker) 35.dp else 16.dp,top=safeTop+80.dp,
                 bottom=safeBottom+if(pageSection.isEmpty() || schoolPicker) 105.dp else 24.dp),
@@ -836,8 +840,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 }
             }
         }
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(settingsTopGuard).blockChromeTouches())
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(bg,bg,bg.copy(alpha=0f))))
+            .background(mainHeaderBrush(80.dp))
             .statusBarsPadding().height(80.dp).padding(horizontal=16.dp,vertical=10.dp)) {
             Text(pageSection.ifBlank{"设置"},Modifier.align(Alignment.TopCenter).padding(horizontal=56.dp).padding(top=13.dp),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=ink)
         }
@@ -859,14 +864,17 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         }
         if(pageSection.isEmpty()) {
             val searchSurface=CampusPalette.card(dark)
-            val searchBorder=if(dark) CampusPalette.cardBorder(true) else Color.Black.copy(alpha=.06f)
+            val searchBorder=CampusPalette.cardBorder(dark)
+            val searchElevated=!dark
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(bg.copy(alpha=0f),bg.copy(alpha=0.78f),bg)))
                 .navigationBarsPadding().padding(start=20.dp,end=20.dp,top=24.dp,bottom=16.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).height(48.dp)
-                    .campusShadow(CampusElevation.Floating,24.dp).clip(RoundedCornerShape(50)).background(searchSurface)
-                    .border(.5.dp,searchBorder,RoundedCornerShape(50)).padding(horizontal=17.dp),
+                    .then(if(searchElevated) Modifier.campusShadow(CampusElevation.Content,24.dp,strength=.85f) else Modifier)
+                    .clip(RoundedCornerShape(50)).background(searchSurface)
+                    .then(if(searchBorder.alpha>0f) Modifier.border(.5.dp,searchBorder,RoundedCornerShape(50)) else Modifier)
+                    .padding(horizontal=17.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     Icon(Icons.Default.Search,"搜索设置",tint=muted,modifier=Modifier.size(24.dp))
                     Spacer(Modifier.width(14.dp))
@@ -901,10 +909,12 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 alpha=searchExpansion
                                 scaleX=0.85f+0.15f*searchExpansion
                                 scaleY=0.85f+0.15f*searchExpansion
-                            }.campusShadow(CampusElevation.Floating,24.dp,strength=searchExpansion)
-                            .clip(CircleShape).background(searchSurface).border(.5.dp,searchBorder,CircleShape)
+                            }
+                            .then(if(searchElevated) Modifier.campusShadow(CampusElevation.Content,24.dp,strength=.85f) else Modifier)
+                            .clip(CircleShape).background(searchSurface)
+                            .then(if(searchBorder.alpha>0f) Modifier.border(.5.dp,searchBorder,CircleShape) else Modifier)
                             .clickable(enabled=searching && searchExpansion>0.8f && !closeRequested && pageSection==section,interactionSource=rememberCampusPressSource(),indication=null,role=Role.Button,onClick={closeSearch()}),contentAlignment=Alignment.Center) {
-                            CampusMorphIcon(CampusMorphPair.SearchClose,{searchExpansion},ink,Modifier.size(28.dp),"收起键盘")
+                            CampusMorphIcon(CampusMorphPair.SearchClose,{1f},ink,Modifier.size(28.dp),"收起键盘")
                         }
                     }
                 }

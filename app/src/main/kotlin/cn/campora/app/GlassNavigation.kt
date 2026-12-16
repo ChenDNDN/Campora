@@ -140,7 +140,7 @@ internal fun Modifier.blockChromeTouches():Modifier=pointerInput(Unit) {
 
 /** The solid stop is shared with the root's input guard, including the status-bar inset. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun mainHeaderBrush(height:Dp):Brush {
+@Composable internal fun mainHeaderBrush(height:Dp):Brush {
     val bg=MaterialTheme.colorScheme.background
     val status=WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val solid=((status+MainChromeMetrics.topSolidExtraDp.dp)/(status+height)).coerceIn(0f,.95f)

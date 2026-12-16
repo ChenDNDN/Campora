@@ -100,10 +100,10 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
     val pointer = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
     val slots = MobileAcademicModels.slots
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val rowHeight = with(density) { maxOf(54.dp, 44.sp.toDp()).roundToPx().toDp() }
+    val rowHeight = with(density) { maxOf(40.dp, 32.sp.toDp()).roundToPx().toDp() }
     val height = rowHeight * slots.size
-    val headerHeight = 48.dp
-    val rail = with(density) { maxOf(36.dp, 30.sp.toDp()) }
+    val headerHeight = 42.dp
+    val rail = with(density) { maxOf(34.dp, 28.sp.toDp()) }
     val todayColumn = (1..7).firstOrNull { d -> termStart?.let { AcademicLogic.courseDate(it, week, d) } == now.toLocalDate() }
     val pointerRow = TimetableLayout.pointerRow(now.hour * 60 + now.minute)
     val scroll = key(week) { rememberScrollState(initial = if ((todayColumn ?: 0) > 5) Int.MAX_VALUE else 0) }
@@ -132,9 +132,9 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text((i + 1).toString(), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = ink)
-                                Text(begin, fontSize = 8.sp, lineHeight = 10.sp, color = muted)
-                                Text(end, fontSize = 8.sp, lineHeight = 10.sp, color = muted.copy(alpha = .75f))
+                                Text((i + 1).toString(), fontSize = 10.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                                Text(begin, fontSize = 7.5.sp, lineHeight = 9.sp, color = muted)
+                                Text(end, fontSize = 7.5.sp, lineHeight = 9.sp, color = muted.copy(alpha = .75f))
                             }
                         }
                     }
@@ -200,50 +200,50 @@ internal fun courseColor(name: String) = classColors[(name.hashCode() and Int.MA
                                     val width = colWidth / block.lanes
                                     val color = courseColor(c.text("name"))
                                     val blockFill = color.copy(alpha = if (dark) .24f else .15f).compositeOver(cardFill)
-                                    val blockShape = RoundedCornerShape(10.dp)
+                                    val blockShape = RoundedCornerShape(8.dp)
                                     val span = (block.end - block.start).coerceAtLeast(1)
                                     val compact = !daily && span == 1
                                     Box(
                                         Modifier.zIndex(1f)
-                                            .offset(x = width * block.lane + 1.5.dp, y = rowHeight * block.start + 1.5.dp)
-                                            .width((width - 3.dp).coerceAtLeast(1.dp))
-                                            .height((rowHeight * span - 3.dp).coerceAtLeast(1.dp))
+                                            .offset(x = width * block.lane + 1.dp, y = rowHeight * block.start + 1.dp)
+                                            .width((width - 2.dp).coerceAtLeast(1.dp))
+                                            .height((rowHeight * span - 2.dp).coerceAtLeast(1.dp))
                                             .clip(blockShape)
                                             .background(blockFill)
                                             .campusClickable { onCourse(block.id) }
                                     ) {
-                                        // 3dp left color accent stripe
+                                        // 2.5dp left color accent stripe
                                         Box(
                                             Modifier.align(Alignment.CenterStart)
-                                                .padding(vertical = 3.dp, horizontal = 2.5.dp)
-                                                .width(3.dp).fillMaxHeight()
+                                                .padding(vertical = 2.5.dp, horizontal = 2.dp)
+                                                .width(2.5.dp).fillMaxHeight()
                                                 .clip(RoundedCornerShape(50))
                                                 .background(color)
                                         )
                                         Column(
-                                            Modifier.fillMaxSize().padding(start = 8.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
-                                            verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
+                                            Modifier.fillMaxSize().padding(start = 6.5.dp, end = 2.5.dp, top = 2.dp, bottom = 2.dp),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp)
                                         ) {
                                             Text(
                                                 c.text("name"),
-                                                fontSize = if (daily) 15.sp else if (compact) 9.5.sp else 10.5.sp,
+                                                fontSize = if (daily) 14.sp else if (compact) 9.sp else 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = ink,
-                                                lineHeight = if (daily) 19.sp else if (compact) 11.sp else 12.5.sp
+                                                lineHeight = if (daily) 17.sp else if (compact) 10.sp else 11.5.sp
                                             )
                                             val room = c.text("room")
                                             if (room.isNotBlank()) {
                                                 Text(
                                                     room,
-                                                    fontSize = if (daily) 12.sp else if (compact) 8.5.sp else 9.sp,
+                                                    fontSize = if (daily) 11.5.sp else if (compact) 8.sp else 8.5.sp,
                                                     color = muted,
-                                                    lineHeight = if (daily) 16.sp else if (compact) 10.sp else 11.sp
+                                                    lineHeight = if (daily) 14.sp else if (compact) 9.sp else 10.sp
                                                 )
                                             }
                                             if (daily) {
                                                 Text(
                                                     c.text("start") + " – " + c.text("end"),
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.5.sp,
                                                     color = muted,
                                                     maxLines = 1
                                                 )
