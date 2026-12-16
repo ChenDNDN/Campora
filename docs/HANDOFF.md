@@ -1,3 +1,9 @@
+# Campora 1.3.11 / 105
+
+`feat/glass-tab-icons` 基于 `5904dbf`。Liquid Glass 标签栏按胶囊实际覆盖范围显示经典选中态图标，外侧保留原镂空图标。经典栏和透镜共用绘图逻辑，保留文字配色和玻璃动效。详见 [图标实现与真机检查](LIQUID_GLASS.md)。单元测试、Lint 和构建状态以 [GitHub Actions](https://github.com/ChenDNDN/Campora/actions/workflows/build-apk.yml) 对应提交为准。尚未真机测试。
+
+---
+
 # Campora 1.3.10 / 104
 
 `refactor/android-package-structure` · 基于 main fdec603（PR #79 仓库规范化）。完成 `:app` 源码与单元测试按领域分包整理（11 个子包 + 3 个根包 Manifest 入口组件），本地通过 `:app:testDebugUnitTest`（138 项全通过）、`:app:lintDebug` 与 `:app:assembleDebug` 验证；iQOO 13 真机覆盖安装验收待实测（未测试）。

@@ -19,7 +19,7 @@ Campora 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的原�
 ## 核心特性
 
 - **双视觉主题与流畅动效**：内置 Classic 与基于 `third_party/glasmio`（`v0.1.6`）的 Liquid Glass 双主题；支持浅色无边框卡片与深色 OLED 纯黑层级；由全局 `CampusMotionController`（Campus Motion 2.1）驱动镜像转场与不透明预测返回。
-- **四独立返回栈导航**：主页、日常、功能、我的四个主标签各自维护独立返回栈，搭配固定顶栏矢量形变与 80% 宽侧推面板。
+- **四独立返回栈导航**：主页、日常、功能、我的四个主标签各自维护独立返回栈，搭配固定顶栏矢量形变与 80% 宽侧推面板。Liquid Glass 标签栏在胶囊内显示经典实心图标，外部保留镂空轮廓。
 - **Campora ID 与多端账户体系**：支持邮箱/密码与 QQ 一键登录、双向绑定与安全解绑、设备会话管理及个人资料/头像同步；同时支持本机优先使用与加密本地存储。
 - **本地动态提醒**：基于本机课表、考试、待交作业与常用校区班车计划的离线调度提醒，支持 Android 16 实时更新与 vivo / iQOO OriginOS SuperX 适配。
 - **实用工具与安全备份**：内置原生相机/相册扫码（ZXing）、独立全屏搜索设置页、深浅色应用图标切换，以及严格校验 `cn.campora.app` 身份的本机 JSON 备份导入/导出。
@@ -72,6 +72,8 @@ Campora/
 ---
 
 ## 本地构建
+
+请将 Git 加入 PATH。Gradle 在 `.gradle/campora-glasmio/` 内为固定版本的 Glasmio UI 应用[图标补丁](gradle/glasmio-tab-icons.patch)，子模块工作树保持原样。
 
 ### 环境要求
 

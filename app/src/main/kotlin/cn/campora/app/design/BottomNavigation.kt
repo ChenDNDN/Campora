@@ -84,8 +84,8 @@ internal val destinations = listOf(
 }
 
 @Composable internal fun BottomGlyph(route:String,selected:Boolean,color:Color,
-    cutout:Color=MaterialTheme.colorScheme.surfaceVariant) {
-    Canvas(Modifier.size(26.dp)) {
+    cutout:Color=MaterialTheme.colorScheme.surfaceVariant,modifier:Modifier=Modifier.size(26.dp)) {
+    Canvas(modifier) {
         scale(size.width / 24f,size.height / 24f,pivot=Offset.Zero) {
             val stroke=Stroke(width=1.9f,cap=StrokeCap.Round,join=StrokeJoin.Round)
             when(route) {
