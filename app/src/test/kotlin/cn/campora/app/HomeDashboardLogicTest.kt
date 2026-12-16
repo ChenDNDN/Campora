@@ -20,6 +20,12 @@ class HomeDashboardLogicTest {
         assertEquals(tomorrow,HomeDashboardLogic.featured(listOf(past),listOf(tomorrow),now))
         assertNull(HomeDashboardLogic.featured(emptyList(),listOf(tomorrow),now))
     }
+    @Test fun compactCountdownKeepsTheMinuteBoundary() {
+        assertEquals("1 分钟",HomeDashboardLogic.countdown(1))
+        assertEquals("59 分钟",HomeDashboardLogic.countdown(59))
+        assertEquals("1 小时",HomeDashboardLogic.countdown(60))
+        assertEquals("2 小时 5 分钟",HomeDashboardLogic.countdown(125))
+    }
     @Test fun exactStartAndEndAndCountdown() {
         val current=lesson("current","10:00","11:00")
         assertEquals(HomeLessonState.ONGOING,HomeDashboardLogic.state(current,now))
