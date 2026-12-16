@@ -152,7 +152,7 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
                     .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName))
             })
         },panel,outline,ink,muted)
-        Text("日程按北京时间计算。仅在本机保存提醒所需的时间、名称和地点，关闭通知后清除提醒计划。",
-            Modifier.padding(horizontal=SettingsCapsule.horizontal),fontSize=13.sp,color=muted)
+        CampusHintNote("日程按北京时间计算。仅在本机保存提醒所需的时间、名称和地点，关闭通知后清除提醒计划。",
+            Modifier.padding(horizontal=SettingsCapsule.horizontal),color=muted)
     }
 }

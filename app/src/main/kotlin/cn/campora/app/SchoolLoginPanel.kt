@@ -126,9 +126,9 @@ internal class SchoolLoginDraft {
                         Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
                         CampusToggle(rememberPassword)
                     }
-                    Text(
+                    CampusHintNote(
                         "可选。启用后仅在本机加密保存，用于在 CAS 单点登录或教学云会话失效时自动续期。",
-                        fontSize=13.sp,lineHeight=19.sp,color=muted,modifier=Modifier.padding(horizontal=16.dp)
+                        color=muted,modifier=Modifier.padding(horizontal=16.dp)
                     )
                 }
             }

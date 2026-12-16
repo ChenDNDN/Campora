@@ -2,7 +2,7 @@
 
 GitHub Issues / Pull Requests（`https://github.com/ChenDNDN/Campora`）是任务状态的权威来源；此页只作轻量索引。
 
-- **当前主线基准**：`main`（Campora `1.3.5` / `versionCode = 99`），持续交付与清理临时分支。
+- **当前主线基准**：`main`（Campora `1.3.6` / `versionCode = 100`），持续交付与清理临时分支。
 - **持续关注项**：
   - iQOO 13 / OriginOS 真机验收（1.2.23 系统/通知图标、原子通知、Campus Motion 2.1 转场与高刷、QQ 与学校账号实机登录）。
   - Room 加密持久化与独立同步调度规划（见 [ARCHITECTURE_1_2.md](ARCHITECTURE_1_2.md)）。

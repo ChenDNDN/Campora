@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -101,7 +102,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     var query by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val activity=androidx.activity.compose.LocalActivity.current
-    val scrollMemory=LocalScrollMemory.current
     val scrollAtTop=remember { mutableStateMapOf<String,Boolean>() }
     val dailyChannels by vm.dailyChannels.collectAsStateWithLifecycle()
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
@@ -133,10 +133,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     }
     fun openSection(value:String) {
         if(section!=value) {
-            if(value=="统一身份认证" || value=="教务查询") {
-                scrollMemory?.clear("settings/$value")
-                scrollAtTop[value]=true
-            }
+            scrollAtTop[value]=true
             requestStack(sectionStack+value)
         }
     }
@@ -295,8 +292,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val groups=listOf(
         listOf(SettingEntry("账户与安全",SettingsGlyphs.account,trailing=qqState.profile?.let { it.nickname.ifBlank { it.accountUid.ifBlank { "已登录" } } } ?: "未登录",keywords="账户 账户与安全 Campora ID 邮箱 注册 登录 QQ 绑定 解绑 安全 密码 昵称"){openSection("账户与安全")}),
         listOf(
-            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 外观 标签栏 系统 深色 浅色 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
+            SettingEntry("常规",Icons.Default.Settings,keywords="触觉反馈 震动 振动 haptic 日常频道 频道 排序 课程表 空教室 班车 作业 考试"){openSection("常规")},
             SettingEntry("通知",Icons.Default.Notifications,keywords="课程 上课 提醒 原子通知 实时通知 作业 考试 班车"){openSection("通知")},
+            SettingEntry("个性化",SettingsGlyphs.appearance,keywords="外观 主题 系统 深色 浅色 标签栏 Liquid Glass Glasmio 液态玻璃 经典 导航栏 应用图标 桌面图标 App Icon"){openSection("个性化")},
             SettingEntry("权限管理",SettingsGlyphs.shield,keywords="相机 摄像头 授权 权限"){openSection("权限管理")}
         ),
         listOf(
@@ -356,7 +354,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             else -> emptyMap()
         }
         Box(Modifier.fillMaxSize().background(bg)) {
-        val pageListState=rememberCampusListState("settings/"+pageSection+if(pageSection.isEmpty() && query.isNotBlank()) "/search" else "")
+        // Settings, School, and all subpages start fresh at top upon re-entry (never persist exit scroll).
+        val pageListState=key(pageSection,pageSection.isEmpty() && query.isNotBlank()) { rememberLazyListState() }
         LaunchedEffect(pageSection,pageListState) {
             snapshotFlow { pageListState.firstVisibleItemIndex==0 && pageListState.firstVisibleItemScrollOffset==0 }
                 .collect { scrollAtTop[pageSection]=it }
@@ -454,7 +453,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     Text("处理建议："+schoolErrorAdvice(currentCode),fontSize=14.sp,color=muted)
                                 }
                             }
-                            Text("反馈时只需提供错误码、学校和发生步骤。请勿发送学工号、密码、验证码、票据或完整登录链接。",fontSize=13.sp,color=muted)
+                            CampusHintNote("反馈时只需提供错误码、学校和发生步骤。请勿发送学工号、密码、验证码、票据或完整登录链接。",color=muted)
                         }
                     }
                     schoolErrorSections.forEach { group ->
@@ -547,6 +546,20 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 CampusToggle(hapticsEnabled)
                             }
                             SettingsCapsuleDivider()
+                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
+                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
+                                Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
+                                Spacer(Modifier.width(7.dp))
+                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+                "个性化" -> {
+                    item(key="personalization-group") {
+                        AccountCard(panel,outline) {
                             GeneralChoiceRow("外观",mode,
                                 listOf("system" to "系统","light" to "浅色","dark" to "深色"),
                                 ink,muted,onSelect={vm.theme(it)})
@@ -566,15 +579,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 verticalAlignment=Alignment.CenterVertically) {
                                 Text("应用图标",Modifier.weight(1f),fontSize=16.sp,color=ink)
                                 Text(androidx.compose.ui.res.stringResource(appIcon.labelRes),fontSize=14.sp,color=muted)
-                                Spacer(Modifier.width(7.dp))
-                                Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
-                            }
-                            SettingsCapsuleDivider()
-                            Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable { openSection("日常频道") }
-                                .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text("日常频道",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                                Text("${dailyChannels.size} 个频道",fontSize=14.sp,color=muted)
                                 Spacer(Modifier.width(7.dp))
                                 Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(20.dp))
                             }
@@ -623,9 +627,9 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text(
+                        CampusHintNote(
                             "切换图标需要退出应用。确认后将关闭 Campora，请从桌面重新打开。",
-                            color=muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(horizontal=6.dp)
+                            color=muted,modifier=Modifier.padding(horizontal=6.dp)
                         )
                     }
                 }
