@@ -846,6 +846,40 @@
           };
           actions.append(nickBtn);
 
+          const emailBtn = el("button", "btn btn-soft btn-sm", "改邮箱");
+          emailBtn.type = "button";
+          emailBtn.onclick = async () => {
+            const next = prompt(`修改 ${u.account_uid} 的绑定邮箱（留空将解绑邮箱）：`, u.email || "");
+            if (next === null) return;
+            try {
+              await api(`/v1/admin/users/${u.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ email: next.trim() }),
+              });
+              showToast(next.trim() ? "已更新绑定邮箱" : "已解绑邮箱");
+              loadUsers();
+              loadOverview();
+            } catch (e) { showToast("修改邮箱失败：" + e.message); }
+          };
+          actions.append(emailBtn);
+
+          const uidBtn = el("button", "btn btn-soft btn-sm", "改 ID");
+          uidBtn.type = "button";
+          uidBtn.onclick = async () => {
+            const next = prompt(`修改 ${u.account_uid} 的 Campora ID（8 位数字，首位 1-9）：`, u.account_uid || "");
+            if (next === null || !next.trim()) return;
+            try {
+              await api(`/v1/admin/users/${u.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ account_uid: next.trim() }),
+              });
+              showToast("已更新 Campora ID");
+              loadUsers();
+              loadOverview();
+            } catch (e) { showToast("修改 ID 失败：" + e.message); }
+          };
+          actions.append(uidBtn);
+
           if (u.email) {
             const pwBtn = el("button", "btn btn-soft btn-sm", "重置密码");
             pwBtn.type = "button";

@@ -546,6 +546,8 @@ class ChangePasswordRequest(BaseModel):
 
 class AdminUpdateUserRequest(BaseModel):
     nickname: Optional[str] = Field(default=None, max_length=64)
+    email: Optional[str] = Field(default=None, max_length=128)
+    account_uid: Optional[str] = Field(default=None, max_length=32)
     clear_avatar: bool = False
 
 
@@ -1275,6 +1277,44 @@ def admin_update_user(
             updates.append("nickname = ?")
             params.append(nick)
             details.append(f"nickname={nick}")
+        if req.email is not None:
+            raw_email = req.email.strip()
+            if not raw_email:
+                if not (row["qq_openid"] or "").strip():
+                    raise HTTPException(
+                        status_code=400, detail="cannot_clear_only_login_method"
+                    )
+                updates.append("email = NULL")
+                updates.append("password_hash = ''")
+                details.append("email=<cleared>")
+            else:
+                norm_email = normalize_email(raw_email)
+                if not EMAIL_RE.match(norm_email):
+                    raise HTTPException(status_code=400, detail="invalid_email")
+                conflict = conn.execute(
+                    "SELECT id FROM users WHERE email = ? AND id != ?",
+                    (norm_email, user_id),
+                ).fetchone()
+                if conflict:
+                    raise HTTPException(status_code=409, detail="email_already_in_use")
+                updates.append("email = ?")
+                params.append(norm_email)
+                details.append(f"email={norm_email}")
+        if req.account_uid is not None:
+            compact_uid = normalize_account_uid_query(req.account_uid)
+            if not ACCOUNT_UID_RE.match(compact_uid):
+                raise HTTPException(status_code=400, detail="invalid_account_uid")
+            conflict = conn.execute(
+                "SELECT id FROM users WHERE account_uid = ? AND id != ?",
+                (compact_uid, user_id),
+            ).fetchone()
+            if conflict:
+                raise HTTPException(
+                    status_code=409, detail="account_uid_already_in_use"
+                )
+            updates.append("account_uid = ?")
+            params.append(compact_uid)
+            details.append(f"account_uid={format_account_uid(compact_uid)}")
         if req.clear_avatar:
             old_avatar = (row["avatar_url"] or "").strip()
             updates.append("avatar_url = ''")
