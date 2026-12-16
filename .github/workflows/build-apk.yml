@@ -19,15 +19,36 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Detect Android build scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA" HEAD)
+          if echo "$changed" | grep -Eq '^(app/|macrobenchmark/|scripts/|third_party/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew(\.bat)?$|\.github/workflows/build-apk\.yml$)'; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Non-Android PR detected (docs/config only); skipping heavy Gradle build."
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Verify pinned Glasmio source
+        if: steps.scope.outputs.run_android == 'true'
         run: |
           test "$(git -C third_party/glasmio rev-parse HEAD)" = "$(git rev-parse HEAD:third_party/glasmio)"
           python3 --version
       - uses: actions/setup-java@v4
+        if: steps.scope.outputs.run_android == 'true'
         with:
           distribution: temurin
           java-version: '21'
       - name: Install Android SDK packages
+        if: steps.scope.outputs.run_android == 'true'
         run: |
           set -euo pipefail
           SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort | head -n1)
@@ -43,9 +64,11 @@ jobs:
             echo "All pinned Android SDK packages already installed."
           fi
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.scope.outputs.run_android == 'true'
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Read version and check PR upgrade
+        if: steps.scope.outputs.run_android == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -67,27 +90,33 @@ jobs:
               f.write(f'VERSION_NAME={name}\nVERSION_CODE={code}\n')
           PY
       - name: Restore pinned QQ SDK cache
+        if: steps.scope.outputs.run_android == 'true'
         uses: actions/cache@v4
         with:
           path: app/libs/qq-open-sdk-3.5.20.jar
           key: qq-sdk-3.5.20-61695ec6f96e03bd1af1be91c85f5f6beed3b581d295e70803e7c0dc1aff7f66
       - name: Prepare and verify official QQ SDK 3.5.20
+        if: steps.scope.outputs.run_android == 'true'
         run: python3 scripts/prepare_qq_sdk.py
       - name: Normalize SFCompose source inputs
+        if: steps.scope.outputs.run_android == 'true'
         run: python3 scripts/prepare_sfcompose_sources.py
       - name: Unit tests, Lint, debug APK and license inventory
+        if: steps.scope.outputs.run_android == 'true'
         run: |
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:scanRuntimeLicenses \
             -Pglasmio.sfcompose.sourceRoots=.gradle/ci-sfcompose-sources --build-cache --daemon --no-configuration-cache --stacktrace --profile
       - name: Verify compact debug SFCompose catalog
+        if: steps.scope.outputs.run_android == 'true'
         run: python3 scripts/verify_sfcompose_assets.py app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.run_android == 'true'
         with:
           name: Runtime-license-inventory-${{ env.VERSION_NAME }}
           path: app/build/reports/licenses/runtime-licenses.txt
           if-no-files-found: error
       - name: Build and verify fixed-signature release APK
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: steps.scope.outputs.run_android == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           CAMPUS_CAS_HOST: ${{ vars.CAMPUS_CAS_HOST }}
           CAMPUS_UCLOUD_CLIENT_ID: ${{ vars.CAMPUS_UCLOUD_CLIENT_ID }}
@@ -166,13 +195,13 @@ jobs:
           printf "commit=%s\nappName=Campora\napplicationId=cn.campora.app\nversionName=%s\nversionCode=%s\nsigningCertificateSha256=%s\nsigningCertificateMd5=%s\napkSignatureSchemes=v2,v3\n" "$GITHUB_SHA" "$VERSION_NAME" "$VERSION_CODE" "$actual" "$actual_md5" > output/build-info.txt
           (cd output && sha256sum "Campora-${VERSION_NAME}.apk" | tee "Campora-${VERSION_NAME}.apk.sha256")
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: steps.scope.outputs.run_android == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: Campora-${{ env.VERSION_NAME }}
           path: output/
           if-no-files-found: error
       - name: Upload Gradle timing reports
-        if: always()
+        if: always() && steps.scope.outputs.run_android == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Gradle-timing-${{ github.run_id }}-${{ github.run_attempt }}
