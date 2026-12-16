@@ -25,7 +25,8 @@ SESSION_TTL_SECONDS = 30 * 24 * 3600
 PASSWORD_ITERATIONS = 310_000
 ADMIN_FAIL_WINDOW_SECONDS = 300
 ADMIN_MAX_FAILURES = 6
-UID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+ACCOUNT_UID_LENGTH = 8
+ACCOUNT_UID_RE = re.compile(r"^[1-9][0-9]{7}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")
 NOTICE_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
@@ -62,11 +63,35 @@ def get_db():
         conn.close()
 
 
+def _is_trivial_numeric_uid(uid: str) -> bool:
+    if len(set(uid)) <= 2:
+        return True
+    if uid in ("12345678", "23456789", "87654321", "98765432"):
+        return True
+    return False
+
+
+def _random_numeric_uid() -> str:
+    while True:
+        candidate = str(secrets.randbelow(90_000_000) + 10_000_000)
+        if not _is_trivial_numeric_uid(candidate):
+            return candidate
+
+
+def normalize_account_uid_query(raw: str) -> str:
+    return re.sub(r"[\s-]+", "", (raw or "").strip())
+
+
+def format_account_uid(raw: str) -> str:
+    compact = normalize_account_uid_query(raw)
+    if ACCOUNT_UID_RE.match(compact):
+        return f"{compact[:4]} {compact[4:]}"
+    return (raw or "").strip()
+
+
 def generate_account_uid(conn: sqlite3.Connection) -> str:
-    for _ in range(32):
-        part1 = "".join(secrets.choice(UID_ALPHABET) for _ in range(4))
-        part2 = "".join(secrets.choice(UID_ALPHABET) for _ in range(4))
-        candidate = f"CMP-{part1}-{part2}"
+    for _ in range(64):
+        candidate = _random_numeric_uid()
         if not conn.execute(
             "SELECT 1 FROM users WHERE account_uid = ?", (candidate,)
         ).fetchone():
@@ -114,7 +139,7 @@ def format_user(row: dict) -> dict:
     email = (row.get("email") or "").strip()
     return {
         "id": row["id"],
-        "account_uid": (row.get("account_uid") or "").strip(),
+        "account_uid": format_account_uid(row.get("account_uid") or ""),
         "email": email,
         "qq_bound": bool(qq_openid),
         "qq_openid": qq_openid,
@@ -139,13 +164,22 @@ def _migrate_users_table(conn: sqlite3.Connection) -> None:
         or (cols.get("qq_openid") and cols["qq_openid"]["notnull"] == 1)
     )
     if not needs_rebuild:
-        missing_uid_rows = conn.execute(
-            "SELECT id FROM users WHERE account_uid IS NULL OR account_uid = ''"
-        ).fetchall()
-        for row in missing_uid_rows:
+        rows = conn.execute("SELECT id, account_uid FROM users").fetchall()
+        for row in rows:
+            current = (row["account_uid"] or "").strip()
+            if ACCOUNT_UID_RE.match(current):
+                continue
+            compact = normalize_account_uid_query(current)
+            if ACCOUNT_UID_RE.match(compact) and not conn.execute(
+                "SELECT 1 FROM users WHERE account_uid = ? AND id != ?",
+                (compact, row["id"]),
+            ).fetchone():
+                new_uid = compact
+            else:
+                new_uid = generate_account_uid(conn)
             conn.execute(
                 "UPDATE users SET account_uid = ? WHERE id = ?",
-                (generate_account_uid(conn), row["id"]),
+                (new_uid, row["id"]),
             )
         return
 
@@ -171,11 +205,9 @@ def _migrate_users_table(conn: sqlite3.Connection) -> None:
     used_uids: set[str] = set()
     for r in old_rows:
         r_dict = dict(r)
-        uid = (r_dict.get("account_uid") or "").strip()
-        while not uid or uid in used_uids:
-            part1 = "".join(secrets.choice(UID_ALPHABET) for _ in range(4))
-            part2 = "".join(secrets.choice(UID_ALPHABET) for _ in range(4))
-            uid = f"CMP-{part1}-{part2}"
+        uid = normalize_account_uid_query(r_dict.get("account_uid") or "")
+        while not ACCOUNT_UID_RE.match(uid) or uid in used_uids:
+            uid = _random_numeric_uid()
         used_uids.add(uid)
         qq_openid = (r_dict.get("qq_openid") or "").strip() or None
         email = (r_dict.get("email") or "").strip().lower() or None
@@ -546,8 +578,10 @@ def login_with_email_or_uid(req: EmailLoginRequest):
                 "SELECT * FROM users WHERE email = ?", (ident.lower(),)
             ).fetchone()
         else:
+            compact_uid = normalize_account_uid_query(ident)
             row = conn.execute(
-                "SELECT * FROM users WHERE UPPER(account_uid) = ?", (ident.upper(),)
+                "SELECT * FROM users WHERE UPPER(account_uid) = ?",
+                (compact_uid.upper(),),
             ).fetchone()
         if not row or not verify_password(req.password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="invalid_credentials")
@@ -811,6 +845,8 @@ def admin_list_users(
     with get_db() as conn:
         if term:
             like = f"%{term}%"
+            compact_term = normalize_account_uid_query(term)
+            uid_like = f"%{compact_term}%" if compact_term else like
             total = conn.execute(
                 """
                 SELECT COUNT(*) FROM users
@@ -818,7 +854,7 @@ def admin_list_users(
                    OR LOWER(COALESCE(email, '')) LIKE LOWER(?)
                    OR LOWER(nickname) LIKE LOWER(?)
                 """,
-                (like, like, like),
+                (uid_like, like, like),
             ).fetchone()[0]
             rows = conn.execute(
                 """
@@ -833,7 +869,7 @@ def admin_list_users(
                 ORDER BY u.id DESC
                 LIMIT ? OFFSET ?
                 """,
-                (now, like, like, like, limit, offset),
+                (now, uid_like, like, like, limit, offset),
             ).fetchall()
         else:
             total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
