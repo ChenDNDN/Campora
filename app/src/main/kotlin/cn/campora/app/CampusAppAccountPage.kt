@@ -164,7 +164,7 @@ import kotlinx.coroutines.launch
                 value = identifier,
                 onChange = { identifier = it; localError = "" },
                 label = if (registerMode) "邮箱地址" else "邮箱或 Campora ID",
-                placeholder = if (registerMode) "name@example.com" else "邮箱或 CMP-XXXX-XXXX",
+                placeholder = if (registerMode) "name@example.com" else "邮箱或 8 位 Campora ID",
                 enabled = !busy,
                 password = false,
                 keyboardType = if (registerMode) KeyboardType.Email else KeyboardType.Ascii,
@@ -398,7 +398,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** Account & Security page (账户与安全): Campora ID + Email/QQ bidirectional binding & security controls. */
+/** Account & Security page (账户与安全): Campora ID + Login methods + Sessions & Security + Danger zone. */
 @Composable internal fun CampusAppAccountPage(
     repo: QqAccountRepository,
     panel: Color,
@@ -417,11 +417,25 @@ import kotlinx.coroutines.launch
     val badgeBg = CampusPalette.control(dark)
     val successColor = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
     var bindEmailDialog by remember { mutableStateOf(false) }
-    var editNicknameDialog by remember { mutableStateOf(false) }
+    var changePasswordDialog by remember { mutableStateOf(false) }
     var bindQqConsentDialog by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }
     var copiedUid by remember { mutableStateOf(false) }
+    var activeSessions by remember { mutableStateOf<Int?>(null) }
+    var otherSessions by remember { mutableStateOf(0) }
     val profile = state.profile
+
+    LaunchedEffect(profile?.accountUid, state.cloudSynced) {
+        if (profile != null && state.cloudSynced) {
+            repo.refreshSessions { active, other ->
+                activeSessions = active
+                otherSessions = other
+            }
+        } else if (profile == null) {
+            activeSessions = null
+            otherSessions = 0
+        }
+    }
 
     fun copyCamporaId(uid: String) {
         if (uid.isBlank()) return
@@ -434,85 +448,44 @@ import kotlinx.coroutines.launch
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Hero identity header
-        Column(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                Modifier.size(84.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .border(.5.dp, divider, CircleShape),
-                contentAlignment = Alignment.Center
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (profile == null) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(40.dp))
-                if (profile?.avatar != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(profile.avatar)
-                            .size(Size.ORIGINAL)
-                            .diskCachePolicy(CachePolicy.DISABLED)
-                            .memoryCachePolicy(CachePolicy.DISABLED)
-                            .build(),
-                        contentDescription = "账户头像",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
-            }
-            Text(
-                profile?.nickname?.ifBlank { "Campora 用户" } ?: "Campora 账户",
-                fontSize = 24.sp,
-                lineHeight = 30.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = ink,
-                textAlign = TextAlign.Center
-            )
-            if (profile != null && state.accountUid.isNotBlank()) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50))
+                Box(
+                    Modifier.size(76.dp)
+                        .clip(CircleShape)
                         .background(badgeBg)
-                        .border(.5.dp, divider, RoundedCornerShape(50))
-                        .campusClickable(role = Role.Button) { copyCamporaId(state.accountUid) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .border(.5.dp, divider, CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        if (copiedUid) "已复制 ${state.accountUid}" else "Campora ID · ${state.accountUid}",
-                        fontSize = 12.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (copiedUid) successColor else ink
-                    )
-                    if (copiedUid) {
-                        Icon(Icons.Default.Check, null, tint = successColor, modifier = Modifier.size(14.dp))
-                    }
+                    Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(36.dp))
                 }
-            } else {
+                Text(
+                    "Campora 账户",
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink,
+                    textAlign = TextAlign.Center
+                )
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(badgeBg)
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        when {
-                            profile == null -> "未登录 · 本机访客"
-                            state.cloudBusy -> "正在同步至 Campora 云端"
-                            else -> "已登录 · 等待同步生成 Campora ID"
-                        },
+                        "未登录 · 本机访客",
                         fontSize = 12.5.sp,
                         color = muted,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
-        }
 
-        if (profile == null) {
             CampusAccountAuthPanel(
                 repo = repo,
                 panel = panel,
@@ -527,38 +500,74 @@ import kotlinx.coroutines.launch
             val canUnbindEmail = state.email.isNotBlank() && state.qqBound
             val canUnbindQq = state.qqBound && state.email.isNotBlank() && state.hasPassword
 
-            // Group 1: Credential & Identity
+            // Top read-only Campora ID card with one-tap copy & cloud sync status
             AccountCard(panel, outline) {
-                AccountActionValueRow(
-                    label = "Campora ID",
-                    value = if (state.accountUid.isNotBlank()) state.accountUid else "同步后生成",
-                    valueColor = if (state.accountUid.isNotBlank()) ink else muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = state.accountUid.isNotBlank(),
-                    showChevron = false,
-                    onClick = { copyCamporaId(state.accountUid) }
-                )
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = SettingsCapsule.horizontal, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "CAMPORA ID",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            color = muted
+                        )
+                        Text(
+                            if (state.accountUid.isNotBlank()) state.accountUid else "等待云端同步",
+                            fontSize = 24.sp,
+                            lineHeight = 30.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.accountUid.isNotBlank()) ink else muted
+                        )
+                    }
+                    if (state.accountUid.isNotBlank()) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(badgeBg)
+                                .border(.5.dp, divider, RoundedCornerShape(50))
+                                .campusClickable(role = Role.Button) { copyCamporaId(state.accountUid) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (copiedUid) {
+                                Icon(Icons.Default.Check, null, tint = successColor, modifier = Modifier.size(14.dp))
+                            }
+                            Text(
+                                if (copiedUid) "已复制" else "复制",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (copiedUid) successColor else ink
+                            )
+                        }
+                    }
+                }
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 AccountActionValueRow(
-                    label = "昵称",
-                    value = profile.nickname.ifBlank { "点击设置" },
-                    valueColor = muted,
+                    label = "云端同步",
+                    value = if (state.cloudSynced) "已同步 · 点击刷新" else "待同步 · 立即同步",
+                    valueColor = if (state.cloudSynced) successColor else muted,
                     ink = ink,
                     muted = muted,
                     enabled = !actionBusy,
-                    onClick = { editNicknameDialog = true }
-                )
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountInfoRow(
-                    "云端状态",
-                    if (state.cloudSynced) "已同步" else "待同步",
-                    ink,
-                    if (state.cloudSynced) successColor else muted
+                    showChevron = false,
+                    onClick = {
+                        repo.syncCloudNow()
+                        repo.refreshSessions { active, other ->
+                            activeSessions = active
+                            otherSessions = other
+                        }
+                    }
                 )
             }
 
-            // Group 2: Bidirectional Binding (Email & QQ)
+            // Section 1: Login methods
+            AccountSectionLabel("登录方式", muted)
             AccountCard(panel, outline) {
                 AccountActionValueRow(
                     label = "邮箱登录",
@@ -573,6 +582,12 @@ import kotlinx.coroutines.launch
                         else if (canUnbindEmail) confirmation = "unbind_email"
                     }
                 )
+                if (state.hasPassword) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionRow("修改登录密码", ink, muted, enabled = !actionBusy) {
+                        changePasswordDialog = true
+                    }
+                }
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 AccountActionValueRow(
                     label = "QQ 账户",
@@ -592,24 +607,42 @@ import kotlinx.coroutines.launch
                 )
             }
 
-            // Group 3: Sync & Privacy
+            // Section 2: Sessions & Security
+            AccountSectionLabel("会话与安全", muted)
             AccountCard(panel, outline) {
-                AccountActionRow(
-                    if (state.cloudSynced) "刷新云端账户状态" else "立即同步至云端",
-                    ink,
-                    muted,
-                    enabled = !actionBusy
-                ) { repo.syncCloudNow() }
+                AccountActionValueRow(
+                    label = "当前活跃设备",
+                    value = activeSessions?.let { "$it 台设备" } ?: if (state.cloudSynced) "正在获取…" else "未同步",
+                    valueColor = muted,
+                    ink = ink,
+                    muted = muted,
+                    enabled = !actionBusy && state.cloudSynced,
+                    showChevron = false,
+                    onClick = {
+                        repo.refreshSessions { active, other ->
+                            activeSessions = active
+                            otherSessions = other
+                        }
+                    }
+                )
+                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                AccountActionValueRow(
+                    label = "退出其他设备",
+                    value = if (otherSessions > 0) "共 $otherSessions 台" else "仅当前设备",
+                    valueColor = if (otherSessions > 0) ink else muted,
+                    ink = ink,
+                    muted = muted,
+                    enabled = !actionBusy && state.cloudSynced && otherSessions > 0,
+                    showChevron = otherSessions > 0,
+                    onClick = { confirmation = "revoke_others" }
+                )
                 HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
                 if (state.consent) {
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                     AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !actionBusy) { confirmation = "withdraw" }
                 }
-            }
-
-            // Group 4: Destructive actions
-            AccountCard(panel, outline) {
+                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                 Box(
                     Modifier.fillMaxWidth()
                         .settingsRowHeight()
@@ -623,7 +656,10 @@ import kotlinx.coroutines.launch
                         color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
                     )
                 }
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+            }
+
+            // Standalone high-risk card: Delete Account
+            AccountCard(panel, outline) {
                 Box(
                     Modifier.fillMaxWidth()
                         .settingsRowHeight()
@@ -631,9 +667,9 @@ import kotlinx.coroutines.launch
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "注销云端账户",
+                        "注销账户",
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
                     )
                 }
@@ -674,18 +710,23 @@ import kotlinx.coroutines.launch
         )
     }
 
-    if (editNicknameDialog) {
-        EditNicknameDialog(
-            initial = profile?.nickname.orEmpty(),
+    if (changePasswordDialog) {
+        ChangePasswordDialog(
             panel = panel,
             outline = outline,
             ink = ink,
             muted = muted,
             busy = state.cloudBusy,
-            onDismiss = { editNicknameDialog = false },
-            onConfirm = { next ->
-                repo.updateNickname(next) { ok ->
-                    if (ok) editNicknameDialog = false
+            onDismiss = { changePasswordDialog = false },
+            onConfirm = { currentPw, newPw ->
+                repo.changePassword(currentPw, newPw) { ok ->
+                    if (ok) {
+                        changePasswordDialog = false
+                        repo.refreshSessions { active, other ->
+                            activeSessions = active
+                            otherSessions = other
+                        }
+                    }
                 }
             }
         )
@@ -711,20 +752,23 @@ import kotlinx.coroutines.launch
             title = when (action) {
                 "unbind_email" -> "解绑邮箱登录？"
                 "unbind_qq" -> "解绑 QQ 账户？"
+                "revoke_others" -> "退出其他所有设备？"
                 "withdraw" -> "撤回 QQ SDK 授权？"
-                "delete_cloud" -> "注销 Campora 云端账户？"
+                "delete_cloud" -> "注销 Campora 账户？"
                 else -> "退出当前账户？"
             },
             message = when (action) {
                 "unbind_email" -> "解绑后将无法使用该邮箱及密码登录，但你的 Campora ID 与已绑定的 QQ 登录方式会完整保留。"
                 "unbind_qq" -> "解绑后将无法使用该 QQ 登录当前账户，但你的 Campora ID 与邮箱密码登录方式会完整保留。"
+                "revoke_others" -> "将立即吊销除当前设备外的所有已登录会话，其他设备需重新验证登录。"
                 "withdraw" -> "将退出登录、删除本机登录资料并停止调用 QQ SDK。"
-                "delete_cloud" -> "将永久删除 Campora 服务器上保存的你的 Campora ID、邮箱、QQ 绑定与基础资料，并退出本机登录。学校统一身份认证与本地数据不受影响。"
+                "delete_cloud" -> "将永久删除 Campora 服务器上保存的你的 Campora ID、邮箱、QQ 绑定与个人资料，并退出本机登录。学校统一身份认证与本地数据不受影响。"
                 else -> "将清除本机登录会话并注销本次云端令牌，不影响学校统一身份认证。"
             },
             confirmLabel = when (action) {
                 "unbind_email" -> "确认解绑"
                 "unbind_qq" -> "确认解绑"
+                "revoke_others" -> "退出其他设备"
                 "withdraw" -> "撤回授权"
                 "delete_cloud" -> "确认注销"
                 else -> "退出登录"
@@ -739,11 +783,97 @@ import kotlinx.coroutines.launch
                 when (action) {
                     "unbind_email" -> repo.unbindEmail()
                     "unbind_qq" -> repo.unbindQq()
+                    "revoke_others" -> repo.revokeOtherSessions {
+                        repo.refreshSessions { active, other ->
+                            activeSessions = active
+                            otherSessions = other
+                        }
+                    }
                     "delete_cloud" -> repo.deleteCloudAccount()
                     else -> repo.logout(withdraw = action == "withdraw")
                 }
             }
         )
+    }
+}
+
+@Composable internal fun AccountSectionLabel(title: String, muted: Color) {
+    Text(
+        title,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = muted,
+        modifier = Modifier.padding(start = 16.dp, top = 2.dp)
+    )
+}
+
+@Composable private fun ChangePasswordDialog(
+    panel: Color,
+    outline: Color,
+    ink: Color,
+    muted: Color,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit
+) {
+    val dark = LocalCampusDark.current
+    val fill = if (dark) CampusPalette.darkControl else Color.White
+    var currentPw by remember { mutableStateOf("") }
+    var newPw by remember { mutableStateOf("") }
+    var confirmPw by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    fun submit() {
+        if (currentPw.isEmpty()) { error = "请输入当前密码"; return }
+        if (newPw.length !in 8..128) { error = "新密码长度需为 8 至 128 位"; return }
+        if (newPw == currentPw) { error = "新密码不能与当前密码相同"; return }
+        if (newPw != confirmPw) { error = "两次输入的新密码不一致"; return }
+        error = ""
+        onConfirm(currentPw, newPw)
+    }
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .campusShadow(CampusElevation.Modal, 28.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(panel)
+                .then(
+                    CampusPalette.cardBorder(dark).let { stroke ->
+                        if (stroke.alpha > 0f) Modifier.border(.5.dp, stroke, RoundedCornerShape(28.dp)) else Modifier
+                    }
+                )
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("修改登录密码", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text("修改密码后将自动退出其他设备上的登录会话。", fontSize = 13.sp, lineHeight = 19.sp, color = muted)
+            AccountInputField(currentPw, { currentPw = it; error = "" }, "当前密码", "请输入当前密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
+            AccountInputField(newPw, { newPw = it; error = "" }, "新密码（至少 8 位）", "请输入新密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
+            AccountInputField(confirmPw, { confirmPw = it; error = "" }, "确认新密码", "请再次输入新密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted, ::submit)
+            if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(enabled = !busy, role = Role.Button, onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) { Text("取消", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink) }
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(CampusPalette.accent(dark))
+                        .campusClickable(enabled = !busy, role = Role.Button, onClick = ::submit),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = CampusPalette.onAccent(dark), strokeWidth = 2.dp)
+                    else Text("确认修改", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
+                }
+            }
+        }
     }
 }
 
@@ -877,7 +1007,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun EditNicknameDialog(
+@Composable internal fun EditNicknameDialog(
     initial: String,
     panel: Color,
     outline: Color,
@@ -1013,7 +1143,7 @@ internal val CampusDanger = Color(0xFFDF3232)
     }
 }
 
-@Composable private fun AccountInfoRow(
+@Composable internal fun AccountInfoRow(
     label: String,
     value: String,
     ink: Color,
@@ -1031,7 +1161,7 @@ internal val CampusDanger = Color(0xFFDF3232)
     }
 }
 
-@Composable private fun AccountActionValueRow(
+@Composable internal fun AccountActionValueRow(
     label: String,
     value: String,
     valueColor: Color,
@@ -1071,7 +1201,7 @@ internal val CampusDanger = Color(0xFFDF3232)
     }
 }
 
-@Composable private fun AccountActionRow(
+@Composable internal fun AccountActionRow(
     label: String,
     ink: Color,
     muted: Color,

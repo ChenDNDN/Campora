@@ -1,12 +1,19 @@
 package cn.campora.app
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,13 +63,191 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         }.sortedBy { it.start }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun HomeFloatingHeaderTitle(
+    data: JSONObject,
+    context: CampusBusinessContext,
+    archive: Boolean
+) {
+    val now by produceState(ZonedDateTime.now(campusZone)) {
+        while (true) { value = ZonedDateTime.now(campusZone); delay(15_000L) }
+    }
+    val date = now.toLocalDate()
+    val showDashboard = context.provider.supportsMobileAcademic && (archive || context.stage == CampusStage.ACADEMIC_CONNECTED)
+    val schedule = if (showDashboard) data.optJSONObject("academicSchedule") else null
+    val week = dashboardWeek(schedule, date)
+    val dateLabel = "${date.monthValue}月${date.dayOfMonth}日 周${homeWeekdays[date.dayOfWeek.value - 1]}"
+    val subLabel = week?.let { "$dateLabel · 第${it}周" } ?: dateLabel
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .height(68.dp)
+            .padding(horizontal = 72.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                "Campora",
+                fontSize = 17.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subLabel,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable private fun HomeNoticeBanner(
+    notice: CamporaCloudNotice,
+    onDismiss: () -> Unit
+) {
+    val dark = LocalCampusDark.current
+    val scheme = MaterialTheme.colorScheme
+    val muted = scheme.onSurfaceVariant
+    var visible by remember(notice.id) { mutableStateOf(true) }
+    var expanded by remember(notice.id) { mutableStateOf(false) }
+    var hasOverflow by remember(notice.id) { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            delay(200L)
+            onDismiss()
+        }
+    }
+
+    val (dotBg, dotInk, dotGlyph) = when (notice.level.lowercase()) {
+        "warn" -> Triple(
+            if (dark) Color(0x2EF5B041) else Color(0x1FD99B26),
+            if (dark) Color(0xFFF7C96B) else Color(0xFFB7790A),
+            "!"
+        )
+        "error" -> Triple(
+            if (dark) Color(0x2EEB5757) else Color(0x1FD94235),
+            if (dark) Color(0xFFFF8379) else Color(0xFFC93428),
+            "!"
+        )
+        else -> Triple(
+            if (dark) Color(0x2884A4DF) else Color(0x1A5271A8),
+            if (dark) Color(0xFFA7C1F0) else Color(0xFF476496),
+            "i"
+        )
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+        exit = fadeOut(tween(160)) + shrinkVertically(tween(190))
+    ) {
+        val shape = RoundedCornerShape(22.dp)
+        val border = CampusPalette.cardBorder(dark)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(tween(200))
+                .then(
+                    if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
+                    else Modifier
+                ),
+            shape = shape,
+            color = CampusPalette.card(dark),
+            border = if (border.alpha > 0f) androidx.compose.foundation.BorderStroke(0.5.dp, border) else null,
+            tonalElevation = 0.dp
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    Modifier.padding(top = 1.dp).size(26.dp).clip(CircleShape).background(dotBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(dotGlyph, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = dotInk)
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (notice.title.isNotBlank()) {
+                            Text(
+                                notice.title,
+                                Modifier.weight(1f, fill = false),
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (notice.pinned) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(6.dp))
+                                    .background(CampusPalette.control(dark))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text("置顶", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = muted)
+                            }
+                        }
+                    }
+                    if (notice.content.isNotBlank()) {
+                        Text(
+                            notice.content,
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.5.sp,
+                            color = muted,
+                            maxLines = if (expanded) Int.MAX_VALUE else 3,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { res ->
+                                if (!expanded) hasOverflow = res.hasVisualOverflow
+                            }
+                        )
+                        if (hasOverflow) {
+                            Text(
+                                if (expanded) "收起" else "展开全文",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = dotInk
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape)
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(role = Role.Button) { visible = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
 @Composable internal fun CampusHome(
     data:JSONObject,reference:JSONObject,context:CampusBusinessContext,archive:Boolean,go:(String)->Unit,
     cloudNotices:List<CamporaCloudNotice> = emptyList(),onDismissNotice:(String)->Unit = {}
 ) {
     val school=context.school
-    val campus=context.campus
-    val schoolName=if(archive) null else context.identity?.name
     if(!context.ready) {
         Page { item { Text("正在恢复学校信息",fontSize=20.sp,fontWeight=FontWeight.Medium) } }
         return
@@ -73,7 +258,6 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val date=now.toLocalDate()
     val scheme=MaterialTheme.colorScheme
     val muted=scheme.onSurfaceVariant
-    val selected=CampusSchools.isSelected(school.id)
     val bupt=school.id=="bupt"
     // All data has already been scoped to this school/identity or the explicitly opened archive.
     val showDashboard=context.provider.supportsMobileAcademic && (archive || context.stage==CampusStage.ACADEMIC_CONNECTED)
@@ -90,61 +274,13 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         HomeDashboardLogic.examDate(row.text("time"))?.let { it to row }
     }.filter { (d,_) -> !d.isBefore(date) && d.isBefore(date.plusDays(14)) }.sortedBy { it.first }
     val undated=examRows.count { HomeDashboardLogic.examDate(it.text("time"))==null }
-    val schoolLabel=if(selected) listOf(school.name,school.campuses.firstOrNull { it.first==campus }?.second.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ") else "选择学校"
-    val name=schoolName?.takeIf { it.isNotBlank() } ?: "同学"
     fun openLesson(lesson:HomeLesson) { if(lesson.id.isNotBlank()) go("course/"+Uri.encode(lesson.id)) else go("schedule") }
     Page {
-        item(key="home-greeting") {
-            val dateLabel="${date.monthValue}月${date.dayOfMonth}日"
-            val dayLabel="星期"+homeWeekdays[date.dayOfWeek.value-1]+(week?.let { " · 第${it}周" }?:"")
-            val greeting=HomeDashboardLogic.greeting(now.hour)+"，"+name
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)) {
-                // Fit the greeting alongside the date only if the name has room at this font scale.
-                val sideBySide=selected && maxWidth >= 124.dp + with(LocalDensity.current) { 27.sp.toDp()*greeting.length }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        if(!sideBySide) Text("$dateLabel  $dayLabel",fontSize=14.sp,color=muted)
-                        Text(greeting,fontSize=27.sp,lineHeight=34.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface)
-                        if(selected) {
-                            Row(Modifier.campusProfileClickable { go("my/school") }.heightIn(min=32.dp),
-                                verticalAlignment=Alignment.CenterVertically) {
-                                Text(schoolLabel,Modifier.weight(1f,fill=false),fontSize=13.sp,lineHeight=18.sp,color=muted)
-                                Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                    if(sideBySide) {
-                        Column(Modifier.widthIn(max=112.dp),horizontalAlignment=Alignment.End,
-                            verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(dateLabel,fontSize=17.sp,lineHeight=23.sp,fontWeight=FontWeight.SemiBold)
-                            Text(dayLabel,fontSize=13.sp,lineHeight=18.sp,color=muted,textAlign=TextAlign.End)
-                        }
-                    }
-                }
-            }
-        }
         if(cloudNotices.isNotEmpty()) item(key="home-cloud-notices") {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 cloudNotices.forEach { notice ->
-                    HomeSurface {
-                        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=10.dp,top=13.dp,bottom=13.dp),
-                            verticalAlignment=Alignment.Top) {
-                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                if(notice.title.isNotBlank()) {
-                                    Text(notice.title,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=scheme.onSurface)
-                                }
-                                if(notice.content.isNotBlank()) {
-                                    Text(notice.content,fontSize=13.5.sp,lineHeight=19.sp,color=muted)
-                                }
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Box(Modifier.size(38.dp).clip(CircleShape)
-                                .campusClickable(role=Role.Button) { onDismissNotice(notice.id) },
-                                contentAlignment=Alignment.Center) {
-                                Icon(Icons.Default.Close,"关闭公告",tint=muted,modifier=Modifier.size(16.dp))
-                            }
-                        }
+                    key(notice.id) {
+                        HomeNoticeBanner(notice = notice, onDismiss = { onDismissNotice(notice.id) })
                     }
                 }
             }
@@ -185,7 +321,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             HomeSurface(onClick={go(target)}) {
                 Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        HomeGlyph(if(selected) SettingsGlyphs.shield else SettingsGlyphs.campus)
+                        HomeGlyph(if(context.stage!=CampusStage.NO_SCHOOL) SettingsGlyphs.shield else SettingsGlyphs.campus)
                         Text(label,Modifier.weight(1f),fontSize=20.sp,lineHeight=26.sp,fontWeight=FontWeight.SemiBold)
                     }
                     CampusHintNote(description,fontSize=14.sp,lineHeight=21.sp)

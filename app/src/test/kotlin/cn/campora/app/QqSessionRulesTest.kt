@@ -20,9 +20,10 @@ class QqSessionRulesTest {
             "figureurl_qq_2" to "https://q.qlogo.cn/100",
             "figureurl_qq_1" to "https://q.qlogo.cn/40")
         assertEquals("https://q.qlogo.cn/large",QqSessionRules.bestAvatar { fields[it].orEmpty() })
-        assertEquals("https://q.qlogo.cn/100",QqSessionRules.bestAvatar {
+        assertEquals("https://q.qlogo.cn/640",QqSessionRules.bestAvatar {
             if(it=="figureurl_qq") "https://evil.example/large" else fields[it].orEmpty()
         })
+        assertEquals("https://q.qlogo.cn/head?spec=640",QqSessionRules.avatar("http://q.qlogo.cn/head?spec=100"))
         assertNull(QqSessionRules.bestAvatar { "" })
     }
 }

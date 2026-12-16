@@ -1,6 +1,8 @@
 package cn.campora.app
 
 import cn.campora.app.school.bupt.busTrips
+import cn.campora.app.school.bupt.formatBusCountdown
+import cn.campora.app.school.bupt.nextBusTrip
 import cn.campora.app.school.bupt.noticeRows
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -22,19 +24,23 @@ class DailyServicesTest {
         assertTrue(busTrips(west,0).isEmpty())
     }
 
-    @Test fun noticeTablesCoverBothPeriodsAndEveryWeekday() {
+    @Test fun noticeTablesCoverRegularScheduleAndEveryWeekday() {
         val schedule=JSONObject(File("src/main/assets/school/bupt/campus_reference.json").readText()).getJSONObject("busSchedule")
-        fun matrix(origin:String)=noticeRows(schedule.getJSONArray(origin),origin,false)
+        fun matrix(origin:String)=noticeRows(schedule.getJSONArray(origin))
             .map { it.time+" "+it.counts.joinToString("") }
         assertEquals(listOf("06:50 2222100","07:50 1111100","08:30 1111111","12:00 2222300",
             "13:30 2222100","16:50 1111000","19:30 1111100"),matrix("xitucheng"))
         assertEquals(listOf("06:30 1111100","09:50 1111100","11:40 2222100","13:00 1111100",
             "15:45 2222200","17:30 1111111","18:25 1111100","21:10 1111000"),matrix("shahe"))
-        val firstWest=noticeRows(null,"xitucheng",true)
-        val firstNorth=noticeRows(null,"shahe",true)
-        assertEquals(listOf("06:30","08:30","12:00","13:30","14:00","19:00"),firstWest.map { it.time })
-        assertEquals(listOf("06:30","09:00","11:00","13:30","15:50","18:50"),firstNorth.map { it.time })
-        assertTrue((firstWest+firstNorth).all { it.counts==List(7) { 1 } })
+        val nextWest=nextBusTrip(schedule.getJSONArray("xitucheng"),1,8*60+10)
+        assertEquals("08:30",nextWest?.time)
+        assertEquals(1,nextWest?.count)
+        assertEquals(20,nextWest?.minutesRemaining)
+        assertNull(nextBusTrip(schedule.getJSONArray("xitucheng"),6,9*60))
+        assertEquals("即将发车",formatBusCountdown(0))
+        assertEquals("20 分钟后",formatBusCountdown(20))
+        assertEquals("2 小时后",formatBusCountdown(120))
+        assertEquals("1 小时 15 分钟后",formatBusCountdown(75))
     }
 
     @Test fun pointerUsesLessonRowsAndCompressesBreaks() {
