@@ -5,11 +5,12 @@ REPO_RAW="https://raw.githubusercontent.com/ChenDNDN/Campora/main"
 WEB_DIR="/srv/campora/web"
 API_DIR="/srv/campora/api"
 
-mkdir -p "$WEB_DIR/.well-known" "$WEB_DIR/campora/cas" "$API_DIR/data"
+mkdir -p "$WEB_DIR/.well-known" "$WEB_DIR/campora/cas" "$API_DIR/data" "/srv/campora/backups"
 
 echo "[1/3] Updating static website..."
 for file in \
   "index.html" \
+  "admin.html" \
   "privacy.html" \
   "terms.html" \
   "licenses.html" \

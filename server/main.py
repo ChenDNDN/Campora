@@ -8,28 +8,45 @@ import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from typing import Optional
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 DB_PATH = os.environ.get("CAMPORA_DB_PATH", "/srv/campora/api/data/campora.db")
+BACKUP_DIR = os.environ.get("CAMPORA_BACKUP_DIR", "/srv/campora/backups")
 QQ_APP_ID = os.environ.get("CAMPORA_QQ_APP_ID", "1906666851")
 SESSION_SECRET = os.environ.get("CAMPORA_SESSION_SECRET", "")
+ADMIN_TOKEN = os.environ.get("CAMPORA_ADMIN_TOKEN", "").strip()
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 PASSWORD_ITERATIONS = 310_000
+ADMIN_FAIL_WINDOW_SECONDS = 300
+ADMIN_MAX_FAILURES = 6
 UID_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")
+NOTICE_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
-app = FastAPI(title="Campora API", version="1.1.0")
+DEFAULT_APP_VERSION = {
+    "latestVersionName": "1.3.5",
+    "latestVersionCode": 99,
+    "minSupportedVersionCode": 80,
+    "forceUpdate": False,
+    "releaseNotes": "Campora 1.3.5：上线 Campora ID 统一账户体系（邮箱注册/登录、QQ 登录、双向绑定/解绑与首次登录引导），全站顶部/底部渐进模糊 100% 统一，并优化右侧字母索引栏与日常频道长按拖动排序。",
+    "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
+}
+
+_admin_failures: dict[str, list[float]] = {}
+
+app = FastAPI(title="Campora API", version="1.2.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://campora.cn", "https://www.campora.cn"],
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Token"],
 )
 
 
@@ -233,6 +250,15 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS app_config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
 
 
 init_db()
@@ -369,16 +395,105 @@ def health():
     return {"status": "ok", "service": "campora-api", "time": int(time.time())}
 
 
+def load_app_version(conn: sqlite3.Connection) -> dict:
+    row = conn.execute(
+        "SELECT value FROM app_config WHERE key = 'app_version'"
+    ).fetchone()
+    if not row:
+        return dict(DEFAULT_APP_VERSION)
+    try:
+        parsed = json.loads(row["value"])
+        if not isinstance(parsed, dict):
+            return dict(DEFAULT_APP_VERSION)
+        merged = dict(DEFAULT_APP_VERSION)
+        merged.update(parsed)
+        return merged
+    except Exception:
+        return dict(DEFAULT_APP_VERSION)
+
+
+def _client_ip(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff[:64]
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip[:64]
+    return request.client.host if request.client else "unknown"
+
+
+def require_admin(
+    request: Request,
+    x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
+) -> bool:
+    if len(ADMIN_TOKEN) < 24:
+        raise HTTPException(status_code=503, detail="admin_not_configured")
+    ip = _client_ip(request)
+    now = time.time()
+    recent = [t for t in _admin_failures.get(ip, []) if now - t < ADMIN_FAIL_WINDOW_SECONDS]
+    if len(recent) >= ADMIN_MAX_FAILURES:
+        _admin_failures[ip] = recent
+        raise HTTPException(status_code=429, detail="too_many_admin_attempts")
+    provided = (x_admin_token or "").strip()
+    if not provided or not hmac.compare_digest(provided, ADMIN_TOKEN):
+        recent.append(now)
+        _admin_failures[ip] = recent
+        raise HTTPException(status_code=401, detail="invalid_admin_token")
+    _admin_failures.pop(ip, None)
+    return True
+
+
+def _db_total_bytes() -> int:
+    total = 0
+    for suffix in ("", "-wal", "-shm"):
+        path = DB_PATH + suffix
+        if os.path.exists(path):
+            total += os.path.getsize(path)
+    return total
+
+
+def _list_backups() -> list[dict]:
+    if not os.path.isdir(BACKUP_DIR):
+        return []
+    items = []
+    for name in sorted(os.listdir(BACKUP_DIR), reverse=True):
+        if not name.endswith(".db"):
+            continue
+        full = os.path.join(BACKUP_DIR, name)
+        if not os.path.isfile(full):
+            continue
+        st = os.stat(full)
+        items.append(
+            {
+                "name": name,
+                "size_bytes": st.st_size,
+                "modified_at": int(st.st_mtime),
+            }
+        )
+    return items[:30]
+
+
+class AdminNoticeRequest(BaseModel):
+    id: str = Field(..., min_length=1, max_length=64)
+    title: str = Field(..., min_length=1, max_length=120)
+    content: str = Field(..., min_length=1, max_length=500)
+    level: str = Field(default="info", max_length=16)
+    active: bool = True
+
+
+class AdminAppVersionRequest(BaseModel):
+    latestVersionName: str = Field(..., min_length=1, max_length=32)
+    latestVersionCode: int = Field(..., ge=1, le=999999)
+    minSupportedVersionCode: int = Field(default=80, ge=0, le=999999)
+    forceUpdate: bool = False
+    releaseNotes: str = Field(default="", max_length=1000)
+    downloadUrl: str = Field(..., min_length=10, max_length=512)
+
+
 @app.get("/v1/app/version")
 def app_version():
-    return {
-        "latestVersionName": "1.3.5",
-        "latestVersionCode": 99,
-        "minSupportedVersionCode": 80,
-        "forceUpdate": False,
-        "releaseNotes": "Campora 1.3.5：上线 Campora ID 统一账户体系（邮箱注册/登录、QQ 登录、双向绑定/解绑与首次登录引导），全站顶部/底部渐进模糊 100% 统一，并优化右侧字母索引栏与日常频道长按拖动排序。",
-        "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
-    }
+    with get_db() as conn:
+        return load_app_version(conn)
 
 
 @app.get("/v1/notices")
@@ -625,3 +740,275 @@ def delete_me(auth=Depends(require_user)):
     with get_db() as conn:
         conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
     return {"deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# Admin API (protected by CAMPORA_ADMIN_TOKEN + per-IP failure rate limiting)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/v1/admin/overview")
+def admin_overview(_: bool = Depends(require_admin)):
+    now = int(time.time())
+    day_ago = now - 86400
+    week_ago = now - 7 * 86400
+    with get_db() as conn:
+        total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        email_users = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE email IS NOT NULL AND email != ''"
+        ).fetchone()[0]
+        qq_users = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE qq_openid IS NOT NULL AND qq_openid != ''"
+        ).fetchone()[0]
+        dual_users = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE email IS NOT NULL AND email != '' AND qq_openid IS NOT NULL AND qq_openid != ''"
+        ).fetchone()[0]
+        active_24h = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE last_login_at >= ?", (day_ago,)
+        ).fetchone()[0]
+        new_7d = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE created_at >= ?", (week_ago,)
+        ).fetchone()[0]
+        active_sessions = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE expires_at > ?", (now,)
+        ).fetchone()[0]
+        active_notices = conn.execute(
+            "SELECT COUNT(*) FROM notices WHERE active = 1"
+        ).fetchone()[0]
+        total_notices = conn.execute("SELECT COUNT(*) FROM notices").fetchone()[0]
+        version_cfg = load_app_version(conn)
+    backups = _list_backups()
+    return {
+        "server_time": now,
+        "users": {
+            "total": total_users,
+            "email_bound": email_users,
+            "qq_bound": qq_users,
+            "dual_bound": dual_users,
+            "active_24h": active_24h,
+            "new_7d": new_7d,
+        },
+        "active_sessions": active_sessions,
+        "notices": {"active": active_notices, "total": total_notices},
+        "db_bytes": _db_total_bytes(),
+        "backups": {
+            "count": len(backups),
+            "latest": backups[0] if backups else None,
+        },
+        "app_version": version_cfg,
+    }
+
+
+@app.get("/v1/admin/users")
+def admin_list_users(
+    q: str = Query(default="", max_length=64),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: bool = Depends(require_admin),
+):
+    now = int(time.time())
+    term = q.strip()
+    with get_db() as conn:
+        if term:
+            like = f"%{term}%"
+            total = conn.execute(
+                """
+                SELECT COUNT(*) FROM users
+                WHERE UPPER(account_uid) LIKE UPPER(?)
+                   OR LOWER(COALESCE(email, '')) LIKE LOWER(?)
+                   OR LOWER(nickname) LIKE LOWER(?)
+                """,
+                (like, like, like),
+            ).fetchone()[0]
+            rows = conn.execute(
+                """
+                SELECT u.*, (
+                    SELECT COUNT(*) FROM sessions s
+                    WHERE s.user_id = u.id AND s.expires_at > ?
+                ) AS active_sessions
+                FROM users u
+                WHERE UPPER(u.account_uid) LIKE UPPER(?)
+                   OR LOWER(COALESCE(u.email, '')) LIKE LOWER(?)
+                   OR LOWER(u.nickname) LIKE LOWER(?)
+                ORDER BY u.id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (now, like, like, like, limit, offset),
+            ).fetchall()
+        else:
+            total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            rows = conn.execute(
+                """
+                SELECT u.*, (
+                    SELECT COUNT(*) FROM sessions s
+                    WHERE s.user_id = u.id AND s.expires_at > ?
+                ) AS active_sessions
+                FROM users u
+                ORDER BY u.id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (now, limit, offset),
+            ).fetchall()
+    items = []
+    for r in rows:
+        rd = dict(r)
+        formatted = format_user(rd)
+        formatted["active_sessions"] = rd.get("active_sessions", 0)
+        items.append(formatted)
+    return {"total": total, "items": items}
+
+
+@app.post("/v1/admin/users/{user_id}/kick")
+def admin_kick_user(user_id: int, _: bool = Depends(require_admin)):
+    with get_db() as conn:
+        if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="user_not_found")
+        cur = conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    return {"revoked_sessions": cur.rowcount}
+
+
+@app.delete("/v1/admin/users/{user_id}")
+def admin_delete_user(user_id: int, _: bool = Depends(require_admin)):
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="user_not_found")
+    return {"deleted": True}
+
+
+@app.get("/v1/admin/notices")
+def admin_list_notices(_: bool = Depends(require_admin)):
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, content, level, published_at, active
+            FROM notices
+            ORDER BY active DESC, published_at DESC
+            LIMIT 100
+            """
+        ).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/v1/admin/notices")
+def admin_upsert_notice(req: AdminNoticeRequest, _: bool = Depends(require_admin)):
+    nid = req.id.strip()
+    if not NOTICE_ID_RE.match(nid):
+        raise HTTPException(status_code=400, detail="invalid_notice_id")
+    level = req.level.strip().lower()
+    if level not in ("info", "warn", "error"):
+        level = "info"
+    now = int(time.time())
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT published_at FROM notices WHERE id = ?", (nid,)
+        ).fetchone()
+        published_at = existing["published_at"] if existing else now
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO notices (id, title, content, level, published_at, active)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (nid, req.title.strip(), req.content.strip(), level, published_at, 1 if req.active else 0),
+        )
+        row = conn.execute(
+            "SELECT id, title, content, level, published_at, active FROM notices WHERE id = ?",
+            (nid,),
+        ).fetchone()
+    return {"notice": dict(row)}
+
+
+@app.post("/v1/admin/notices/{notice_id}/toggle")
+def admin_toggle_notice(notice_id: str, _: bool = Depends(require_admin)):
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT active FROM notices WHERE id = ?", (notice_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="notice_not_found")
+        next_active = 0 if row["active"] else 1
+        conn.execute(
+            "UPDATE notices SET active = ? WHERE id = ?", (next_active, notice_id)
+        )
+        updated = conn.execute(
+            "SELECT id, title, content, level, published_at, active FROM notices WHERE id = ?",
+            (notice_id,),
+        ).fetchone()
+    return {"notice": dict(updated)}
+
+
+@app.delete("/v1/admin/notices/{notice_id}")
+def admin_delete_notice(notice_id: str, _: bool = Depends(require_admin)):
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM notices WHERE id = ?", (notice_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="notice_not_found")
+    return {"deleted": True}
+
+
+@app.get("/v1/admin/app-version")
+def admin_get_app_version(_: bool = Depends(require_admin)):
+    with get_db() as conn:
+        return load_app_version(conn)
+
+
+@app.put("/v1/admin/app-version")
+def admin_put_app_version(req: AdminAppVersionRequest, _: bool = Depends(require_admin)):
+    url = req.downloadUrl.strip()
+    if not url.startswith("https://") or "@" in url.split("/", 3)[2]:
+        raise HTTPException(status_code=400, detail="invalid_download_url")
+    payload = {
+        "latestVersionName": req.latestVersionName.strip(),
+        "latestVersionCode": req.latestVersionCode,
+        "minSupportedVersionCode": req.minSupportedVersionCode,
+        "forceUpdate": bool(req.forceUpdate),
+        "releaseNotes": req.releaseNotes.strip(),
+        "downloadUrl": url,
+    }
+    now = int(time.time())
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO app_config (key, value, updated_at)
+            VALUES ('app_version', ?, ?)
+            """,
+            (json.dumps(payload, ensure_ascii=False), now),
+        )
+    return payload
+
+
+@app.get("/v1/admin/backups")
+def admin_list_backups(_: bool = Depends(require_admin)):
+    return {"items": _list_backups()}
+
+
+@app.post("/v1/admin/backups")
+def admin_create_backup(_: bool = Depends(require_admin)):
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    name = f"campora-{stamp}.db"
+    dst_path = os.path.join(BACKUP_DIR, name)
+    with get_db() as src_conn:
+        dst_conn = sqlite3.connect(dst_path)
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+    # Keep newest 30 backups
+    all_files = sorted(
+        f for f in os.listdir(BACKUP_DIR) if f.endswith(".db")
+    )
+    for stale in all_files[:-30]:
+        try:
+            os.remove(os.path.join(BACKUP_DIR, stale))
+        except OSError:
+            pass
+    st = os.stat(dst_path)
+    return {
+        "backup": {
+            "name": name,
+            "size_bytes": st.st_size,
+            "modified_at": int(st.st_mtime),
+        },
+        "items": _list_backups(),
+    }
