@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Campora 管理控制台</title>
+  <style>
+    :root {
+      --bg: #F2F2F7;
+      --card: #FFFFFF;
+      --control: #E5E5EA;
+      --ink: #1C1C1E;
+      --muted: #6E6E73;
+      --divider: rgba(0, 0, 0, 0.08);
+      --border: transparent;
+      --accent: #1C1C1E;
+      --on-accent: #FFFFFF;
+      --ok: #187449;
+      --ok-bg: rgba(24, 116, 73, 0.12);
+      --warn: #B26200;
+      --warn-bg: rgba(178, 98, 0, 0.12);
+      --danger: #DF3232;
+      --danger-bg: rgba(223, 50, 50, 0.11);
+      --icon-bg: #F6F4EF;
+      --icon-left: #0E4F43;
+      --icon-right: #0E4F43;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1C1C1E;
+        --control: #2C2C2E;
+        --ink: #F5F5F7;
+        --muted: #98989D;
+        --divider: rgba(255, 255, 255, 0.09);
+        --border: rgba(255, 255, 255, 0.07);
+        --accent: #FFFFFF;
+        --on-accent: #000000;
+        --ok: #7DD7A0;
+        --ok-bg: rgba(125, 215, 160, 0.16);
+        --warn: #FFB347;
+        --warn-bg: rgba(255, 179, 71, 0.16);
+        --danger: #FF6B6B;
+        --danger-bg: rgba(255, 107, 107, 0.16);
+        --icon-bg: #101917;
+        --icon-left: #2EC492;
+        --icon-right: #F4F1E8;
+        --shadow: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+    .container { max-width: 980px; margin: 0 auto; padding: 20px 16px 64px; }
+
+    /* Lock screen */
+    .lock-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 0.5px solid var(--border);
+      border-radius: 28px;
+      padding: 32px 24px 26px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .brand-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      overflow: hidden;
+      margin: 0 auto 16px;
+      border: 0.5px solid var(--divider);
+    }
+    .lock-card h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; }
+    .lock-card p { margin: 0 0 22px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-mini {
+      width: 38px; height: 38px; border-radius: 10px; overflow: hidden;
+      border: 0.5px solid var(--divider); flex-shrink: 0;
+    }
+    .brand-title { font-size: 19px; font-weight: 700; margin: 0; }
+    .brand-sub { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
+    .top-actions { display: flex; gap: 8px; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: var(--control);
+      padding: 4px;
+      border-radius: 999px;
+      gap: 4px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 82px;
+      height: 38px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn.active { background: var(--card); color: var(--ink); font-weight: 650; }
+
+    /* Cards & grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 0.5px solid var(--border);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 0.5px solid var(--border);
+      border-radius: 22px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+    .kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .section-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
+
+    /* Inputs & buttons */
+    label.field-label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 0 0 6px 4px;
+      text-align: left;
+    }
+    input[type="text"], input[type="password"], input[type="number"], input[type="url"], textarea, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--divider);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 14.5px;
+      outline: none;
+      font-family: inherit;
+    }
+    textarea { min-height: 86px; resize: vertical; line-height: 1.5; }
+    input:focus, textarea:focus, select:focus { border-color: var(--ink); }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .form-row { margin-bottom: 12px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 0;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: var(--on-accent); }
+    .btn-soft { background: var(--control); color: var(--ink); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 12.5px; }
+    .btn-full { width: 100%; height: 46px; font-size: 15px; }
+
+    /* Pills & list rows */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--control);
+      color: var(--muted);
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .list-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      border-top: 0.5px solid var(--divider);
+      flex-wrap: wrap;
+    }
+    .list-item:first-child { border-top: 0; padding-top: 4px; }
+    .list-main { flex: 1; min-width: 220px; }
+    .list-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .list-meta { font-size: 12.5px; color: var(--muted); margin-top: 5px; line-height: 1.5; word-break: break-all; }
+    .list-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .search-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+    .search-bar input { flex: 1; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin: 10px 0 14px;
+      cursor: pointer;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 550;
+      z-index: 99;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .err-text { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div id="lock-view" class="lock-wrap">
+    <div class="lock-card">
+      <div class="brand-icon">
+        <svg viewBox="0 0 512 512" width="64" height="64" aria-hidden="true">
+          <rect width="512" height="512" fill="var(--icon-bg)" />
+          <path d="M 200.353 108 L 125.892 182.461 A 105 105 0 0 0 274.385 330.953 L 284 321.338 L 284 244.971 L 236.201 292.77 A 51 51 0 0 1 164.076 220.645 L 276.721 108 Z" fill="var(--icon-left)" />
+          <path d="M 311.647 404 L 386.108 329.539 A 105 105 0 0 0 237.615 181.047 L 228 190.662 L 228 267.029 L 275.799 219.23 A 51 51 0 0 1 347.924 291.355 L 235.279 404 Z" fill="var(--icon-right)" />
+        </svg>
+      </div>
+      <h1>Campora 管理控制台</h1>
+      <p>请输入 ECS 环境变量 <span class="mono">CAMPORA_ADMIN_TOKEN</span> 以解锁。密钥仅暂存于当前标签页内存。</p>
+      <form id="unlock-form">
+        <div class="form-row">
+          <input id="admin-token-input" type="password" placeholder="输入管理员密钥" autocomplete="off" required />
+        </div>
+        <button id="unlock-btn" class="btn btn-primary btn-full" type="submit">解锁控制台</button>
+        <div id="lock-error" class="err-text"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-view" class="container hidden">
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand-mini">
+          <svg viewBox="0 0 512 512" width="38" height="38" aria-hidden="true">
+            <rect width="512" height="512" fill="var(--icon-bg)" />
+            <path d="M 200.353 108 L 125.892 182.461 A 105 105 0 0 0 274.385 330.953 L 284 321.338 L 284 244.971 L 236.201 292.77 A 51 51 0 0 1 164.076 220.645 L 276.721 108 Z" fill="var(--icon-left)" />
+            <path d="M 311.647 404 L 386.108 329.539 A 105 105 0 0 0 237.615 181.047 L 228 190.662 L 228 267.029 L 275.799 219.23 A 51 51 0 0 1 347.924 291.355 L 235.279 404 Z" fill="var(--icon-right)" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Campora 管理控制台</h1>
+          <div class="brand-sub" id="server-status">api.campora.cn · 已解锁</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-soft btn-sm" id="refresh-all-btn" type="button">刷新</button>
+        <button class="btn btn-danger btn-sm" id="lock-out-btn" type="button">锁定退出</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="overview" type="button">总览</button>
+      <button class="tab-btn" data-tab="users" type="button">用户</button>
+      <button class="tab-btn" data-tab="notices" type="button">全局公告</button>
+      <button class="tab-btn" data-tab="version" type="button">版本配置</button>
+    </nav>
+
+    <!-- Tab 1: Overview & Backups -->
+    <section id="tab-overview">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="card">
+        <div class="section-head">
+          <h2>数据库在线热备份</h2>
+          <button class="btn btn-primary btn-sm" id="create-backup-btn" type="button">立即热备份</button>
+        </div>
+        <div id="backup-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Users -->
+    <section id="tab-users" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>注册用户（<span id="user-total">0</span>）</h2>
+        </div>
+        <form id="user-search-form" class="search-bar">
+          <input id="user-search-input" type="text" placeholder="搜索 Campora ID / 邮箱 / 昵称" />
+          <button class="btn btn-primary btn-sm" type="submit">搜索</button>
+        </form>
+        <div id="user-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Notices -->
+    <section id="tab-notices" class="hidden">
+      <div class="card">
+        <div class="section-head"><h2>发布 / 编辑首页公告</h2></div>
+        <form id="notice-form">
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="notice-id">公告 ID（英文/数字/短横线）</label>
+              <input id="notice-id" type="text" placeholder="如 notice-2026-12-16" required />
+            </div>
+            <div>
+              <label class="field-label" for="notice-level">等级</label>
+              <select id="notice-level">
+                <option value="info">info（普通提示）</option>
+                <option value="warn">warn（重要提醒）</option>
+                <option value="error">error（紧急通知）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="field-label" for="notice-title">标题</label>
+            <input id="notice-title" type="text" placeholder="简短公告标题" required />
+          </div>
+          <div class="form-row">
+            <label class="field-label" for="notice-content">正文内容</label>
+            <textarea id="notice-content" placeholder="将在客户端首页顶部公告条展示" required></textarea>
+          </div>
+          <label class="check-row">
+            <input id="notice-active" type="checkbox" checked />
+            <span>立即上线展示</span>
+          </label>
+          <button class="btn btn-primary" type="submit">保存公告</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>历史公告列表</h2></div>
+        <div id="notice-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: App Version -->
+    <section id="tab-version" class="hidden">
+      <div class="card">
+        <div class="section-head"><h2>客户端检查更新 & 官网版本配置</h2></div>
+        <form id="version-form">
+          <div class="form-grid">
+            <div>
+              <label class="field-label" for="ver-name">最新版本号 (latestVersionName)</label>
+              <input id="ver-name" type="text" placeholder="1.3.5" required />
+            </div>
+            <div>
+              <label class="field-label" for="ver-code">最新构建号 (latestVersionCode)</label>
+              <input id="ver-code" type="number" min="1" required />
+            </div>
+            <div>
+              <label class="field-label" for="ver-min">最低兼容构建号 (minSupportedVersionCode)</label>
+              <input id="ver-min" type="number" min="0" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="field-label" for="ver-url">HTTPS 下载地址 (downloadUrl)</label>
+            <input id="ver-url" type="url" placeholder="https://github.com/ChenDNDN/Campora/releases/latest" required />
+          </div>
+          <div class="form-row">
+            <label class="field-label" for="ver-notes">更新日志 (releaseNotes)</label>
+            <textarea id="ver-notes" placeholder="展示在应用内更新提示弹窗中"></textarea>
+          </div>
+          <label class="check-row">
+            <input id="ver-force" type="checkbox" />
+            <span>启用强制更新（低于最低兼容构建号时弹窗强制引导更新）</span>
+          </label>
+          <button class="btn btn-primary" type="submit">保存并立即生效</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      const API_BASE = "https://api.campora.cn";
+      const STORAGE_KEY = "campora_admin_token_v1";
+      let adminToken = sessionStorage.getItem(STORAGE_KEY) || "";
+      let toastTimer = null;
+
+      const $ = (id) => document.getElementById(id);
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+
+      function showToast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.add("hidden"), 2400);
+      }
+
+      function fmtTime(sec) {
+        if (!sec) return "—";
+        const d = new Date(sec * 1000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function fmtBytes(b) {
+        if (!b || b < 1024) return (b || 0) + " B";
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+        return (b / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      async function api(path, options = {}) {
+        const headers = Object.assign({ "X-Admin-Token": adminToken }, options.headers || {});
+        if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+        const resp = await fetch(API_BASE + path, Object.assign({}, options, { headers, cache: "no-store" }));
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const detail = data.detail || ("HTTP " + resp.status);
+          if (resp.status === 401) lockOut("管理员密钥无效或已变更，请重新输入");
+          throw new Error(detail);
+        }
+        return data;
+      }
+
+      function lockOut(errMsg) {
+        adminToken = "";
+        sessionStorage.removeItem(STORAGE_KEY);
+        $("app-view").classList.add("hidden");
+        $("lock-view").classList.remove("hidden");
+        $("admin-token-input").value = "";
+        $("lock-error").textContent = errMsg || "";
+      }
+
+      function renderOverview(data) {
+        $("server-status").textContent = `api.campora.cn · 线上 v${data.app_version.latestVersionName} (${data.app_version.latestVersionCode})`;
+        const grid = $("kpi-grid");
+        grid.textContent = "";
+        const cards = [
+          ["总注册账户", data.users.total, `近 7 日新增 ${data.users.new_7d}`],
+          ["近 24 小时活跃", data.users.active_24h, `有效会话 ${data.active_sessions}`],
+          ["邮箱 / QQ 绑定", `${data.users.email_bound} / ${data.users.qq_bound}`, `双绑定 ${data.users.dual_bound}`],
+          ["活跃公告", data.notices.active, `共 ${data.notices.total} 条公告`],
+          ["数据库体积", fmtBytes(data.db_bytes), `热备份 ${data.backups.count} 份`],
+        ];
+        cards.forEach(([label, val, sub]) => {
+          const c = el("div", "kpi-card");
+          c.append(el("div", "kpi-label", label), el("div", "kpi-val", String(val)), el("div", "kpi-sub", sub));
+          grid.appendChild(c);
+        });
+      }
+
+      function renderBackups(items) {
+        const box = $("backup-list");
+        box.textContent = "";
+        if (!items.length) {
+          box.appendChild(el("div", "list-meta", "暂无热备份记录，点击右上角「立即热备份」创建第一份备份。"));
+          return;
+        }
+        items.forEach((b) => {
+          const row = el("div", "list-item");
+          const main = el("div", "list-main");
+          main.append(
+            el("div", "list-title mono", b.name),
+            el("div", "list-meta", `${fmtBytes(b.size_bytes)} · ${fmtTime(b.modified_at)}`)
+          );
+          row.appendChild(main);
+          box.appendChild(row);
+        });
+      }
+
+      function renderUsers(data) {
+        $("user-total").textContent = String(data.total || 0);
+        const box = $("user-list");
+        box.textContent = "";
+        if (!data.items.length) {
+          box.appendChild(el("div", "list-meta", "没有匹配的账户记录。"));
+          return;
+        }
+        data.items.forEach((u) => {
+          const row = el("div", "list-item");
+          const main = el("div", "list-main");
+          const title = el("div", "list-title");
+          title.append(el("span", "", u.nickname || "未命名用户"), el("span", "badge mono", u.account_uid));
+          if (u.email) title.append(el("span", "badge badge-ok", "邮箱"));
+          if (u.qq_bound) title.append(el("span", "badge badge-ok", "QQ"));
+          const meta = el(
+            "div",
+            "list-meta",
+            `#${u.id} · 邮箱：${u.email || "未绑定"} · 活跃会话：${u.active_sessions} · 注册：${fmtTime(u.created_at)} · 最近登录：${fmtTime(u.last_login_at)}`
+          );
+          main.append(title, meta);
+
+          const actions = el("div", "list-actions");
+          const kickBtn = el("button", "btn btn-soft btn-sm", "踢下线");
+          kickBtn.type = "button";
+          kickBtn.onclick = async () => {
+            if (!confirm(`确定强制撤销 ${u.account_uid} 的所有登录会话？`)) return;
+            try {
+              const r = await api(`/v1/admin/users/${u.id}/kick`, { method: "POST" });
+              showToast(`已撤销 ${r.revoked_sessions} 个会话`);
+              loadUsers();
+              loadOverview();
+            } catch (e) { showToast("操作失败：" + e.message); }
+          };
+          const delBtn = el("button", "btn btn-danger btn-sm", "删除");
+          delBtn.type = "button";
+          delBtn.onclick = async () => {
+            if (!confirm(`高危操作：确定永久删除账户 ${u.account_uid}（${u.nickname || u.email || "QQ用户"}）？此操作不可撤销。`)) return;
+            try {
+              await api(`/v1/admin/users/${u.id}`, { method: "DELETE" });
+              showToast("已永久删除账户");
+              loadUsers();
+              loadOverview();
+            } catch (e) { showToast("删除失败：" + e.message); }
+          };
+          actions.append(kickBtn, delBtn);
+          row.append(main, actions);
+          box.appendChild(row);
+        });
+      }
+
+      function renderNotices(items) {
+        const box = $("notice-list");
+        box.textContent = "";
+        if (!items.length) {
+          box.appendChild(el("div", "list-meta", "暂无公告，可在上方新建并发布。"));
+          return;
+        }
+        items.forEach((n) => {
+          const row = el("div", "list-item");
+          const main = el("div", "list-main");
+          const title = el("div", "list-title");
+          title.append(
+            el("span", "", n.title),
+            el("span", n.active ? "badge badge-ok" : "badge", n.active ? "已上线" : "已下线"),
+            el("span", n.level === "warn" ? "badge badge-warn" : n.level === "error" ? "badge badge-danger" : "badge", n.level)
+          );
+          main.append(
+            title,
+            el("div", "list-meta", `${n.content}`),
+            el("div", "list-meta mono", `ID: ${n.id} · ${fmtTime(n.published_at)}`)
+          );
+          const actions = el("div", "list-actions");
+          const editBtn = el("button", "btn btn-soft btn-sm", "编辑");
+          editBtn.type = "button";
+          editBtn.onclick = () => {
+            $("notice-id").value = n.id;
+            $("notice-title").value = n.title;
+            $("notice-content").value = n.content;
+            $("notice-level").value = n.level || "info";
+            $("notice-active").checked = Boolean(n.active);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          };
+          const toggleBtn = el("button", "btn btn-soft btn-sm", n.active ? "下线" : "上线");
+          toggleBtn.type = "button";
+          toggleBtn.onclick = async () => {
+            try {
+              await api(`/v1/admin/notices/${encodeURIComponent(n.id)}/toggle`, { method: "POST" });
+              showToast(n.active ? "公告已下线" : "公告已上线");
+              loadNotices();
+              loadOverview();
+            } catch (e) { showToast("切换失败：" + e.message); }
+          };
+          const delBtn = el("button", "btn btn-danger btn-sm", "删除");
+          delBtn.type = "button";
+          delBtn.onclick = async () => {
+            if (!confirm(`确定删除公告 ${n.id}？`)) return;
+            try {
+              await api(`/v1/admin/notices/${encodeURIComponent(n.id)}`, { method: "DELETE" });
+              showToast("已删除公告");
+              loadNotices();
+              loadOverview();
+            } catch (e) { showToast("删除失败：" + e.message); }
+          };
+          actions.append(editBtn, toggleBtn, delBtn);
+          row.append(main, actions);
+          box.appendChild(row);
+        });
+      }
+
+      function fillVersionForm(v) {
+        $("ver-name").value = v.latestVersionName || "";
+        $("ver-code").value = v.latestVersionCode || 1;
+        $("ver-min").value = v.minSupportedVersionCode || 0;
+        $("ver-url").value = v.downloadUrl || "";
+        $("ver-notes").value = v.releaseNotes || "";
+        $("ver-force").checked = Boolean(v.forceUpdate);
+      }
+
+      async function loadOverview() {
+        const [ov, bk] = await Promise.all([api("/v1/admin/overview"), api("/v1/admin/backups")]);
+        renderOverview(ov);
+        renderBackups(bk.items || []);
+        fillVersionForm(ov.app_version);
+      }
+
+      async function loadUsers() {
+        const q = $("user-search-input").value.trim();
+        const data = await api("/v1/admin/users?limit=100&q=" + encodeURIComponent(q));
+        renderUsers(data);
+      }
+
+      async function loadNotices() {
+        const data = await api("/v1/admin/notices");
+        renderNotices(data.items || []);
+      }
+
+      async function loadAll() {
+        await Promise.all([loadOverview(), loadUsers(), loadNotices()]);
+      }
+
+      async function tryUnlock(token) {
+        adminToken = token.trim();
+        const btn = $("unlock-btn");
+        btn.disabled = true;
+        $("lock-error").textContent = "";
+        try {
+          await loadAll();
+          sessionStorage.setItem(STORAGE_KEY, adminToken);
+          $("lock-view").classList.add("hidden");
+          $("app-view").classList.remove("hidden");
+        } catch (e) {
+          adminToken = "";
+          sessionStorage.removeItem(STORAGE_KEY);
+          const map = {
+            admin_not_configured: "服务端尚未配置 CAMPORA_ADMIN_TOKEN 环境变量",
+            invalid_admin_token: "管理员密钥不正确",
+            too_many_admin_attempts: "失败次数过多，请 5 分钟后再试",
+          };
+          $("lock-error").textContent = map[e.message] || ("连接失败：" + e.message);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $("unlock-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        tryUnlock($("admin-token-input").value);
+      });
+
+      $("lock-out-btn").addEventListener("click", () => lockOut(""));
+      $("refresh-all-btn").addEventListener("click", async () => {
+        try { await loadAll(); showToast("已刷新"); } catch (e) { showToast("刷新失败：" + e.message); }
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const target = btn.dataset.tab;
+          ["overview", "users", "notices", "version"].forEach((id) => {
+            $("tab-" + id).classList.toggle("hidden", id !== target);
+          });
+        });
+      });
+
+      $("create-backup-btn").addEventListener("click", async () => {
+        const btn = $("create-backup-btn");
+        btn.disabled = true;
+        try {
+          const r = await api("/v1/admin/backups", { method: "POST" });
+          renderBackups(r.items || []);
+          loadOverview();
+          showToast("已创建热备份：" + r.backup.name);
+        } catch (e) { showToast("备份失败：" + e.message); }
+        finally { btn.disabled = false; }
+      });
+
+      $("user-search-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await loadUsers(); } catch (err) { showToast("查询失败：" + err.message); }
+      });
+
+      $("notice-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api("/v1/admin/notices", {
+            method: "POST",
+            body: JSON.stringify({
+              id: $("notice-id").value.trim(),
+              title: $("notice-title").value.trim(),
+              content: $("notice-content").value.trim(),
+              level: $("notice-level").value,
+              active: $("notice-active").checked,
+            }),
+          });
+          showToast("公告已保存");
+          $("notice-id").value = "";
+          $("notice-title").value = "";
+          $("notice-content").value = "";
+          await Promise.all([loadNotices(), loadOverview()]);
+        } catch (err) { showToast("保存失败：" + err.message); }
+      });
+
+      $("version-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const updated = await api("/v1/admin/app-version", {
+            method: "PUT",
+            body: JSON.stringify({
+              latestVersionName: $("ver-name").value.trim(),
+              latestVersionCode: Number($("ver-code").value),
+              minSupportedVersionCode: Number($("ver-min").value),
+              forceUpdate: $("ver-force").checked,
+              downloadUrl: $("ver-url").value.trim(),
+              releaseNotes: $("ver-notes").value.trim(),
+            }),
+          });
+          fillVersionForm(updated);
+          loadOverview();
+          showToast("版本配置已保存并立即生效");
+        } catch (err) { showToast("保存失败：" + err.message); }
+      });
+
+      if (adminToken) tryUnlock(adminToken);
+    })();
+  </script>
+</body>
+</html>
