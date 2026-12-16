@@ -792,11 +792,11 @@ internal class QqAccountRepository(
         }
     }
 
-    fun syncCloudNow() {
+    fun syncCloudNow(silent:Boolean=false) {
         val s=session ?: return
         if(_state.value.cloudBusy) return
-        if(s.hasValidCloudSession()) refreshCloudProfile(silent=false)
-        else if(s.hasQqToken) syncCloudSession(silent=false)
+        if(s.hasValidCloudSession()) refreshCloudProfile(silent=silent)
+        else if(s.hasQqToken) syncCloudSession(silent=silent)
     }
 
     fun refreshCloudProfile(silent:Boolean=false) {

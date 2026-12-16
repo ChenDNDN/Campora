@@ -75,7 +75,8 @@ import kotlinx.coroutines.launch
     var confirmPassword by remember { mutableStateOf("") }
     var nickname by rememberSaveable { mutableStateOf("") }
     var localError by remember { mutableStateOf("") }
-    var consentDialog by remember { mutableStateOf(false) }
+    var agreedConsent by rememberSaveable { mutableStateOf(false) }
+    var confirmWithdraw by remember { mutableStateOf(false) }
     val busy = state.busy || state.cloudBusy
 
     LaunchedEffect(state.profile) {
@@ -115,7 +116,13 @@ import kotlinx.coroutines.launch
         if (busy) return
         localError = ""
         focus.clearFocus(); keyboard?.hide()
-        if (state.consent) activity?.let(repo::login) else consentDialog = true
+        if (!agreedConsent) {
+            localError = "请先勾选同意《隐私政策》及《QQ互联SDK隐私保护声明》"
+            return
+        }
+        if (state.consent || repo.grantConsent()) {
+            activity?.let(repo::login)
+        }
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -264,31 +271,90 @@ import kotlinx.coroutines.launch
             onClick = ::launchQq
         )
 
-        if (openPrivacy != null) {
-            AccountCard(panel, outline) {
-                AccountInfoRow("数据存储", "本机加密 · Campora 云端", ink, muted)
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
-                if (state.consent) {
-                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !busy) {
-                        repo.logout(withdraw = true)
+        // Strict compliance consent checkbox (unchecked by default)
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (agreedConsent) CampusPalette.accent(dark) else Color.Transparent)
+                    .border(
+                        width = if (agreedConsent) 0.dp else 1.4.dp,
+                        color = if (agreedConsent) Color.Transparent else muted.copy(alpha = 0.65f),
+                        shape = CircleShape
+                    )
+                    .campusClickable(enabled = !busy, role = Role.Checkbox) {
+                        agreedConsent = !agreedConsent
+                        if (agreedConsent) localError = ""
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (agreedConsent) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = "已同意",
+                        tint = CampusPalette.onAccent(dark),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                val linkColor = CampusPalette.glassNavigationAccent(dark)
+                Text("已阅读并同意", fontSize = 12.5.sp, color = muted)
+                Text(
+                    "《隐私政策》",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = linkColor,
+                    modifier = Modifier.campusClickable(role = Role.Button) {
+                        if (openPrivacy != null) openPrivacy() else open("https://campora.cn/privacy.html")
                     }
+                )
+                Text("及", fontSize = 12.5.sp, color = muted)
+                Text(
+                    "《QQ互联SDK声明》",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = linkColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.campusClickable(role = Role.Button) { open(QQ_PRIVACY_URL) }
+                )
+            }
+        }
+
+        if (openPrivacy != null && state.consent) {
+            AccountCard(panel, outline) {
+                AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
+                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                AccountActionRow("撤回 QQ 授权", ink, muted, enabled = !busy) {
+                    confirmWithdraw = true
                 }
             }
         }
     }
 
-    if (consentDialog) {
-        QqConsentDialog(
+    if (confirmWithdraw) {
+        SchoolConfirmationCard(
+            title = "撤回 QQ 授权？",
+            message = "撤回后将停止调用 QQ 登录服务，后续使用 QQ 登录时需重新勾选同意。",
+            confirmLabel = "确认撤回",
             panel = panel,
             ink = ink,
             muted = muted,
-            onOpenPolicy = { open(QQ_PRIVACY_URL) },
-            onDismiss = { consentDialog = false },
+            confirmInk = CampusDanger,
+            onDismiss = { confirmWithdraw = false },
             onConfirm = {
-                consentDialog = false
-                if (repo.grantConsent()) activity?.let(repo::login)
+                confirmWithdraw = false
+                repo.logout(withdraw = true)
             }
         )
     }
@@ -425,13 +491,14 @@ import kotlinx.coroutines.launch
     var otherSessions by remember { mutableStateOf(0) }
     val profile = state.profile
 
-    LaunchedEffect(profile?.accountUid, state.cloudSynced) {
-        if (profile != null && state.cloudSynced) {
+    LaunchedEffect(profile?.accountUid) {
+        if (profile != null) {
+            repo.syncCloudNow(silent = true)
             repo.refreshSessions { active, other ->
                 activeSessions = active
                 otherSessions = other
             }
-        } else if (profile == null) {
+        } else {
             activeSessions = null
             otherSessions = 0
         }
@@ -448,7 +515,7 @@ import kotlinx.coroutines.launch
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (profile == null) {
             Column(
                 Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
@@ -500,7 +567,7 @@ import kotlinx.coroutines.launch
             val canUnbindEmail = state.email.isNotBlank() && state.qqBound
             val canUnbindQq = state.qqBound && state.email.isNotBlank() && state.hasPassword
 
-            // Top read-only Campora ID card with one-tap copy & cloud sync status
+            // Top read-only Campora ID card with one-tap copy (cloud sync runs automatically in background)
             AccountCard(panel, outline) {
                 Row(
                     Modifier.fillMaxWidth()
@@ -517,7 +584,7 @@ import kotlinx.coroutines.launch
                             color = muted
                         )
                         Text(
-                            if (state.accountUid.isNotBlank()) state.accountUid else "等待云端同步",
+                            if (state.accountUid.isNotBlank()) state.accountUid else "正在获取…",
                             fontSize = 24.sp,
                             lineHeight = 30.sp,
                             fontFamily = FontFamily.Monospace,
@@ -547,114 +614,118 @@ import kotlinx.coroutines.launch
                         }
                     }
                 }
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionValueRow(
-                    label = "云端同步",
-                    value = if (state.cloudSynced) "已同步 · 点击刷新" else "待同步 · 立即同步",
-                    valueColor = if (state.cloudSynced) successColor else muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = !actionBusy,
-                    showChevron = false,
-                    onClick = {
-                        repo.syncCloudNow()
-                        repo.refreshSessions { active, other ->
-                            activeSessions = active
-                            otherSessions = other
+                if (!state.cloudSynced && !state.cloudBusy) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionValueRow(
+                        label = "云端同步暂未完成",
+                        value = "点击重试",
+                        valueColor = ink,
+                        ink = muted,
+                        muted = muted,
+                        enabled = !actionBusy,
+                        showChevron = true,
+                        onClick = {
+                            repo.syncCloudNow(silent = false)
+                            repo.refreshSessions { active, other ->
+                                activeSessions = active
+                                otherSessions = other
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             // Section 1: Login methods
-            AccountSectionLabel("登录方式", muted)
-            AccountCard(panel, outline) {
-                AccountActionValueRow(
-                    label = "邮箱登录",
-                    value = if (state.email.isNotBlank()) state.email else "未绑定 · 去绑定",
-                    valueColor = if (state.email.isNotBlank()) successColor else muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = !actionBusy && (state.email.isBlank() || canUnbindEmail),
-                    showChevron = state.email.isBlank() || canUnbindEmail,
-                    onClick = {
-                        if (state.email.isBlank()) bindEmailDialog = true
-                        else if (canUnbindEmail) confirmation = "unbind_email"
-                    }
-                )
-                if (state.hasPassword) {
-                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("修改登录密码", ink, muted, enabled = !actionBusy) {
-                        changePasswordDialog = true
-                    }
-                }
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionValueRow(
-                    label = "QQ 账户",
-                    value = if (state.qqBound) "已绑定" else "未绑定 · 去绑定",
-                    valueColor = if (state.qqBound) successColor else muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = !actionBusy && ((!state.qqBound && activity != null) || canUnbindQq),
-                    showChevron = !state.qqBound || canUnbindQq,
-                    onClick = {
-                        if (!state.qqBound) {
-                            if (state.consent) activity?.let(repo::bindQq) else bindQqConsentDialog = true
-                        } else if (canUnbindQq) {
-                            confirmation = "unbind_qq"
+            AccountSectionGroup("登录方式", muted) {
+                AccountCard(panel, outline) {
+                    AccountActionValueRow(
+                        label = "邮箱登录",
+                        value = if (state.email.isNotBlank()) state.email else "未绑定 · 去绑定",
+                        valueColor = if (state.email.isNotBlank()) successColor else muted,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !actionBusy && (state.email.isBlank() || canUnbindEmail),
+                        showChevron = state.email.isBlank() || canUnbindEmail,
+                        onClick = {
+                            if (state.email.isBlank()) bindEmailDialog = true
+                            else if (canUnbindEmail) confirmation = "unbind_email"
+                        }
+                    )
+                    if (state.hasPassword) {
+                        HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        AccountActionRow("修改登录密码", ink, muted, enabled = !actionBusy) {
+                            changePasswordDialog = true
                         }
                     }
-                )
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionValueRow(
+                        label = "QQ 账户",
+                        value = if (state.qqBound) "已绑定" else "未绑定 · 去绑定",
+                        valueColor = if (state.qqBound) successColor else muted,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !actionBusy && ((!state.qqBound && activity != null) || canUnbindQq),
+                        showChevron = !state.qqBound || canUnbindQq,
+                        onClick = {
+                            if (!state.qqBound) {
+                                if (state.consent) activity?.let(repo::bindQq) else bindQqConsentDialog = true
+                            } else if (canUnbindQq) {
+                                confirmation = "unbind_qq"
+                            }
+                        }
+                    )
+                }
             }
 
             // Section 2: Sessions & Security
-            AccountSectionLabel("会话与安全", muted)
-            AccountCard(panel, outline) {
-                AccountActionValueRow(
-                    label = "当前活跃设备",
-                    value = activeSessions?.let { "$it 台设备" } ?: if (state.cloudSynced) "正在获取…" else "未同步",
-                    valueColor = muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = !actionBusy && state.cloudSynced,
-                    showChevron = false,
-                    onClick = {
-                        repo.refreshSessions { active, other ->
-                            activeSessions = active
-                            otherSessions = other
+            AccountSectionGroup("会话与安全", muted) {
+                AccountCard(panel, outline) {
+                    AccountActionValueRow(
+                        label = "当前活跃设备",
+                        value = activeSessions?.let { "$it 台设备" } ?: if (state.cloudSynced) "正在获取…" else "暂不可用",
+                        valueColor = muted,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !actionBusy && state.cloudSynced,
+                        showChevron = false,
+                        onClick = {
+                            repo.refreshSessions { active, other ->
+                                activeSessions = active
+                                otherSessions = other
+                            }
                         }
-                    }
-                )
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionValueRow(
-                    label = "退出其他设备",
-                    value = if (otherSessions > 0) "共 $otherSessions 台" else "仅当前设备",
-                    valueColor = if (otherSessions > 0) ink else muted,
-                    ink = ink,
-                    muted = muted,
-                    enabled = !actionBusy && state.cloudSynced && otherSessions > 0,
-                    showChevron = otherSessions > 0,
-                    onClick = { confirmation = "revoke_others" }
-                )
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
-                if (state.consent) {
-                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("撤回 QQ SDK 授权", ink, muted, enabled = !actionBusy) { confirmation = "withdraw" }
-                }
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                Box(
-                    Modifier.fillMaxWidth()
-                        .settingsRowHeight()
-                        .campusClickable(enabled = !actionBusy, role = Role.Button) { confirmation = "logout" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "退出登录",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
                     )
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionValueRow(
+                        label = "退出其他设备",
+                        value = if (otherSessions > 0) "共 $otherSessions 台" else "仅当前设备",
+                        valueColor = if (otherSessions > 0) ink else muted,
+                        ink = ink,
+                        muted = muted,
+                        enabled = !actionBusy && state.cloudSynced && otherSessions > 0,
+                        showChevron = otherSessions > 0,
+                        onClick = { confirmation = "revoke_others" }
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
+                    if (state.consent) {
+                        HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                        AccountActionRow("撤回 QQ 授权", ink, muted, enabled = !actionBusy) { confirmation = "withdraw" }
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .settingsRowHeight()
+                            .campusClickable(enabled = !actionBusy, role = Role.Button) { confirmation = "logout" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "退出登录",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (actionBusy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                        )
+                    }
                 }
             }
 
@@ -688,7 +759,7 @@ import kotlinx.coroutines.launch
             )
         }
         CampusHintNote(
-            "应用账户与学校统一身份认证相互独立；绑定邮箱与 QQ 后可用任意方式登录同一 Campora ID，解绑时至少保留一种登录方式。",
+            "Campora 账户与学校认证互不影响；同时绑定邮箱和 QQ 后，任一方式都可登录，至少保留一种即可。",
             color = muted,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
@@ -753,17 +824,17 @@ import kotlinx.coroutines.launch
                 "unbind_email" -> "解绑邮箱登录？"
                 "unbind_qq" -> "解绑 QQ 账户？"
                 "revoke_others" -> "退出其他所有设备？"
-                "withdraw" -> "撤回 QQ SDK 授权？"
+                "withdraw" -> "撤回 QQ 授权？"
                 "delete_cloud" -> "注销 Campora 账户？"
                 else -> "退出当前账户？"
             },
             message = when (action) {
-                "unbind_email" -> "解绑后将无法使用该邮箱及密码登录，但你的 Campora ID 与已绑定的 QQ 登录方式会完整保留。"
-                "unbind_qq" -> "解绑后将无法使用该 QQ 登录当前账户，但你的 Campora ID 与邮箱密码登录方式会完整保留。"
-                "revoke_others" -> "将立即吊销除当前设备外的所有已登录会话，其他设备需重新验证登录。"
-                "withdraw" -> "将退出登录、删除本机登录资料并停止调用 QQ SDK。"
-                "delete_cloud" -> "将永久删除 Campora 服务器上保存的你的 Campora ID、邮箱、QQ 绑定与个人资料，并退出本机登录。学校统一身份认证与本地数据不受影响。"
-                else -> "将清除本机登录会话并注销本次云端令牌，不影响学校统一身份认证。"
+                "unbind_email" -> "解绑后将无法使用邮箱和密码登录，但你的 Campora ID 与 QQ 登录会完整保留。"
+                "unbind_qq" -> "解绑后将无法使用该 QQ 登录，但你的 Campora ID 与邮箱密码登录会完整保留。"
+                "revoke_others" -> "其他设备上的登录将立即失效，需要重新登录才能继续使用。"
+                "withdraw" -> "将退出登录、清理本机登录资料并停止调用 QQ 登录服务。"
+                "delete_cloud" -> "注销后你的 Campora 账户、头像和资料将被永久删除且无法恢复，学校认证与本地课表不受影响。"
+                else -> "退出后需要重新登录 Campora 账户，学校认证与本地课表不受影响。"
             },
             confirmLabel = when (action) {
                 "unbind_email" -> "确认解绑"
@@ -797,14 +868,22 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun AccountSectionLabel(title: String, muted: Color) {
-    Text(
-        title,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        color = muted,
-        modifier = Modifier.padding(start = 16.dp, top = 2.dp)
-    )
+@Composable internal fun AccountSectionGroup(
+    title: String,
+    muted: Color,
+    content: @Composable () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.2.sp,
+            color = muted.copy(alpha = 0.85f),
+            modifier = Modifier.padding(start = 16.dp)
+        )
+        content()
+    }
 }
 
 @Composable private fun ChangePasswordDialog(

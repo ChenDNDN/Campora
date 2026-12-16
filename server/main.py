@@ -47,11 +47,11 @@ BACKUP_NAME_RE = re.compile(r"^campora-[0-9]{8}-[0-9]{6}\.db$")
 CN_TZ = timezone(timedelta(hours=8))
 
 DEFAULT_APP_VERSION = {
-    "latestVersionName": "1.3.8",
-    "latestVersionCode": 102,
+    "latestVersionName": "1.3.9",
+    "latestVersionCode": 103,
     "minSupportedVersionCode": 80,
     "forceUpdate": False,
-    "releaseNotes": "Campora 1.3.8：首页顶栏居中展示品牌与日期教学周，新增「编辑资料」云端头像裁剪与昵称修改，重构「账户与安全」与 2026年9月7日起校际班车页，修复经典标签栏图标比例、QQ 高清头像与多行课程抽屉竖线，并升级公告卡片样式。",
+    "releaseNotes": "Campora 1.3.9：修复首页顶栏标题截断与公告关闭动画，统一课程表/考试/班车 44dp 分段胶囊风格与发车卡片等高，修复认证按钮动画裁切与教务登录页刷新残留，新增 QQ 登录隐私勾选与云端静默自动同步，统一全站 28dp 旗舰双胶囊确认弹窗并补齐高危二次确认，全面柔化提示文案。",
     "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
 }
 
@@ -546,6 +546,8 @@ class ChangePasswordRequest(BaseModel):
 
 class AdminUpdateUserRequest(BaseModel):
     nickname: Optional[str] = Field(default=None, max_length=64)
+    email: Optional[str] = Field(default=None, max_length=128)
+    account_uid: Optional[str] = Field(default=None, max_length=32)
     clear_avatar: bool = False
 
 
@@ -1275,6 +1277,44 @@ def admin_update_user(
             updates.append("nickname = ?")
             params.append(nick)
             details.append(f"nickname={nick}")
+        if req.email is not None:
+            raw_email = req.email.strip()
+            if not raw_email:
+                if not (row["qq_openid"] or "").strip():
+                    raise HTTPException(
+                        status_code=400, detail="cannot_clear_only_login_method"
+                    )
+                updates.append("email = NULL")
+                updates.append("password_hash = ''")
+                details.append("email=<cleared>")
+            else:
+                norm_email = normalize_email(raw_email)
+                if not EMAIL_RE.match(norm_email):
+                    raise HTTPException(status_code=400, detail="invalid_email")
+                conflict = conn.execute(
+                    "SELECT id FROM users WHERE email = ? AND id != ?",
+                    (norm_email, user_id),
+                ).fetchone()
+                if conflict:
+                    raise HTTPException(status_code=409, detail="email_already_in_use")
+                updates.append("email = ?")
+                params.append(norm_email)
+                details.append(f"email={norm_email}")
+        if req.account_uid is not None:
+            compact_uid = normalize_account_uid_query(req.account_uid)
+            if not ACCOUNT_UID_RE.match(compact_uid):
+                raise HTTPException(status_code=400, detail="invalid_account_uid")
+            conflict = conn.execute(
+                "SELECT id FROM users WHERE account_uid = ? AND id != ?",
+                (compact_uid, user_id),
+            ).fetchone()
+            if conflict:
+                raise HTTPException(
+                    status_code=409, detail="account_uid_already_in_use"
+                )
+            updates.append("account_uid = ?")
+            params.append(compact_uid)
+            details.append(f"account_uid={format_account_uid(compact_uid)}")
         if req.clear_avatar:
             old_avatar = (row["avatar_url"] or "").strip()
             updates.append("avatar_url = ''")

@@ -154,10 +154,9 @@ internal object AcademicExamsLogic {
                     // Segmented capsule filter matching Schedule's "周 / 日" capsule
                     Row(
                         Modifier.weight(1f)
-                            .height(38.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(cardFill)
-                            .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, RoundedCornerShape(50)) else Modifier)
+                            .background(CampusPalette.control(dark))
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
@@ -167,15 +166,15 @@ internal object AcademicExamsLogic {
                                 Modifier.weight(1f)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (active) accent else Color.Transparent)
+                                    .background(if (active) cardFill else Color.Transparent)
                                     .campusClickable(role = Role.Tab) { filterMode = id },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     label,
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) onAccent else muted,
+                                    color = if (active) ink else muted,
                                     maxLines = 1
                                 )
                             }
@@ -183,7 +182,7 @@ internal object AcademicExamsLogic {
                     }
                     if (online && mobile != null && repo != null) {
                         Box(
-                            Modifier.size(38.dp)
+                            Modifier.size(44.dp)
                                 .clip(CircleShape)
                                 .background(cardFill)
                                 .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, CircleShape) else Modifier)

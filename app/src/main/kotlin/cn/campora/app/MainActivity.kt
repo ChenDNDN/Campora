@@ -758,13 +758,13 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
             DailyChannelSheet(dailyChannels,vm::setDailyChannels) { dailyChannelSheetOpen=false }
         }
         if(archivePrompt) SchoolConfirmationCard(
-            title="查看离线备份？",
-            message="离线备份无法确认完整所属学号。仅在你确认这是自己的备份后单独查看，不与当前学校在线数据合并。退出查看、切换学校或身份、重新导入后自动关闭。",
+            title="浏览备份文件？",
+            message="备份文件将单独展示，不会覆盖你当前的课表与成绩；随时可退出返回日常数据。",
             confirmLabel="查看备份",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=MaterialTheme.colorScheme.onSurface,
             onDismiss={archivePrompt=false;vm.reminders.target.value=null},onConfirm={archivePrompt=false;archiveGranted=true})
-        if(pending!=null) SchoolConfirmationCard(title="导入备份？",message="将替换当前保存的离线备份。备份中可能含课表、成绩和作业等个人信息。导入后仅用于独立离线查看，不会与实时教务数据合并；请仅导入本人导出的 Campora 备份。",
-            confirmLabel="导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
+        if(pending!=null) SchoolConfirmationCard(title="导入这份备份？",message="导入后将替换之前保存的备份文件，不会影响你当前的教务数据；请确认这是你本人导出的 Campora 备份。",
+            confirmLabel="确认导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
         if(showOnboarding) {
@@ -1130,7 +1130,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                                 "已同步 ${ucloud.courses.size} 门课程 · ${ucloud.assignments.size} 项作业"
                             ucloud.configured && ucloud.status.isNotBlank() -> ucloud.status
                             ucloud.configured -> "点击右侧按钮同步教学云课程与作业"
-                            else -> "当前构建未配置原生教学云 OAuth 客户端，可直接免密打开教学云作业页查看完整内容与附件。"
+                            else -> "可直接免密前往北邮教学云查看完整作业与附件"
                         },
                         fontSize=13.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1339,20 +1339,19 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
 
     Page {
         item(key="bus-header") {
-            Heading("校际班车","2026 年 9 月 7 日起执行 · 后勤部通知")
-            Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.fillMaxWidth()
+                    .height(44.dp)
                     .clip(RoundedCornerShape(50))
                     .background(CampusPalette.control(dark))
-                    .padding(4.dp),
-                horizontalArrangement=Arrangement.spacedBy(4.dp)
+                    .padding(3.dp),
+                horizontalArrangement=Arrangement.spacedBy(2.dp)
             ) {
                 listOf("xitucheng" to "西土城 → 沙河","shahe" to "沙河 → 西土城").forEach { (key,label) ->
                     val selected=from==key
                     Box(
                         Modifier.weight(1f)
-                            .height(40.dp)
+                            .fillMaxHeight()
                             .clip(RoundedCornerShape(50))
                             .background(if(selected) CampusPalette.card(dark) else Color.Transparent)
                             .campusClickable(role=Role.Tab) { from=key },
@@ -1360,7 +1359,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     ) {
                         Text(
                             label,
-                            fontSize=14.sp,
+                            fontSize=13.5.sp,
                             fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Medium,
                             color=if(selected) ink else muted
                         )
@@ -1371,7 +1370,7 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         item(key="bus-next-overview") {
             Panel {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().height(24.dp),
                     verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.SpaceBetween
                 ) {
@@ -1385,9 +1384,10 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                         Box(
                             Modifier.clip(RoundedCornerShape(50))
                                 .background(CampusPalette.control(dark))
-                                .padding(horizontal=8.dp,vertical=3.dp)
+                                .padding(horizontal=8.dp,vertical=2.dp),
+                            contentAlignment=Alignment.Center
                         ) {
-                            Text("常用校区",fontSize=11.sp,fontWeight=FontWeight.Medium,color=muted)
+                            Text("常用校区",fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.Medium,color=muted)
                         }
                     }
                 }
@@ -1498,9 +1498,9 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         item(key="bus-notice") {
             Panel {
                 Text("乘车提醒",fontWeight=FontWeight.SemiBold,color=ink)
-                CampusHintNote("教学用车优先，建议提前 5 分钟候车。假期内停运，法定节假日安排以学校放假通知为准。",
+                CampusHintNote("教学用车优先，建议提前 5 分钟候车。寒暑假及法定节假日安排请以学校通知为准。",
                     color=MaterialTheme.colorScheme.onSurface,fontSize=14.sp,lineHeight=20.sp)
-                CampusHintNote("离线时刻表，临时调整请以校方最新通知为准。校园服务热线 62281234。",
+                CampusHintNote("班车时刻仅供参考，临时调整请留意学校通知；校园服务热线 62281234。",
                     color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp,lineHeight=19.sp)
                 External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看后勤部原通知",open)
             }
