@@ -4,6 +4,7 @@ import cn.campora.app.*
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     var rememberPassword by remember(account) { mutableStateOf(false) }
     var passwordDialog by remember(account) { mutableStateOf(false) }
     var savedInput by remember(account) { mutableStateOf("") }
+    var confirmAction by remember(account) { mutableStateOf("") }
     val focus=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     val dark=bg==CampusPalette.darkBackground
@@ -66,7 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         if(!state.connected || state.account!=account) {
             SchoolCredentialField(password,{password=it},"教务密码",true,ready,fill,outline,ink,muted,connect)
             AcademicToggle("保存教务密码",rememberPassword,ready,panel,outline,ink) { rememberPassword=it }
-            CampusHintNote("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",color=muted,modifier=Modifier.padding(horizontal=8.dp))
+            CampusHintNote("可选。密码仅加密保存在本机，登录过期时自动重新连接。",color=muted,modifier=Modifier.padding(horizontal=8.dp))
             CampusActionSpinnerButton(
                 idleLabel="连接移动教务",
                 busyLabel="连接中",
@@ -79,7 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             )
             if(state.savedPassword && state.account==account) {
                 OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("使用已保存密码重试") }
-                TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick=repo::forgetPassword) { Text("删除已保存密码") }
+                TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={confirmAction="forget_password"}) { Text("删除已保存密码") }
             }
         } else {
             AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,repo::setAutoRefresh)
@@ -94,7 +96,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                         val active=kind in state.activeQueries
                         val failed=kind in state.failedQueries
                         val done=kind in state.completedQueries
-                        Text(when { active->"刷新中";failed->"刷新失败";done->"刷新完成";else->"" },fontSize=13.sp,color=muted)
+                        Text(when { active->"刷新中";failed->"刷新失败";done->"已更新";else->"" },fontSize=13.sp,color=muted)
                         Spacer(Modifier.width(8.dp))
                         if(active) CircularProgressIndicator(Modifier.size(17.dp),color=ink,strokeWidth=2.dp)
                         else Icon(Icons.Default.Refresh,"刷新"+kind.label,tint=muted,modifier=Modifier.size(22.dp))
@@ -105,11 +107,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
             AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
-                if(it) { savedInput="";passwordDialog=true } else repo.forgetPassword()
+                if(it) { savedInput="";passwordDialog=true } else confirmAction="forget_password"
             }
-            AccountActionButton("断开移动教务",ready,destructive=true,onClick=repo::requestDisconnect)
+            AccountActionButton("断开移动教务",ready,destructive=true) { confirmAction="disconnect" }
         }
-        if(state.account==account && state.status.isNotBlank()) Text(state.status,color=muted,fontSize=14.sp)
+        val showStatus = state.account==account && state.status.isNotBlank() && !state.busy &&
+            state.status!="刷新中" && state.status!="连接中"
+        if(showStatus) Text(state.status,color=muted,fontSize=14.sp)
+    }
+    if(confirmAction.isNotEmpty()) {
+        val action=confirmAction
+        SchoolConfirmationCard(
+            title=if(action=="disconnect") "断开移动教务？" else "删除已保存的教务密码？",
+            message=if(action=="disconnect") "断开后将清除当前教务连接状态，已同步的本地课表与成绩不受影响。"
+                else "删除后将不再自动续期，登录过期时需要手动输入教务密码。",
+            confirmLabel=if(action=="disconnect") "确认断开" else "确认删除",
+            panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
+            onDismiss={confirmAction=""},
+            onConfirm={
+                confirmAction=""
+                if(action=="disconnect") repo.requestDisconnect() else repo.forgetPassword()
+            }
+        )
     }
     if(passwordDialog) Dialog(
         onDismissRequest={savedInput="";passwordDialog=false},
@@ -117,44 +136,41 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     ) {
         val canSave=ready && savedInput.isNotBlank()
         Column(
-            Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
-                .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
-                .background(if(dark) panel else Color.White).padding(18.dp)
-        ) {
-            Column(Modifier.padding(horizontal=6.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("保存教务密码",color=ink,fontSize=21.sp,fontWeight=FontWeight.SemiBold)
-                Text("再次验证密码后加密保存，仅用于本机自动重新登录。",color=muted,fontSize=15.sp,lineHeight=22.sp)
-                Spacer(Modifier.height(2.dp))
-                SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) {
-                    if(canSave) {
-                        val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+            Modifier.fillMaxWidth()
+                .padding(horizontal=24.dp)
+                .campusShadow(CampusElevation.Modal,28.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(if(dark) panel else Color.White)
+                .then(
+                    CampusPalette.cardBorder(dark).let { stroke ->
+                        if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,RoundedCornerShape(28.dp)) else Modifier
                     }
+                )
+                .padding(22.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)
+        ) {
+            Text("保存教务密码",color=ink,fontSize=19.sp,fontWeight=FontWeight.SemiBold)
+            Text("再次验证密码后仅加密保存在本机，登录过期时自动重新连接。",color=muted,fontSize=13.5.sp,lineHeight=20.sp)
+            SchoolCredentialField(savedInput,{savedInput=it},"教务密码",true,ready,fill,outline,ink,muted) {
+                if(canSave) {
+                    val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick={
-                    val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
-                },
-                enabled=canSave,
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
-                interactionSource=rememberCampusPressSource()
-            ) {
-                Text("验证并保存",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick={savedInput="";passwordDialog=false},
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(
-                    containerColor=CampusPalette.control(dark),contentColor=ink
-                ),
-                interactionSource=rememberCampusPressSource()
-            ) {
-                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(role=Role.Button) { savedInput="";passwordDialog=false },
+                    contentAlignment=Alignment.Center
+                ) { Text("取消",fontSize=15.sp,fontWeight=FontWeight.Medium,color=ink) }
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(if(canSave) CampusPalette.accent(dark) else CampusPalette.accent(dark).copy(alpha=.35f))
+                        .campusClickable(enabled=canSave,role=Role.Button) {
+                            val entered=savedInput;savedInput="";passwordDialog=false;repo.savePassword(entered)
+                        },
+                    contentAlignment=Alignment.Center
+                ) { Text("验证并保存",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=CampusPalette.onAccent(dark)) }
             }
         }
     }

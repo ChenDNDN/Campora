@@ -4,14 +4,18 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
@@ -80,10 +84,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val subLabel = week?.let { "$dateLabel · 第${it}周" } ?: dateLabel
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .height(68.dp)
-            .padding(horizontal = 72.dp),
+        Modifier.fillMaxWidth().height(CampusHeaderButtonSize),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -93,7 +94,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             Text(
                 "Campora",
                 fontSize = 17.sp,
-                lineHeight = 21.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
                 color = scheme.onSurface,
@@ -103,7 +104,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             Text(
                 subLabel,
                 fontSize = 11.5.sp,
-                lineHeight = 15.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -120,13 +121,12 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val dark = LocalCampusDark.current
     val scheme = MaterialTheme.colorScheme
     val muted = scheme.onSurfaceVariant
-    var visible by remember(notice.id) { mutableStateOf(true) }
+    val visibleState = remember(notice.id) { MutableTransitionState(true) }
     var expanded by remember(notice.id) { mutableStateOf(false) }
     var hasOverflow by remember(notice.id) { mutableStateOf(false) }
 
-    LaunchedEffect(visible) {
-        if (!visible) {
-            delay(200L)
+    LaunchedEffect(visibleState.currentState, visibleState.isIdle) {
+        if (!visibleState.currentState && visibleState.isIdle) {
             onDismiss()
         }
     }
@@ -150,9 +150,17 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     }
 
     AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(180)) + expandVertically(tween(200)),
-        exit = fadeOut(tween(160)) + shrinkVertically(tween(190))
+        visibleState = visibleState,
+        enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + expandVertically(
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+            expandFrom = Alignment.Top
+        ),
+        exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+            scaleOut(targetScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+            shrinkVertically(
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                shrinkTowards = Alignment.Top
+            )
     ) {
         val shape = RoundedCornerShape(22.dp)
         val border = CampusPalette.cardBorder(dark)
@@ -233,7 +241,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 Box(
                     Modifier.size(28.dp).clip(CircleShape)
                         .background(CampusPalette.control(dark))
-                        .campusClickable(role = Role.Button) { visible = false },
+                        .campusClickable(role = Role.Button) { visibleState.targetState = false },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(14.dp))
@@ -276,20 +284,24 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val undated=examRows.count { HomeDashboardLogic.examDate(it.text("time"))==null }
     fun openLesson(lesson:HomeLesson) { if(lesson.id.isNotBlank()) go("course/"+Uri.encode(lesson.id)) else go("schedule") }
     Page {
-        if(cloudNotices.isNotEmpty()) item(key="home-cloud-notices") {
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                cloudNotices.forEach { notice ->
-                    key(notice.id) {
-                        HomeNoticeBanner(notice = notice, onDismiss = { onDismissNotice(notice.id) })
-                    }
+        cloudNotices.forEach { notice ->
+            item(key = "home-cloud-notice-${notice.id}") {
+                Box(Modifier.fillMaxWidth().animateItem(
+                    placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                )) {
+                    HomeNoticeBanner(notice = notice, onDismiss = { onDismissNotice(notice.id) })
                 }
             }
         }
         if(archive) item(key="home-archive") {
-            HomeSurface(onClick={go("archive/exit")}) {
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    HomeCardTitle("正在查看离线备份",SettingsGlyphs.database)
-                    CampusHintNote("未验证所属账号 · 点击退出查看")
+            Box(Modifier.fillMaxWidth().animateItem(
+                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )) {
+                HomeSurface(onClick={go("archive/exit")}) {
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        HomeCardTitle("正在浏览备份",SettingsGlyphs.database)
+                        CampusHintNote("当前为导入的备份文件，点此返回日常数据")
+                    }
                 }
             }
         }
@@ -307,10 +319,10 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 else -> "连接学校教务"
             }
             val description=when {
-                context.stage==CampusStage.NO_SCHOOL -> "选择学校即可使用校园服务，无需登录 QQ。"
-                context.stage==CampusStage.SCHOOL_SELECTED -> "通过学校统一身份认证，使用本校服务。"
-                !context.provider.supportsMobileAcademic -> "本校教务及校园生活服务尚未接入。"
-                else -> "连接移动教务，查看你的课程、考试和成绩。"
+                context.stage==CampusStage.NO_SCHOOL -> "选择你的学校即可开启校园服务，无需登录账户。"
+                context.stage==CampusStage.SCHOOL_SELECTED -> "完成学校统一身份认证后即可使用本校服务。"
+                !context.provider.supportsMobileAcademic -> "当前学校的教务与校园服务正在适配中。"
+                else -> "连接教务后即可同步你的课程、考试与成绩。"
             }
             val action=when {
                 context.stage==CampusStage.NO_SCHOOL -> "选择学校"
@@ -318,7 +330,9 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 !context.provider.supportsMobileAcademic -> "学校管理"
                 else -> "连接教务"
             }
-            HomeSurface(onClick={go(target)}) {
+            HomeSurface(Modifier.animateItem(
+                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            ),onClick={go(target)}) {
                 Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         HomeGlyph(if(context.stage!=CampusStage.NO_SCHOOL) SettingsGlyphs.shield else SettingsGlyphs.campus)
@@ -335,11 +349,14 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         if(showDashboard) item(key="home-feature") {
             val source=when {
                 schedule==null -> null
-                archive || !schedule.optBoolean("mobileLive") -> "离线课表记录"
-                else -> "最近教务查询"
+                archive || !schedule.optBoolean("mobileLive") -> "备份课表"
+                else -> "最近同步"
             }
+            val itemMod=Modifier.animateItem(
+                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
             if(feature!=null) {
-                HomeSurface(onClick={openLesson(feature)}) {
+                HomeSurface(itemMod,onClick={openLesson(feature)}) {
                     HomeLessonCard(feature,now,source)
                 }
             } else {
@@ -347,17 +364,17 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                     schedule==null && bupt -> "连接教务，查看课程"
                     schedule==null -> "暂未获取本校课表"
                     week==null -> "当前不在已获取学期内"
-                    courses.isEmpty() -> "今日无课程记录"
+                    courses.isEmpty() -> "今日无课程"
                     else -> "今日课程已结束"
                 }
                 val detail=when {
-                    schedule==null && bupt -> "通过学校身份认证和移动教务获取课表"
-                    schedule==null -> "从学校管理开始"
+                    schedule==null && bupt -> "完成学校认证并连接教务即可查看课表"
+                    schedule==null -> "前往学校管理进行设置"
                     week==null -> "查看已获取学期的完整课表"
                     tomorrow.isNotEmpty() -> "明日第一节课  ${tomorrow.first().start.format(timeFormat)} · ${tomorrow.first().name}"
                     else -> "查看完整课表"
                 }
-                HomeSurface(onClick={go(if(schedule!=null) "schedule" else if(bupt) "my/academic" else "my/school")}) {
+                HomeSurface(itemMod,onClick={go(if(schedule!=null) "schedule" else if(bupt) "my/academic" else "my/school")}) {
                     Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         HomeCardTitle("课程表",SettingsGlyphs.clock)
                         Text(title,fontSize=21.sp,lineHeight=28.sp,fontWeight=FontWeight.SemiBold)
@@ -368,7 +385,9 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             }
         }
         if(showDashboard) item(key="home-counts") {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth().animateItem(
+                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )) {
                 // Each heading needs 5 glyphs plus 78dp for the icon, chevron, spacing and insets.
                 val stacked=maxWidth < 168.dp + with(LocalDensity.current) { 14.sp.toDp()*10 }
                 @Composable fun Metrics(modifier:Modifier) {

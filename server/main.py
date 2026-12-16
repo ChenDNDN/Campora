@@ -47,11 +47,11 @@ BACKUP_NAME_RE = re.compile(r"^campora-[0-9]{8}-[0-9]{6}\.db$")
 CN_TZ = timezone(timedelta(hours=8))
 
 DEFAULT_APP_VERSION = {
-    "latestVersionName": "1.3.8",
-    "latestVersionCode": 102,
+    "latestVersionName": "1.3.9",
+    "latestVersionCode": 103,
     "minSupportedVersionCode": 80,
     "forceUpdate": False,
-    "releaseNotes": "Campora 1.3.8：首页顶栏居中展示品牌与日期教学周，新增「编辑资料」云端头像裁剪与昵称修改，重构「账户与安全」与 2026年9月7日起校际班车页，修复经典标签栏图标比例、QQ 高清头像与多行课程抽屉竖线，并升级公告卡片样式。",
+    "releaseNotes": "Campora 1.3.9：修复首页顶栏标题截断与公告关闭动画，统一课程表/考试/班车 44dp 分段胶囊风格与发车卡片等高，修复认证按钮动画裁切与教务登录页刷新残留，新增 QQ 登录隐私勾选与云端静默自动同步，统一全站 28dp 旗舰双胶囊确认弹窗并补齐高危二次确认，全面柔化提示文案。",
     "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
 }
 

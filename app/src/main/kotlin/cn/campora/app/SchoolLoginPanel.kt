@@ -4,6 +4,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -190,8 +191,10 @@ internal class SchoolLoginDraft {
     ) {
         AnimatedContent(
             targetState=if(succeeded) 2 else if(busy) 1 else 0,
+            modifier=Modifier.fillMaxWidth(),
             transitionSpec={
-                (fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110))
+                ((fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110)))
+                    .using(SizeTransform(clip=false))
             },
             contentAlignment=Alignment.Center,
             label="campus action spinner"

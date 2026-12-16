@@ -133,7 +133,7 @@ import kotlin.math.min
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Centered interactive avatar preview
         Column(
             Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
@@ -184,63 +184,65 @@ import kotlin.math.min
         }
 
         // Section: Basic Info
-        AccountSectionLabel("个人资料", muted)
-        AccountCard(panel, outline) {
-            AccountActionValueRow(
-                label = "昵称",
-                value = profile.nickname.ifBlank { "点击设置" },
-                valueColor = ink,
-                ink = ink,
-                muted = muted,
-                enabled = !busy,
-                onClick = { editNicknameDialog = true }
-            )
-            if (state.accountUid.isNotBlank()) {
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountInfoRow("Campora ID", state.accountUid, ink, muted)
+        AccountSectionGroup("个人资料", muted) {
+            AccountCard(panel, outline) {
+                AccountActionValueRow(
+                    label = "昵称",
+                    value = profile.nickname.ifBlank { "点击设置" },
+                    valueColor = ink,
+                    ink = ink,
+                    muted = muted,
+                    enabled = !busy,
+                    onClick = { editNicknameDialog = true }
+                )
+                if (state.accountUid.isNotBlank()) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountInfoRow("Campora ID", state.accountUid, ink, muted)
+                }
             }
         }
 
         // Section: Avatar Actions
-        AccountSectionLabel("头像设置", muted)
-        AccountCard(panel, outline) {
-            AccountActionRow(
-                label = "从相册选择新头像",
-                ink = ink,
-                muted = muted,
-                enabled = !busy && !decodingImage,
-                onClick = ::openPhotoPicker
-            )
-            val canRestoreQq = profile.qqBound && !profile.qqAvatarUrl.isNullOrBlank() &&
-                (profile.customAvatar || profile.avatar.isNullOrBlank() || profile.avatar != profile.qqAvatarUrl)
-            if (canRestoreQq) {
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+        AccountSectionGroup("头像设置", muted) {
+            AccountCard(panel, outline) {
                 AccountActionRow(
-                    label = "恢复 QQ 高清头像",
+                    label = "从相册选择新头像",
                     ink = ink,
                     muted = muted,
-                    enabled = !busy,
-                    onClick = {
-                        localError = ""
-                        repo.restoreQqAvatar()
-                    }
+                    enabled = !busy && !decodingImage,
+                    onClick = ::openPhotoPicker
                 )
-            }
-            if (!profile.avatar.isNullOrBlank()) {
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                Box(
-                    Modifier.fillMaxWidth()
-                        .settingsRowHeight()
-                        .campusClickable(enabled = !busy, role = Role.Button) { confirmClearAvatar = true }
-                        .padding(horizontal = SettingsCapsule.horizontal),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Text(
-                        "清除当前头像",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (busy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                val canRestoreQq = profile.qqBound && !profile.qqAvatarUrl.isNullOrBlank() &&
+                    (profile.customAvatar || profile.avatar.isNullOrBlank() || profile.avatar != profile.qqAvatarUrl)
+                if (canRestoreQq) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    AccountActionRow(
+                        label = "恢复 QQ 高清头像",
+                        ink = ink,
+                        muted = muted,
+                        enabled = !busy,
+                        onClick = {
+                            localError = ""
+                            repo.restoreQqAvatar()
+                        }
                     )
+                }
+                if (!profile.avatar.isNullOrBlank()) {
+                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .settingsRowHeight()
+                            .campusClickable(enabled = !busy, role = Role.Button) { confirmClearAvatar = true }
+                            .padding(horizontal = SettingsCapsule.horizontal),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            "清除当前头像",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (busy) CampusDanger.copy(alpha = .5f) else CampusDanger
+                        )
+                    }
                 }
             }
         }
@@ -258,7 +260,7 @@ import kotlin.math.min
             )
         }
         CampusHintNote(
-            "自定义头像将自动压缩为 512×512 高清图像并同步至 Campora 云端，更换设备登录后自动恢复。",
+            "头像和昵称会自动同步到你的 Campora 账户，换机登录后自动恢复。",
             color = muted,
             modifier = Modifier.padding(horizontal = 16.dp)
         )

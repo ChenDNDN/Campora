@@ -110,6 +110,7 @@ import cn.campora.app.school.bupt.BuptUcloudState
     onForget:()->Unit
 ) {
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmForgetPassword by remember { mutableStateOf(false) }
     var passwordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     val dark=LocalCampusDark.current
@@ -167,7 +168,7 @@ import cn.campora.app.school.bupt.BuptUcloudState
                         .toggleable(value=savedPassword,enabled=!busy,role=Role.Switch,
                             interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
                             onValueChange={ on ->
-                                if(on) { passwordInput="";passwordDialog=true } else onForgetPassword()
+                                if(on) { passwordInput="";passwordDialog=true } else confirmForgetPassword=true
                             })
                         .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
                     verticalAlignment=Alignment.CenterVertically
@@ -175,7 +176,7 @@ import cn.campora.app.school.bupt.BuptUcloudState
                     Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
                     CampusToggle(savedPassword)
                 }
-                CampusHintNote("可选。开启后仅在本机加密保存，用于 CAS 或教学云会话过期时自动续期。",
+                CampusHintNote("可选。密码仅加密保存在本机，登录过期时自动续期。",
                     color=muted,modifier=Modifier.padding(horizontal=16.dp))
             }
         }
@@ -188,48 +189,52 @@ import cn.campora.app.school.bupt.BuptUcloudState
     ) {
         val canSave=!busy && passwordInput.isNotEmpty()
         Column(
-            Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
-                .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
-                .background(if(dark) panel else Color.White).padding(18.dp)
-        ) {
-            Column(Modifier.padding(horizontal=6.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("保存统一认证密码",color=ink,fontSize=21.sp,fontWeight=FontWeight.SemiBold)
-                Text("再次验证北邮统一认证密码后加密保存，仅用于本机会话失效时自动续期。",color=muted,fontSize=15.sp,lineHeight=22.sp)
-                Spacer(Modifier.height(2.dp))
-                SchoolCredentialField(passwordInput,{passwordInput=it},"统一认证密码",true,!busy,fill,outline,ink,muted) {
-                    if(canSave) {
-                        val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
+            Modifier.fillMaxWidth()
+                .padding(horizontal=24.dp)
+                .campusShadow(CampusElevation.Modal,28.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(if(dark) panel else Color.White)
+                .then(
+                    CampusPalette.cardBorder(dark).let { stroke ->
+                        if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,RoundedCornerShape(28.dp)) else Modifier
                     }
+                )
+                .padding(22.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)
+        ) {
+            Text("保存统一认证密码",color=ink,fontSize=19.sp,fontWeight=FontWeight.SemiBold)
+            Text("再次验证密码后仅加密保存在本机，登录过期时可自动续期。",color=muted,fontSize=13.5.sp,lineHeight=20.sp)
+            SchoolCredentialField(passwordInput,{passwordInput=it},"统一认证密码",true,!busy,fill,outline,ink,muted) {
+                if(canSave) {
+                    val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick={
-                    val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
-                },
-                enabled=canSave,
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk),
-                interactionSource=rememberCampusPressSource()
-            ) {
-                Text("验证并保存",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick={passwordInput="";passwordDialog=false},
-                modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=CampusPalette.control(dark),contentColor=ink),
-                interactionSource=rememberCampusPressSource()
-            ) {
-                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(role=Role.Button) { passwordInput="";passwordDialog=false },
+                    contentAlignment=Alignment.Center
+                ) { Text("取消",fontSize=15.sp,fontWeight=FontWeight.Medium,color=ink) }
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(if(canSave) CampusPalette.accent(dark) else CampusPalette.accent(dark).copy(alpha=.35f))
+                        .campusClickable(enabled=canSave,role=Role.Button) {
+                            val entered=passwordInput;passwordInput="";passwordDialog=false;onSavePassword(entered)
+                        },
+                    contentAlignment=Alignment.Center
+                ) { Text("验证并保存",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=CampusPalette.onAccent(dark)) }
             }
         }
     }
+    if(confirmForgetPassword) SchoolConfirmationCard(
+        title="删除已保存密码？",
+        message="删除后将不再自动续期，校园身份过期时需要手动重新登录。",
+        confirmLabel="确认删除",panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
+        onDismiss={confirmForgetPassword=false},onConfirm={confirmForgetPassword=false;onForgetPassword()})
     if(confirmClear) SchoolConfirmationCard(
         title="退出学校认证？",
-        message="将清除本机保存的学校身份、CAS 单点会话 Cookie、教学云缓存与已保存密码。不会影响 Campora 独立账户。",
+        message="将清除本机保存的学校身份、登录状态与已保存密码，不影响 Campora 账户。",
         confirmLabel="退出认证",panel=panel,ink=ink,muted=muted,confirmInk=CampusDanger,
         onDismiss={confirmClear=false},onConfirm={confirmClear=false;onForget()})
 }
@@ -272,32 +277,49 @@ import cn.campora.app.school.bupt.BuptUcloudState
     title:String,message:String,confirmLabel:String,panel:Color,ink:Color,muted:Color,confirmInk:Color,
     onDismiss:()->Unit,onConfirm:()->Unit
 ) {
-    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
+    val dark=LocalCampusDark.current
     val destructive=confirmInk!=ink
-    val confirmFill=if(destructive) CampusDanger else if(dark) Color.White else Color.Black
-    val confirmText=if(destructive || !dark) Color.White else Color.Black
-    androidx.compose.ui.window.Dialog(onDismissRequest=onDismiss,
-        properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.padding(horizontal=32.dp).widthIn(max=340.dp).fillMaxWidth()
-            .campusShadow(CampusElevation.Modal,38.dp).clip(RoundedCornerShape(38.dp))
-            .background(if(dark) panel else Color.White).padding(16.dp)) {
-            Column(Modifier.padding(horizontal=8.dp,vertical=8.dp)) {
-                Text(title,color=ink,fontSize=22.sp,fontWeight=FontWeight.SemiBold)
-                Spacer(Modifier.height(14.dp))
-                Text(message,color=muted,fontSize=16.sp,lineHeight=25.sp)
-            }
-            Spacer(Modifier.height(18.dp))
-            Button(onClick=onConfirm,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(containerColor=confirmFill,contentColor=confirmText),
-                interactionSource=rememberCampusPressSource()) {
-                Text(confirmLabel,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(onClick=onDismiss,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(
-                    containerColor=if(dark) Color(0xFF424242) else Color(0xFFF2F2F2),contentColor=ink),
-                interactionSource=rememberCampusPressSource()) {
-                Text("取消",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+    val confirmFill=if(destructive) CampusDanger else CampusPalette.accent(dark)
+    val confirmText=if(destructive) Color.White else CampusPalette.onAccent(dark)
+    Dialog(
+        onDismissRequest=onDismiss,
+        properties=DialogProperties(usePlatformDefaultWidth=false)
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal=24.dp)
+                .campusShadow(CampusElevation.Modal,28.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(if(dark) panel else Color.White)
+                .then(
+                    CampusPalette.cardBorder(dark).let { stroke ->
+                        if(stroke.alpha>0f) Modifier.border(.5.dp,stroke,RoundedCornerShape(28.dp)) else Modifier
+                    }
+                )
+                .padding(22.dp),
+            verticalArrangement=Arrangement.spacedBy(14.dp)
+        ) {
+            Text(title,color=ink,fontSize=19.sp,lineHeight=25.sp,fontWeight=FontWeight.SemiBold)
+            Text(message,color=muted,fontSize=14.sp,lineHeight=21.sp)
+            Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).height(46.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(CampusPalette.control(dark))
+                        .campusClickable(role=Role.Button,onClick=onDismiss),
+                    contentAlignment=Alignment.Center
+                ) {
+                    Text("取消",fontSize=15.sp,fontWeight=FontWeight.Medium,color=ink)
+                }
+                Box(
+                    Modifier.weight(1f).height(46.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(confirmFill)
+                        .campusClickable(role=Role.Button,onClick=onConfirm),
+                    contentAlignment=Alignment.Center
+                ) {
+                    Text(confirmLabel,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=confirmText)
+                }
             }
         }
     }
