@@ -2,7 +2,7 @@
 
 GitHub Issues 与 Pull Requests（`https://github.com/ChenDNDN/Campora`）是任务状态的唯一权威来源；此页仅作轻量索引。
 
-- **当前主线基准**：`main`（Campora `1.3.10` / `versionCode = 104`），仓库定位为纯 Android 客户端开源仓库（后端与官网由独立私有仓库维护）。
+- **当前主线基准**：`main`（Campora `1.3.11` / `versionCode = 105`），仓库定位为纯 Android 客户端开源仓库（后端与官网由独立私有仓库维护）。
 - **持续关注项**：
   - iQOO 13 / OriginOS 真机验收（系统/通知图标、原子通知、Campus Motion 2.1 转场、QQ 与学校账号实机登录、1.3.9 全站弹窗与交互细节、1.3.10 分包重构后覆盖安装兼容）。
   - Room 加密本地持久化与独立同步调度规划（历史设计背景见 [archive/ARCHITECTURE_1_2.md](archive/ARCHITECTURE_1_2.md)）。

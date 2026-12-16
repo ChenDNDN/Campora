@@ -1,3 +1,9 @@
+## 1.3.11 / 105
+
+Liquid Glass 标签栏按胶囊实际覆盖范围显示经典选中态图标，外侧保留原镂空图标。经典栏和透镜共用绘图逻辑，保留文字配色和玻璃动效。实现和验收项目见 [LIQUID_GLASS.md](LIQUID_GLASS.md)。
+
+---
+
 ## 1.3.10 / 104
 
 基于 main fdec603（PR #79 仓库规范化与后端私有化拆分后）。完成 `:app` 单模块按领域分包重构：将原平铺在 `cn.campora.app` 根包下的 51 个主源码文件与 32 个单元测试文件整理至 `design`、`motion`、`navigation`、`data`、`school`、`feature.{academic,home,account,settings,scanner}`、`reminder` 11 个领域子包，并将 `AndroidManifest.xml` 声明的入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）独立保留于 `cn.campora.app` 根包以保障覆盖安装与系统广播 100% 兼容，同时清理遗留空目录 `bupt/` 与 `tust/`。无功能逻辑变更，真机覆盖安装验收待实测（未测试）。

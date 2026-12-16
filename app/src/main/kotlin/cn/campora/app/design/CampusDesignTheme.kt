@@ -97,6 +97,17 @@ internal fun glassBarColors(dark: Boolean) =
     } }
     val dark = LocalCampusDark.current
     val navigationColors = remember(dark) { glassBarColors(dark) }
+    // Render every route in the lens source. The lens decides which pixels
+    // are visible, even before a drag commits a new route.
+    val lensIcon: @Composable (GlasmioTabItem<*>, Modifier) -> Unit = { item, slot ->
+        BottomGlyph(
+            route = item.key as String,
+            selected = true,
+            color = CampusPalette.ink(dark),
+            cutout = CampusPalette.selected(CampusPalette.background(dark)),
+            modifier = slot
+        )
+    }
     // Floating Liquid Glass island with generous 24dp side breathing room and 368dp max width.
     Box(
         Modifier.fillMaxWidth()
@@ -108,7 +119,8 @@ internal fun glassBarColors(dark: Boolean) =
     ) {
         CompositionLocalProvider(
             LocalCampusHaptics provides false,
-            LocalGlassColors provides navigationColors
+            LocalGlassColors provides navigationColors,
+            LocalNavigationLensIcon provides lensIcon
         ) {
             GlasmioIconProvider(resolver = resolver) {
                 GlasmioNavigationBar(

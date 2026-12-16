@@ -1,0 +1,120 @@
+--- a/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
++++ b/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
+@@ -43,5 +43,11 @@
+ import androidx.compose.ui.draw.alpha
+ import androidx.compose.ui.draw.clip
+-import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.drawWithCache
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.RoundRect
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.drawscope.clipPath
++import androidx.compose.ui.zIndex
+ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.geometry.Rect
+@@ -122,5 +128,10 @@
+ )
+
+-internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
++internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
++
++// Campora modification to Glasmio 0.1.6: the host may replace icons in the
++// indicator source only. The original outline row still owns input and semantics.
++val LocalNavigationLensIcon =
++    staticCompositionLocalOf<(@Composable (GlasmioTabItem<*>, Modifier) -> Unit)?> { null }
+
+ /** Shared compact icon endpoint for the bottom navigation and its adjacent search control. */
+@@ -1018,7 +1029,36 @@
+         }
+
+-        if (hasSelection && !indicatorSettled && appearance.usesRefraction) {
+-            CompositionLocalProvider(
+-                LocalLiquidTabScale provides lensSourceTabContentScale,
++        val customLens = LocalNavigationLensIcon.current != null
++        val clipOnly = customLens && !appearance.usesRefraction && !compactMode
++        if (hasSelection && !indicatorSettled && (appearance.usesRefraction || clipOnly)) {
++            // Android 12 has no refractive portal. Clip the same icon row in platter
++            // coordinates. commonTransform already accounts for the overdrag offset.
++            val sourceModifier = if (!clipOnly) {
++                Modifier.alpha(0f).then(hiddenLayerBackdropModifier).then(hiddenSourceSizeModifier)
++                    .then(commonTransform)
++            } else {
++                Modifier.zIndex(1f).then(surfaceSizeModifier).then(commonTransform).drawWithCache {
++                    val capsule = Path()
++                    onDrawWithContent {
++                        val flex = selectionFeedbackEnabled.value
++                        val scale = panelPressScale.value
++                        val direction = if (isLtr) 1f else -1f
++                        val dx = paddingPx + selectionMotion.centerPx - fullWidthPx * .5f
++                        val stretch = if (flex) selectionMotion.flexOffsetPx else 0f
++                        val cx = size.width * .5f + direction * (dx * scale + stretch)
++                        val cy = size.height * .5f
++                        val rx = selectionMotion.widthPx.roundToInt() * .5f * scale *
++                            (if (flex) selectionMotion.scaleX else 1f)
++                        val ry = indicatorHeightPx.roundToInt() * .5f * scale *
++                            (if (flex) selectionMotion.scaleY else 1f)
++                        capsule.reset()
++                        capsule.addRoundRect(RoundRect(cx - rx, cy - ry, cx + rx, cy + ry,
++                            CornerRadius(minOf(rx, ry))))
++                        clipPath(capsule) { this@onDrawWithContent.drawContent() }
++                    }
++                }
++            }
++            CompositionLocalProvider(
++                LocalLiquidTabScale provides (if (clipOnly) visibleTabContentScale else lensSourceTabContentScale),
+                 LocalViewConfiguration provides navigationViewConfiguration,
+             ) {
+@@ -1026,8 +1066,5 @@
+                     modifier = Modifier
+                         .clearAndSetSemantics {}
+-                        .alpha(0f)
+-                        .then(hiddenLayerBackdropModifier)
+-                        .then(hiddenSourceSizeModifier)
+-                        .then(commonTransform)
++                        .then(sourceModifier)
+                         .graphicsLayer(pressLayerBlock)
+                         .padding(horizontal = 4.dp)
+@@ -1039,5 +1076,5 @@
+                             .weight(1f)
+                             .fillMaxHeight()
+-                            .then(lensSourceAccentModifier),
++                            .then(if (customLens) Modifier else lensSourceAccentModifier),
+                     ) {
+                         FullTabContent(
+@@ -1304,8 +1341,13 @@
+ ) {
+     val colors = LocalGlassColors.current
+-    SfIcon(
+-        symbol = item.symbol,
+-        contentDescription = item.contentDescription,
+-        tint = if (selected) selectedIconTint ?: colors.accent else colors.content,
++    val lensIcon = LocalNavigationLensIcon.current
++    if (selectedContentSource && lensIcon != null) {
++        val padding = if (labelAlpha != null) Modifier.navigationTabIconPadding(labelAlpha)
++            else Modifier.padding(top = 3.dp)
++        lensIcon(item, padding.size(ExpandedNavigationIconSize))
++    } else SfIcon(
++        symbol = item.symbol,
++        contentDescription = item.contentDescription,
++        tint = if (selected && lensIcon == null) selectedIconTint ?: colors.accent else colors.content,
+         size = ExpandedNavigationIconSize,
+         fontSize = 16.sp,
+@@ -1329,5 +1371,5 @@
+                 if (selected && (selectedColorFilter != null || rasterizeBeforeScale)) {
+                     Modifier.graphicsLayer {
+-                        colorFilter = selectedColorFilter?.value
++                        if (lensIcon == null) colorFilter = selectedColorFilter?.value
+                         if (rasterizeBeforeScale) compositingStrategy = CompositingStrategy.Offscreen
+                     }
+@@ -1339,5 +1381,9 @@
+     Text(
+         text = item.label,
+-        color = colors.content,
++        color = when {
++            !selectedContentSource || lensIcon == null -> colors.content
++            LocalGlassAppearance.current.usesRefraction -> colors.accent
++            else -> Color.Transparent
++        },
+         style = NavigationLabelStyle,
+         fontWeight = if (selectedContentSource) FontWeight.SemiBold else FontWeight.Medium,
