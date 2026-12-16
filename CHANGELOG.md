@@ -1,3 +1,13 @@
+# 1.3.10 / 104（Android 客户端单模块按领域分包重构）
+
+- **工程结构与包分层重构**：
+  - 将原平铺在 `cn.campora.app` 根包下的 51 个主源码文件与 32 个单元测试文件按职责整理至 `design`、`motion`、`navigation`、`data`、`school`、`feature.{academic,home,account,settings,scanner}`、`reminder` 11 个领域子包；
+  - 将 `AndroidManifest.xml` 直接声明的入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）独立保留于 `cn.campora.app` 根包，`AndroidManifest.xml` 保持零变更以保障覆盖安装与系统广播兼容；
+  - 清理遗留空目录 `bupt/`、`tust/`，同步更新 `README.md` 与 `docs/ARCHITECTURE.md` 中的包结构说明。
+- **验证状态**：本地已执行 `:app:testDebugUnitTest`（138 项全通过）、`:app:lintDebug` 与 `:app:assembleDebug`；iQOO 13 真机覆盖安装验收待实测（未测试）。
+
+---
+
 # 1.3.9 / 103（首页顶栏与公告动画修复、三页风格统一、高危确认弹窗统一、云端自动同步与文案柔化）
 
 - **首页顶栏标题与公告关闭动画**：

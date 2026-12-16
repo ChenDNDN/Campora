@@ -1,3 +1,9 @@
+## 1.3.10 / 104
+
+基于 main fdec603（PR #79 仓库规范化与后端私有化拆分后）。完成 `:app` 单模块按领域分包重构：将原平铺在 `cn.campora.app` 根包下的 51 个主源码文件与 32 个单元测试文件整理至 `design`、`motion`、`navigation`、`data`、`school`、`feature.{academic,home,account,settings,scanner}`、`reminder` 11 个领域子包，并将 `AndroidManifest.xml` 声明的入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）独立保留于 `cn.campora.app` 根包以保障覆盖安装与系统广播 100% 兼容，同时清理遗留空目录 `bupt/` 与 `tust/`。无功能逻辑变更，真机覆盖安装验收待实测（未测试）。
+
+---
+
 ## 1.3.9 / 103
 
 基于 main bc6f450（1.3.8 / 102）。修复首页顶栏重复内边距导致的标题截断与公告关闭跳变动画；以课程表 `44dp` 灰槽白滑块为基准统一考试、班车三页风格并消除两校区发车卡高度差；修复 `CampusActionSpinnerButton` 隐形裁切框与教务登录页底部「刷新中」残留；「账户与安全」分类标题收紧至 `6dp`、云端同步改为后台静默自动完成、登录页改为默认未勾选的 QQ 合规隐私勾选框；全站高危确认框统一升级为 `28dp` 双胶囊弹窗并补齐断开教务/删密码/撤回授权二次确认，全面柔化全站生硬技术文案。

@@ -3,11 +3,11 @@ package cn.campora.app.school.bupt
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebStorage
-import cn.campora.app.PersistedSsoCookie
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import cn.campora.app.school.*
 
 /** Bridges encrypted BUPT CAS SSO cookies (auth.bupt.edu.cn) to Android WebView CookieManager
  *  for passwordless viewing of official BUPT pages (Teaching Cloud homework & campus notices).

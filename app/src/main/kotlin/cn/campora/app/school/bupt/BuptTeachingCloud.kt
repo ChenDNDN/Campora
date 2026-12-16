@@ -1,10 +1,6 @@
 package cn.campora.app.school.bupt
 
 import cn.campora.app.BuildConfig
-import cn.campora.app.PersistedSsoCookie
-import cn.campora.app.SchoolIdentity
-import cn.campora.app.SchoolLoginException
-import cn.campora.app.SchoolSessionExpired
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cookie
@@ -19,6 +15,7 @@ import okhttp3.Response
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.util.concurrent.TimeUnit
+import cn.campora.app.school.*
 
 /**
  * Protocol reference: byrdocs/bupt-auth (MIT) & Yokumii/bupt-api-collected (Apache-2.0).

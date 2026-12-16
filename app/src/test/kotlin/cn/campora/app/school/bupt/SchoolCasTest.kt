@@ -3,6 +3,7 @@ package cn.campora.app.school.bupt
 import cn.campora.app.*
 import org.junit.Assert.*
 import org.junit.Test
+import cn.campora.app.school.*
 class SchoolCasTest {
     @Test fun readsOnlySuccessfulServerIdentity() {
         val xml="""<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationSuccess><cas:user>20260001</cas:user><cas:attributes><cas:uid>20260001</cas:uid><cas:name>测试用户</cas:name></cas:attributes></cas:authenticationSuccess></cas:serviceResponse>"""
