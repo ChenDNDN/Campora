@@ -30,11 +30,11 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")
 NOTICE_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
 DEFAULT_APP_VERSION = {
-    "latestVersionName": "1.3.5",
-    "latestVersionCode": 99,
+    "latestVersionName": "1.3.6",
+    "latestVersionCode": 100,
     "minSupportedVersionCode": 80,
     "forceUpdate": False,
-    "releaseNotes": "Campora 1.3.5：上线 Campora ID 统一账户体系（邮箱注册/登录、QQ 登录、双向绑定/解绑与首次登录引导），全站顶部/底部渐进模糊 100% 统一，并优化右侧字母索引栏与日常频道长按拖动排序。",
+    "releaseNotes": "Campora 1.3.6：经典标签栏恢复原底部渐进模糊，新增「个性化」独立设置菜单，全站小字提示统一前置圆圈感叹号，设置与学校页及子页取消退出滑动位置记忆，日常频道抽屉禁止下滑关闭并改为松手提交排序，并按课程表风格重构考试页面。",
     "downloadUrl": "https://github.com/ChenDNDN/Campora/releases/latest",
 }
 

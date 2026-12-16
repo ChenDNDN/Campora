@@ -586,7 +586,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                                             onLoadDetail={vm.loadBuptAssignmentDetail(it)},
                                             onOpenUcloudWeb=if(business.school.id=="bupt" && !archive) ({goLatest("bupt_web/ucloud")}) else null
                                         )
-                                        "exams" -> Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus)
+                                        "exams" -> AcademicExamsPage(data,mobile,vm.mobileAcademic,campus,::open)
                                         else -> Unit
                                     }
                                 }
@@ -595,7 +595,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                     }
                     campusPage("schedule/detail") { GatedBusiness(business,"schedule",archive,{goLatest(it)}) { Schedule(data,::open,{goLatest(it)}) } }
                     campusPage("grades") { GatedBusiness(business,"grades",archive,{goLatest(it)}) { Grades(data,mobile,vm.mobileAcademic,campus,::open) } }
-                    campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { Snapshot(data,"examSnapshot","exams",::open,mobile,vm.mobileAcademic,campus) } }
+                    campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { AcademicExamsPage(data,mobile,vm.mobileAcademic,campus,::open) } }
                     campusPage("assignments") {
                         GatedBusiness(business,"assignments",archive,{goLatest(it)}) {
                             Snapshot(
@@ -998,8 +998,8 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
                     add("获取时间：$fetched")
                     if(ruleCount>0) add("含 ${ruleCount} 条隐藏规则")
                 }.joinToString(" · ")
-                Text(
-                    "$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
+                CampusHintNote(
+                    text="$meta\n课程信息仅供参考，请以学校官方教务系统为准。",
                     fontSize=12.sp,
                     lineHeight=18.sp,
                     color=MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1331,9 +1331,10 @@ internal fun visibleCourses(data:JSONObject,week:Int):Pair<List<JSONObject>,Int>
         item {
             Panel {
                 Text("乘车提醒",fontWeight=FontWeight.SemiBold)
-                Text("教学用车优先，建议提前 5 分钟候车。假期内停运，法定节假日安排以学校放假通知为准。")
-                Text("离线时刻表，临时调整请以校方最新通知为准。校园服务热线 62281234。",
-                    fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                CampusHintNote("教学用车优先，建议提前 5 分钟候车。假期内停运，法定节假日安排以学校放假通知为准。",
+                    color=MaterialTheme.colorScheme.onSurface,fontSize=14.sp,lineHeight=20.sp)
+                CampusHintNote("离线时刻表，临时调整请以校方最新通知为准。校园服务热线 62281234。",
+                    color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp,lineHeight=19.sp)
                 External("https://hq.bupt.edu.cn/info/1010/1541.htm","查看后勤部原通知",open)
             }
         }

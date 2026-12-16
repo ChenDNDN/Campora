@@ -1,3 +1,10 @@
+## 1.3.6 验收
+
+- 自动化校验：新增 `AcademicExamsTest` 覆盖常见教务考试日期解析、今天/待考/待公布/已结束排序与筛选逻辑；全量单元测试、`python -m py_compile server/main.py`、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名、0 UI `drawable/`）与固定 V2+V3 签名校验通过。
+- 真机待验（未测试）：iQOO 13 从 `1.3.5` 覆盖升级至 `1.3.6`，实测经典模式底栏原底部模糊观感、全站小字提示前透明圆圈感叹号对齐效果、设置/学校及子页退出重进置顶、日常频道抽屉禁止下滑与长按拖动松手提交、「个性化」菜单拆分以及重构后的考试页面视觉与学期刷新。
+
+---
+
 ## 1.3.5 验收
 
 - 自动化校验：扩展 `CamporaCloudApiTest`（`Campora ID`、邮箱注册/登录解析、邮箱格式校验、冲突与最后一种方式解绑错误映射）与 `PersonalManagementNavigationTest`（「账户与安全」及旧 `"账户"` 栈兼容迁移）；`python -m py_compile server/main.py` 语法通过；全量单元测试、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名、0 UI `drawable/`）与固定 V2+V3 签名校验通过。

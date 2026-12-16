@@ -1,3 +1,11 @@
+# Campora 1.3.6 / 100
+
+claude/polish-1.3.6 · 基于 main 0f08ec9（1.3.5 / 99 + 服务端管理后台 #73）· 按所有者 `/grill-me` 决策直接合并、删临时分支、发布公开 GitHub Release `v1.3.6` 并交付正式签名 APK。
+
+完成经典底栏原底部渐进模糊恢复、全站小字提示统一前置透明圆圈感叹号（`CampusHintNote`）、设置/学校及全部子页取消滑动位置记忆、日常频道抽屉禁止下滑关闭与松手提交排序、「个性化」菜单拆分（位于通知下方，含外观/标签栏/应用图标），以及按课程表风格重构的 `AcademicExamsPage.kt`。真机验收待 iQOO 13 实测。
+
+---
+
 # Campora 1.3.5 / 99
 
 claude/unified-account-blur-1.3.5 · 基于 main 77d3c73（1.3.4 / 98 + 服务端/官网同步 #71）· 按所有者 `/grill-me` 决策直接合并、删临时分支、发布公开 GitHub Release `v1.3.5` 并交付正式签名 APK。

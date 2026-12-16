@@ -123,7 +123,7 @@ import cn.campora.app.school.bupt.BuptUcloudState
                 SettingsCapsuleDivider()
                 AccountValue("学号",identity?.studentId.orEmpty(),ink)
             }
-            Text("身份与会话均以本机 AndroidKeyStore 加密保存",color=muted,fontSize=13.sp,modifier=Modifier.padding(horizontal=16.dp))
+            CampusHintNote("身份与会话均以本机 AndroidKeyStore 加密保存",color=muted,modifier=Modifier.padding(horizontal=16.dp))
         }
         if(school.id=="bupt") {
             AccountCard(panel,outline) {
@@ -175,8 +175,8 @@ import cn.campora.app.school.bupt.BuptUcloudState
                     Text("保存统一认证密码",Modifier.weight(1f),fontSize=16.sp,color=ink)
                     CampusToggle(savedPassword)
                 }
-                Text("可选。开启后仅在本机加密保存，用于 CAS 或教学云会话过期时自动续期。",
-                    color=muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(horizontal=16.dp))
+                CampusHintNote("可选。开启后仅在本机加密保存，用于 CAS 或教学云会话过期时自动续期。",
+                    color=muted,modifier=Modifier.padding(horizontal=16.dp))
             }
         }
         AccountActionButton("退出认证",!busy,destructive=true) { confirmClear=true }

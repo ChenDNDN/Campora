@@ -66,7 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
         if(!state.connected || state.account!=account) {
             SchoolCredentialField(password,{password=it},"教务密码",true,ready,fill,outline,ink,muted,connect)
             AcademicToggle("保存教务密码",rememberPassword,ready,panel,outline,ink) { rememberPassword=it }
-            Text("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",fontSize=13.sp,color=muted)
+            CampusHintNote("可选。启用后仅在本机加密保存，用于会话失效时自动重新登录。",color=muted,modifier=Modifier.padding(horizontal=8.dp))
             CampusActionSpinnerButton(
                 idleLabel="连接移动教务",
                 busyLabel="连接中",

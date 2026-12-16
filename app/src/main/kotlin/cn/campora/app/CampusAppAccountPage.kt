@@ -366,12 +366,11 @@ import kotlinx.coroutines.launch
                 onAuthenticated = onAuthenticated
             )
 
-            Text(
+            CampusHintNote(
                 "Campora 账户与学校统一身份认证相互独立，跳过登录不影响本地课表与校园服务。",
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
                 color = muted,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 12.dp)
             )
         }
@@ -652,10 +651,8 @@ import kotlinx.coroutines.launch
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
-        Text(
+        CampusHintNote(
             "应用账户与学校统一身份认证相互独立；绑定邮箱与 QQ 后可用任意方式登录同一 Campora ID，解绑时至少保留一种登录方式。",
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
             color = muted,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
