@@ -1,6 +1,6 @@
 package cn.campora.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,10 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -58,7 +55,7 @@ internal fun Modifier.settingsRowHeight(large: Boolean = false): Modifier =
 internal val SchoolAuthButtonTextSize = 17.sp
 internal fun Modifier.schoolAuthButtonSize(): Modifier = fillMaxWidth().settingsRowHeight()
 
-/** Unified small hint note with a crisp transparent-background outlined exclamation circle matching the hint text style. */
+/** The shared info glyph follows the first line, including when a note wraps. */
 @Composable internal fun CampusHintNote(
     text: String,
     modifier: Modifier = Modifier,
@@ -75,30 +72,13 @@ internal fun Modifier.schoolAuthButtonSize(): Modifier = fillMaxWidth().settings
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Canvas(Modifier.padding(top = topOffset).size(iconSize)) {
-            val stroke = 1.1.dp.toPx()
-            val radius = (size.minDimension - stroke) / 2f
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            drawCircle(
-                color = color,
-                radius = radius,
-                center = Offset(cx, cy),
-                style = Stroke(width = stroke)
-            )
-            // Exclamation stem
-            drawLine(
-                color = color,
-                start = Offset(cx, size.height * .27f),
-                end = Offset(cx, size.height * .57f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
-            // Exclamation dot
-            drawCircle(
-                color = color,
-                radius = stroke * .65f,
-                center = Offset(cx, size.height * .73f)
+        // The 24-unit glyph has a 20-unit circle. Keep its visible diameter aligned with the text.
+        Box(Modifier.padding(top = topOffset).size(iconSize), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = SettingsGlyphs.info,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.requiredSize(iconSize * 1.2f)
             )
         }
         Text(

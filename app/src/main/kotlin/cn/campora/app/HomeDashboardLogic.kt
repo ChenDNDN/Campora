@@ -24,6 +24,15 @@ internal object HomeDashboardLogic {
     }
     fun minutesUntil(lesson:HomeLesson,now:ZonedDateTime):Long =
         ((Duration.between(now.toLocalDateTime(),lesson.date.atTime(lesson.start)).seconds.coerceAtLeast(0L)+59L)/60L)
+    fun countdown(minutes:Long):String {
+        val hours=minutes/60
+        val rest=minutes%60
+        return when {
+            hours==0L -> "${rest} 分钟"
+            rest==0L -> "${hours} 小时"
+            else -> "${hours} 小时 ${rest} 分钟"
+        }
+    }
     fun examDate(value:String):LocalDate?=runCatching { LocalDate.parse(value.trim().take(10)) }.getOrNull()
     fun greeting(hour:Int)=when(hour) { in 5..10->"上午好";in 11..13->"中午好";in 14..17->"下午好";else->"晚上好" }
 }
