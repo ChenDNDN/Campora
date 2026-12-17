@@ -1,7 +1,6 @@
 package cn.campora.app.feature.home
 
-import cn.campora.app.Page
-import cn.campora.app.visibleCourses
+import cn.campora.app.feature.academic.visibleCourses
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility

@@ -1,3 +1,13 @@
+## 1.3.14 / 108
+
+基于 main `2a2aab2`（`refactor/split-large-files-and-r8`）。完成 `#7` 大文件按领域拆分与 `#8` 全量 R8 优化混淆及 `mapping.txt` CI 归档：
+
+- **文件拆分重构（#7）**：保持单 `:app` 模块及根包 `cn.campora.app` 入口组件不变，拆出 `feature/home/CampusPagePrimitives.kt`、`feature/home/CampusHubPages.kt`、`feature/academic/AcademicPages.kt`、`data/CampusBackupRepository.kt`、`data/QqSessionStore.kt`、`feature/account/CampusAccountDialogs.kt` 6 个职责文件并清理冗余导入；`MainActivity.kt` 降至 760 行、`Data.kt` 降至 480 行、`QqAccountRepository.kt` 降至 1084 行、`CampusAppAccountPage.kt` 降至 869 行（`NativeSettings.kt` 维持 1092 行）。
+- **全量 R8 与映射归档（#8）**：`app/proguard-rules.pro` 移除 `-dontobfuscate`、`-dontoptimize` 与 `cn.campora.app.**` 全量保留，增加 `-renamesourcefileattribute SourceFile`、`-keepattributes SourceFile,LineNumberTable,...` 与 `com.tencent.tauth.IUiListener` 精准规则；`.github/workflows/build-apk.yml` 在 `main` 签名构建后上传 `Campora-mapping-<version>` Artifact（`if-no-files-found: error`），公开 Release 附件维持纯净。
+- **自动化验证**：本地完成 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 157 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）、`:app:scanRuntimeLicenses`、`:app:assembleDebug`、`:app:assembleRelease`（无签名全量 R8 包 15,558,427 bytes / 14.84 MB，较 `1.3.13` 缩减 30.6%；生成 63.43 MB `mapping.txt`，0 条缺失规则）与 Debug/Release SFCompose 校验；iQOO 13 真机覆盖安装、QQ 回调及全量 R8 实机交互尚未实测（未验证）。
+
+---
+
 ## 1.3.13 / 107
 
 基于 main 518dbda（`fix/account-backup-reminder-legal-sync`）。完成静态审阅高/中优先级与性能问题修复及法务文档在线同步：

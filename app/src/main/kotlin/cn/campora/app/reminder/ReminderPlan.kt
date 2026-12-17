@@ -1,6 +1,6 @@
 package cn.campora.app.reminder
 
-import cn.campora.app.visibleCourses
+import cn.campora.app.feature.academic.visibleCourses
 
 import cn.campora.app.school.bupt.busTrips
 import org.json.JSONArray

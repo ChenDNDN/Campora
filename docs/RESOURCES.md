@@ -102,4 +102,4 @@ app/src/main/assets/
 
 - **UI 控件图标采用非 Drawable `<glyph>` XML**：30 个自研控件图标留在 `APK/res/`（`xml/` 类型），可查看 XML 不可预览图像，APK `res/` 共 42 个文件（12 个系统/校徽/FileProvider 文件 + 30 个 `xml/ui_ic_*`）。
 - **AAPT2 路径缩短 + 资源名折叠混淆**：保留 AGP 默认路径缩短（维持 `.xml`/`.png` 扩展名确保系统解码），并在签名流水线中执行 `aapt2 optimize --collapse-resource-names --deduplicate-entry-values` 与 `zipalign -P 16 -f 4`，将 `resources.arsc` 资源名全部折叠为 `0_resource_name_obfuscated`。
-- **无混淆仅裁剪 R8 资源瘦身**：通过 `app/proguard-rules.pro` 与 `res/system/raw/system_keep.xml` 保留 `@xml/ui_ic_*` 并剔除 55+ 个第三方无用依赖资源。
+- **全量 R8 优化混淆与资源瘦身**：自 `1.3.14` 起在 `app/proguard-rules.pro` 启用完整 R8 优化与混淆（仅精准保留 Manifest 入口、Glasmio Native 与 QQ Open SDK 接口，CI 归档 `mapping.txt`），并通过 `res/system/raw/system_keep.xml` 保留 `@xml/ui_ic_*` 及剔除 55+ 个第三方无用依赖资源。
