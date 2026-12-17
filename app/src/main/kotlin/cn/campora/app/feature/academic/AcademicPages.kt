@@ -507,13 +507,26 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
     }
 }
 
-@Composable internal fun Rooms(data: JSONObject, campus: String, open: (String) -> Unit) {
+@Composable internal fun Rooms(
+    data: JSONObject,
+    campus: String,
+    open: (String) -> Unit,
+    mobile: MobileAcademicState? = null,
+    repo: MobileAcademicRepository? = null
+) {
     val s = data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == campus }
+    val online = mobile != null && repo != null && mobile.connected && mobile.account != null
     var query by rememberSaveable { mutableStateOf("") }
     val periods = s?.optJSONArray("periods").objects()
     Page {
         item {
             Heading("空闲教室", campusName(campus))
+            if (online) {
+                AcademicRefreshStatus(mobile, MobileQuery.ROOMS) { repo.query(MobileQuery.ROOMS, "", campus) }
+                if (MobileQuery.ROOMS in mobile.failedQueries && mobile.status.isNotBlank() && mobile.status != "刷新中") {
+                    Text(mobile.status, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             CacheNotice(s, "rooms", open)
             s?.let {

@@ -1,3 +1,13 @@
+## 1.3.15 / 109
+
+基于 main `b73dec9`（`fix/bupt-shahe-rooms-campus-id`）。修复北邮沙河校区空闲教室查询失败问题并补齐页面刷新体验：
+
+- **沙河空闲教室接口修正**：`MobileAcademic.kt` 抽出 `mobileCampusId()`，将沙河校区 `todayClassrooms` 请求参数从 `"02"` 修正为实测有效的 `"04"`（西土城维持 `"01"`）。
+- **错误透传与页面刷新**：`MobileAcademicRepository.kt` 保留安全的解析/接口失败文案不再一律吞为网络错误；`AcademicPages.kt` 的 `Rooms()` 补齐 `AcademicRefreshStatus` 刷新栏与失败提示。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 158 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机沙河空闲教室实测与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.14 / 108
 
 基于 main `2a2aab2`（`refactor/split-large-files-and-r8`）。完成 `#7` 大文件按领域拆分与 `#8` 全量 R8 优化混淆及 `mapping.txt` CI 归档：

@@ -554,7 +554,7 @@ class MainActivity : ComponentActivity() {
                                 GatedBusiness(business,dailyRoute,archive,{goLatest(it)}) {
                                     when(dailyRoute) {
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
-                                        "rooms" -> Rooms(data,campus,::open)
+                                        "rooms" -> Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.mobileAcademic)
                                         "bus" -> Bus(reference,campus,::open)
                                         "assignments" -> Snapshot(
                                             data,"assignmentSnapshot","assignments",::open,
@@ -599,7 +599,7 @@ class MainActivity : ComponentActivity() {
                             BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,::open) { nav.popBackStack() }
                         }
                     }
-                    campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open) } }
+                    campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.mobileAcademic) } }
                     campusPage("map") { GatedBusiness(business,"map",archive,{goLatest(it)}) { CampusMap(reference,campus) } }
                     campusPage("bus") { GatedBusiness(business,"bus",archive,{goLatest(it)}) { Bus(reference,campus,::open) } }
                     campusPage("services") { MorePage(business,archive,hasArchive,{ goLatest(it) }) }

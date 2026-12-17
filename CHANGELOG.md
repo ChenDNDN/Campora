@@ -1,3 +1,16 @@
+# 1.3.15 / 109（修复北邮沙河空闲教室 campusId、补齐空闲教室页刷新栏与错误透传）
+
+- **沙河校区空闲教室修复（`MobileAcademic.kt`）**：
+  - 经实机抓包与移动教务接口实测核验，`todayClassrooms` 接口中沙河校区实际 `campusId` 为 `"04"`（原代码误传 `"02"` 会触发学校服务端返回 `error!服务器内部错误~`）。新增 `mobileCampusId(campus)`，将 `xitucheng` 映射为 `"01"`、将 `shahe` 映射为 `"04"`。
+- **空闲教室页刷新交互与错误透传（`AcademicPages.kt` / `MobileAcademicRepository.kt`）**：
+  - `Rooms()` 接入 `AcademicRefreshStatus` 刷新栏与单独失败提示（与成绩/考试页一致），无需再退回「教务查询」设置页刷新；
+  - `MobileAcademicRepository` 新增 `mobileErrorStatus(error)`，对解析异常或学校服务端明确错误提示不再统一覆盖为「请检查网络或登录状态」。
+- **测试与验证**：
+  - `MobileAcademicModelsTest` 新增 `mobileCampusId` 映射、真实沙河教室响应解析及异常载荷边界单测；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 158 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13（Android 16 / OriginOS）真机沙河空闲教室查询与覆盖安装待 CI 签名版发布后验收（未验证）。
+
+---
+
 # 1.3.14 / 108（大文件按领域职责拆分与全量 R8 混淆优化）
 
 - **工程结构按领域拆分（#7）**：
