@@ -1,3 +1,15 @@
+# 1.3.18 / 112（修复常规公告下线再上线后无法再次显示问题）
+
+- **常规公告关闭状态与再上线联动修复（`CamporaCloudApi.kt` & `Campora-Cloud`）**：
+  - 客户端 `CamporaCloudNotice` 新增复合关闭键 `dismissKey`（`"$id:$publishedAtSec"`），本地持久化不再只锁死静态 `id`（同时兼容 `CamporaCloudMetaState` 直接按原始 `id` 构造的过滤语义）；
+  - `CamporaCloudRepository.refreshNoticesIfStale()` 在拉取成功后自动调用 `reconcileDismissed()` 清理已下线或已删除公告的过期关闭记录（含本地存储读取先后竞态保护）；
+  - 服务端 `Campora-Cloud`（`38354a3`）在 `/v1/admin/notices/{id}/toggle` 从下线恢复为上线（`0 -> 1`）及编辑恢复上线时同步更新 `published_at`，确保即使用户未在公告下线期间打开 App，重新上线后也能立即恢复显示。
+- **测试与验证**：
+  - `CamporaCloudApiTest` 新增 `dismissedNoticeReappearsAfterOfflineOrRepublishWithNewPublishedAt`；`Campora-Cloud` 新增 `test_notice_reactivation_updates_published_at`（`pytest -v server/tests/test_api.py` 11 passed）；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 162 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13（Android 16 / OriginOS）真机常规公告关闭与控制台下线再上线联动恢复显示待 CI 签名版发布后验收（未验证）。
+
+---
+
 # 1.3.17 / 111（重构认证按钮绝对居中、推倒重设计置顶公告样式与首页公告展开顶部锁定）
 
 - **认证与全宽主按钮绝对居中（`SettingsCapsule.kt` / `SchoolLoginPanel.kt` / `NativeSettings.kt` / `MobileAcademicPage.kt` / `CampusHome.kt`）**：

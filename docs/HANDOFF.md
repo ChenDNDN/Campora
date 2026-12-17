@@ -1,3 +1,14 @@
+# Campora 1.3.18 / 112
+
+`fix/notice-reonline-visibility` 基于 `1cb18b2`（`main` / `1.3.17`）。修复常规公告关闭后，控制台下线再上线无法再次显示的问题：
+
+- **客户端修改**：`CamporaCloudApi.kt` 新增 `CamporaCloudNotice.dismissKey`（`"$id:$publishedAtSec"`）与 `reconcileDismissed()`，在拉取在线公告成功后自动清理已下线或 `publishedAtSec` 已更新的关闭记录。
+- **服务端联动（`Campora-Cloud` `38354a3`）**：已推送 `main`，`/v1/admin/notices/{id}/toggle` 及 `/v1/admin/notices` 将下线公告重新激活上线时同步更新 `published_at`。ECS 需执行 `ssh root@你的服务器IP "bash /srv/campora/repo/server/deploy.sh"` 上线。
+- **本地验证（已通过）**：`Campora-Cloud` `pytest -v server/tests/test_api.py`（11 passed）；客户端通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 162 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机常规公告关闭后控制台下线再上线恢复展示及 `1.3.18` 覆盖安装均**未验证**，待 CI 签名版发布后验收。
+
+---
+
 # Campora 1.3.17 / 111
 
 `fix/auth-button-pinned-notice-scroll` 基于 `7b91d87`（`main` / `1.3.16`）。完成 3 项界面与交互精准优化：

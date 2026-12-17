@@ -122,9 +122,77 @@ class CamporaCloudApiTest {
         val normal = CamporaCloudNotice(id = "norm-1", title = "普通公告", content = "正文", pinned = false)
         val state = CamporaCloudMetaState(
             notices = listOf(pinned, normal),
-            dismissedNoticeIds = setOf("pin-1", "norm-1")
+            dismissedNoticeIds = setOf(pinned.dismissKey, normal.dismissKey)
         )
         assertEquals(listOf("pin-1"), state.visibleNotices.map { it.id })
+    }
+
+    @Test
+    fun dismissedNoticeReappearsAfterOfflineOrRepublishWithNewPublishedAt(): Unit = runBlocking {
+        var nowMs = 1_000L
+        var batches = listOf(
+            CamporaCloudNotice(id = "norm-1", title = "提示", content = "V1", pinned = false, publishedAtSec = 100L)
+        )
+        val gateway = object : CamporaCloudGateway {
+            private fun unused(): Nothing = error("unused")
+            override suspend fun registerWithEmail(email: String, password: String, nickname: String) = unused()
+            override suspend fun loginWithEmail(identifier: String, password: String) = unused()
+            override suspend fun syncQqLogin(accessToken: String) = unused()
+            override suspend fun bindEmail(token: String, email: String, password: String) = unused()
+            override suspend fun bindQq(token: String, accessToken: String) = unused()
+            override suspend fun unbindEmail(token: String) = unused()
+            override suspend fun unbindQq(token: String) = unused()
+            override suspend fun updateNickname(token: String, nickname: String) = unused()
+            override suspend fun uploadAvatar(token: String, imageBase64: String) = unused()
+            override suspend fun deleteAvatar(token: String) = unused()
+            override suspend fun restoreQqAvatar(token: String) = unused()
+            override suspend fun changePassword(token: String, currentPassword: String, newPassword: String) = unused()
+            override suspend fun fetchSessions(token: String) = unused()
+            override suspend fun revokeOtherSessions(token: String) = unused()
+            override suspend fun fetchMe(token: String) = unused()
+            override suspend fun logoutCloud(token: String) = false
+            override suspend fun deleteCloudAccount(token: String) = unused()
+            override suspend fun fetchAppVersion() = Result.failure<CamporaAppVersionInfo>(IllegalStateException("skip"))
+            override suspend fun fetchNotices(): Result<List<CamporaCloudNotice>> = Result.success(batches)
+        }
+        val repo = CamporaCloudRepository(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            client = gateway,
+            clockMs = { nowMs }
+        )
+
+        // 1. Dismiss initial notice -> hidden while same publishedAtSec stays online
+        repo.refreshNoticesIfStale(minIntervalMs = 0L)
+        repo.dismissNotice("norm-1")
+        assertTrue(repo.state.value.visibleNotices.isEmpty())
+
+        // 2. Same publishedAtSec stays hidden on next refresh
+        nowMs += 35_000L
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertTrue(repo.state.value.visibleNotices.isEmpty())
+
+        // 3. Admin toggles offline -> online (server bumps publishedAtSec to 200) -> visible again even without intermediate fetch
+        nowMs += 35_000L
+        batches = listOf(
+            CamporaCloudNotice(id = "norm-1", title = "提示", content = "V1", pinned = false, publishedAtSec = 200L)
+        )
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertEquals(listOf("norm-1"), repo.state.value.visibleNotices.map { it.id })
+
+        // 4. Dismissed again, then fetched while offline -> stale dismiss key pruned -> re-enabled -> visible again
+        repo.dismissNotice("norm-1")
+        assertTrue(repo.state.value.visibleNotices.isEmpty())
+        nowMs += 35_000L
+        batches = emptyList()
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertTrue(repo.state.value.dismissedNoticeIds.isEmpty())
+
+        nowMs += 35_000L
+        batches = listOf(
+            CamporaCloudNotice(id = "norm-1", title = "提示", content = "V1", pinned = false, publishedAtSec = 200L)
+        )
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertEquals(listOf("norm-1"), repo.state.value.visibleNotices.map { it.id })
     }
 
     @Test
