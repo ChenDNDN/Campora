@@ -1,3 +1,9 @@
+# Campora 1.3.12 / 106
+
+`fix/glass-tab-labels` 基于 `fdb7b7a`。Liquid Glass 标签栏胶囊内的文字与实心图标共用前景色，浅色模式为 `#1C1C1E`，深色模式为 `#F5F5F7`。胶囊外保留原有文字和镂空图标配色。自动检查见 [Actions](https://github.com/ChenDNDN/Campora/actions/workflows/build-apk.yml)，尚未真机验证。
+
+---
+
 # Campora 1.3.11 / 105
 
 `feat/glass-tab-icons` 基于 `5904dbf`。Liquid Glass 标签栏按胶囊实际覆盖范围显示经典选中态图标，外侧保留原镂空图标。经典栏和透镜共用绘图逻辑，保留文字配色和玻璃动效。详见 [图标实现与真机检查](LIQUID_GLASS.md)。单元测试、Lint 和构建状态以 [GitHub Actions](https://github.com/ChenDNDN/Campora/actions/workflows/build-apk.yml) 对应提交为准。尚未真机测试。

@@ -59,7 +59,7 @@ internal object CampusPalette {
     /** Ultra-crisp inset row divider matching Apple HIG / ChatGPT. */
     fun divider(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.09f) else Color.Black.copy(alpha=.07f)
 
-    // Only the bottom glass lens uses vivid system blue. Daily tabs and classic navigation stay neutral.
+    // Shared blue for links and actions. The glass tab lens uses the classic foreground.
     fun glassNavigationAccent(dark:Boolean):Color =
         if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
 

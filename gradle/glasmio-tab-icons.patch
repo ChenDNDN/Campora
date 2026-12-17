@@ -1,6 +1,6 @@
 --- a/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
 +++ b/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
-@@ -43,5 +43,11 @@
+@@ -43,5 +43,12 @@
  import androidx.compose.ui.draw.alpha
  import androidx.compose.ui.draw.clip
 -import androidx.compose.ui.draw.drawWithContent
@@ -8,12 +8,13 @@
 +import androidx.compose.ui.draw.drawWithCache
 +import androidx.compose.ui.geometry.CornerRadius
 +import androidx.compose.ui.geometry.RoundRect
++import androidx.compose.ui.graphics.ClipOp
 +import androidx.compose.ui.graphics.Path
 +import androidx.compose.ui.graphics.drawscope.clipPath
 +import androidx.compose.ui.zIndex
  import androidx.compose.ui.geometry.Offset
  import androidx.compose.ui.geometry.Rect
-@@ -122,5 +128,10 @@
+@@ -122,5 +129,10 @@
  )
 
 -internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
@@ -25,47 +26,64 @@
 +    staticCompositionLocalOf<(@Composable (GlasmioTabItem<*>, Modifier) -> Unit)?> { null }
 
  /** Shared compact icon endpoint for the bottom navigation and its adjacent search control. */
-@@ -1018,7 +1029,36 @@
+@@ -917,4 +929,32 @@
+         }
+
++        val customLens = LocalNavigationLensIcon.current != null
++        val clipOnly = hasSelection && customLens && !appearance.usesRefraction && !compactMode
++        // Android 12: complementary clips keep each label single-drawn as the lens moves.
++        // Both rows are already in platter coordinates after commonTransform.
++        fun Modifier.clipFallbackTabs(operation: ClipOp): Modifier {
++            if (!clipOnly) return this
++            return drawWithCache {
++                val capsule = Path()
++                onDrawWithContent {
++                    val flex = selectionFeedbackEnabled.value
++                    val scale = panelPressScale.value
++                    val direction = if (isLtr) 1f else -1f
++                    val dx = paddingPx + selectionMotion.centerPx - fullWidthPx * .5f
++                    val stretch = if (flex) selectionMotion.flexOffsetPx else 0f
++                    val cx = size.width * .5f + direction * (dx * scale + stretch)
++                    val cy = size.height * .5f
++                    val rx = selectionMotion.widthPx.roundToInt() * .5f * scale *
++                        (if (flex) selectionMotion.scaleX else 1f)
++                    val ry = indicatorHeightPx.roundToInt() * .5f * scale *
++                        (if (flex) selectionMotion.scaleY else 1f)
++                    capsule.reset()
++                    capsule.addRoundRect(RoundRect(cx - rx, cy - ry, cx + rx, cy + ry,
++                        CornerRadius(minOf(rx, ry))))
++                    clipPath(capsule, operation) { this@onDrawWithContent.drawContent() }
++                }
++            }
++        }
++
+         // The platter's outermost-layer puff carries both ordinary content and the lens.
+         // The lifted source retains its additional per-item 1.16 transform.
+@@ -949,4 +989,5 @@
+                     .then(surfaceSizeModifier)
+                     .then(commonTransform)
++                    .clipFallbackTabs(ClipOp.Difference)
+                     .then(if (compactMode) Modifier.clearAndSetSemantics {} else Modifier)
+                     .padding(horizontal = 4.dp)
+@@ -1018,7 +1059,14 @@
          }
 
 -        if (hasSelection && !indicatorSettled && appearance.usesRefraction) {
 -            CompositionLocalProvider(
 -                LocalLiquidTabScale provides lensSourceTabContentScale,
-+        val customLens = LocalNavigationLensIcon.current != null
-+        val clipOnly = customLens && !appearance.usesRefraction && !compactMode
 +        if (hasSelection && !indicatorSettled && (appearance.usesRefraction || clipOnly)) {
-+            // Android 12 has no refractive portal. Clip the same icon row in platter
-+            // coordinates. commonTransform already accounts for the overdrag offset.
 +            val sourceModifier = if (!clipOnly) {
 +                Modifier.alpha(0f).then(hiddenLayerBackdropModifier).then(hiddenSourceSizeModifier)
 +                    .then(commonTransform)
 +            } else {
-+                Modifier.zIndex(1f).then(surfaceSizeModifier).then(commonTransform).drawWithCache {
-+                    val capsule = Path()
-+                    onDrawWithContent {
-+                        val flex = selectionFeedbackEnabled.value
-+                        val scale = panelPressScale.value
-+                        val direction = if (isLtr) 1f else -1f
-+                        val dx = paddingPx + selectionMotion.centerPx - fullWidthPx * .5f
-+                        val stretch = if (flex) selectionMotion.flexOffsetPx else 0f
-+                        val cx = size.width * .5f + direction * (dx * scale + stretch)
-+                        val cy = size.height * .5f
-+                        val rx = selectionMotion.widthPx.roundToInt() * .5f * scale *
-+                            (if (flex) selectionMotion.scaleX else 1f)
-+                        val ry = indicatorHeightPx.roundToInt() * .5f * scale *
-+                            (if (flex) selectionMotion.scaleY else 1f)
-+                        capsule.reset()
-+                        capsule.addRoundRect(RoundRect(cx - rx, cy - ry, cx + rx, cy + ry,
-+                            CornerRadius(minOf(rx, ry))))
-+                        clipPath(capsule) { this@onDrawWithContent.drawContent() }
-+                    }
-+                }
++                Modifier.zIndex(1f).then(surfaceSizeModifier).then(commonTransform)
++                    .clipFallbackTabs(ClipOp.Intersect)
 +            }
 +            CompositionLocalProvider(
 +                LocalLiquidTabScale provides (if (clipOnly) visibleTabContentScale else lensSourceTabContentScale),
                  LocalViewConfiguration provides navigationViewConfiguration,
              ) {
-@@ -1026,8 +1066,5 @@
+@@ -1026,8 +1074,5 @@
                      modifier = Modifier
                          .clearAndSetSemantics {}
 -                        .alpha(0f)
@@ -75,14 +93,14 @@
 +                        .then(sourceModifier)
                          .graphicsLayer(pressLayerBlock)
                          .padding(horizontal = 4.dp)
-@@ -1039,5 +1076,5 @@
+@@ -1039,5 +1084,5 @@
                              .weight(1f)
                              .fillMaxHeight()
 -                            .then(lensSourceAccentModifier),
 +                            .then(if (customLens) Modifier else lensSourceAccentModifier),
                      ) {
                          FullTabContent(
-@@ -1304,8 +1341,13 @@
+@@ -1304,8 +1349,13 @@
  ) {
      val colors = LocalGlassColors.current
 -    SfIcon(
@@ -100,21 +118,30 @@
 +        tint = if (selected && lensIcon == null) selectedIconTint ?: colors.accent else colors.content,
          size = ExpandedNavigationIconSize,
          fontSize = 16.sp,
-@@ -1329,5 +1371,5 @@
+@@ -1329,5 +1379,5 @@
                  if (selected && (selectedColorFilter != null || rasterizeBeforeScale)) {
                      Modifier.graphicsLayer {
 -                        colorFilter = selectedColorFilter?.value
 +                        if (lensIcon == null) colorFilter = selectedColorFilter?.value
                          if (rasterizeBeforeScale) compositingStrategy = CompositingStrategy.Offscreen
                      }
-@@ -1339,5 +1381,9 @@
+@@ -1339,7 +1389,8 @@
      Text(
          text = item.label,
 -        color = colors.content,
-+        color = when {
-+            !selectedContentSource || lensIcon == null -> colors.content
-+            LocalGlassAppearance.current.usesRefraction -> colors.accent
-+            else -> Color.Transparent
-+        },
-         style = NavigationLabelStyle,
-         fontWeight = if (selectedContentSource) FontWeight.SemiBold else FontWeight.Medium,
+-        style = NavigationLabelStyle,
+-        fontWeight = if (selectedContentSource) FontWeight.SemiBold else FontWeight.Medium,
++        color = if (selectedContentSource && lensIcon != null) colors.accent else colors.content,
++        style = NavigationLabelStyle,
++        fontWeight = if (selectedContentSource && (lensIcon == null || LocalGlassAppearance.current.usesRefraction))
++            FontWeight.SemiBold else FontWeight.Medium,
+         maxLines = 1,
+         overflow = TextOverflow.Ellipsis,
+@@ -1360,5 +1411,6 @@
+                             alpha = labelAlpha().coerceIn(0f, 1f)
+                         }
+-                        if (selected) {
++                        // Custom labels take their tint from the current layer, never the route.
++                        if (selected && lensIcon == null) {
+                             selectedColorFilter?.let { colorFilter = it.value }
+                         }
