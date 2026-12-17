@@ -1,5 +1,9 @@
 package cn.campora.app.data
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -121,5 +125,69 @@ class CamporaCloudApiTest {
             dismissedNoticeIds = setOf("pin-1", "norm-1")
         )
         assertEquals(listOf("pin-1"), state.visibleNotices.map { it.id })
+    }
+
+    @Test
+    fun refreshNoticesIfStaleRespectsCooldownAndProtectsPinnedNotices(): Unit = runBlocking {
+        var nowMs = 1_000L
+        var fetchCalls = 0
+        var batches = listOf(
+            CamporaCloudNotice(id = "pin-1", title = "置顶", content = "内容", pinned = true),
+            CamporaCloudNotice(id = "norm-1", title = "普通", content = "内容", pinned = false)
+        )
+        val gateway = object : CamporaCloudGateway {
+            private fun unused(): Nothing = error("unused in notices test")
+            override suspend fun registerWithEmail(email: String, password: String, nickname: String) = unused()
+            override suspend fun loginWithEmail(identifier: String, password: String) = unused()
+            override suspend fun syncQqLogin(accessToken: String) = unused()
+            override suspend fun bindEmail(token: String, email: String, password: String) = unused()
+            override suspend fun bindQq(token: String, accessToken: String) = unused()
+            override suspend fun unbindEmail(token: String) = unused()
+            override suspend fun unbindQq(token: String) = unused()
+            override suspend fun updateNickname(token: String, nickname: String) = unused()
+            override suspend fun uploadAvatar(token: String, imageBase64: String) = unused()
+            override suspend fun deleteAvatar(token: String) = unused()
+            override suspend fun restoreQqAvatar(token: String) = unused()
+            override suspend fun changePassword(token: String, currentPassword: String, newPassword: String) = unused()
+            override suspend fun fetchSessions(token: String) = unused()
+            override suspend fun revokeOtherSessions(token: String) = unused()
+            override suspend fun fetchMe(token: String) = unused()
+            override suspend fun logoutCloud(token: String) = false
+            override suspend fun deleteCloudAccount(token: String) = unused()
+            override suspend fun fetchAppVersion() = Result.failure<CamporaAppVersionInfo>(IllegalStateException("skip"))
+            override suspend fun fetchNotices(): Result<List<CamporaCloudNotice>> {
+                fetchCalls += 1
+                return Result.success(batches)
+            }
+        }
+        val repo = CamporaCloudRepository(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            client = gateway,
+            clockMs = { nowMs }
+        )
+
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertEquals(1, fetchCalls)
+        assertEquals(listOf("pin-1", "norm-1"), repo.state.value.visibleNotices.map { it.id })
+
+        // Calling again within cooldown does not re-fetch
+        nowMs += 10_000L
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertEquals(1, fetchCalls)
+
+        // Dismissing pinned is ignored; normal is hidden
+        repo.dismissNotice("pin-1")
+        repo.dismissNotice("norm-1")
+        assertEquals(listOf("pin-1"), repo.state.value.visibleNotices.map { it.id })
+
+        // Advancing past cooldown triggers refresh
+        nowMs += 25_000L
+        batches = listOf(
+            CamporaCloudNotice(id = "pin-1", title = "置顶", content = "内容", pinned = true),
+            CamporaCloudNotice(id = "norm-2", title = "新公告", content = "内容", pinned = false)
+        )
+        repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
+        assertEquals(2, fetchCalls)
+        assertEquals(listOf("pin-1", "norm-2"), repo.state.value.visibleNotices.map { it.id })
     }
 }

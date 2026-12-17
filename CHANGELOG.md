@@ -1,3 +1,21 @@
+# 1.3.17 / 111（重构认证按钮绝对居中、推倒重设计置顶公告样式与首页公告展开顶部锁定）
+
+- **认证与全宽主按钮绝对居中（`SettingsCapsule.kt` / `SchoolLoginPanel.kt` / `NativeSettings.kt` / `MobileAcademicPage.kt` / `CampusHome.kt`）**：
+  - 新增 `CampusCenteredButtonText` 与 `SchoolAuthButtonContentPadding`（移除 Material3 按钮默认上下 `8.dp` 挤压，显式设置 `lineHeight = fontSize`、`PlatformTextStyle(includeFontPadding = false)` 与 `LineHeightStyle(Center, Trim.Both)`）；
+  - 重构 `CampusActionSpinnerButton`：去掉原 `AnimatedContent` 固定 `Modifier.height(26.dp)` 约束，外层改用 `Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp))` 并在全部 3 个状态（常规 / 认证中 / 成功对勾）内部各以居中容器约束对齐，同步校准「选择学校」「前往统一身份认证」「获取验证码」「刷新全部」「去认证」等全宽按钮。
+- **置顶公告卡片推倒重设计（`CampusHome.kt`）**：
+  - 彻底去除此前「左侧粗竖条 + 圆形字母徽标」的堆叠结构；
+  - 置顶公告（不可关闭）采用编辑部提示卡美学：顶部轻量胶囊眉栏（自绘矢量图钉图标 `NoticePinGlyph` + 语义级别标签 + 右侧发布日期），卡片在标准底色上叠加极克制的语义柔光渐变与 `0.75.dp` 细亮边，更大字阶（`16.5.sp` 标题 / `14.sp` 正文）突出重要层级；
+  - 普通公告（可关闭）保持纯净卡片 + 语义小圆点 + 右上角轻巧关闭按钮，视觉主次清晰。
+- **刷新公告自动下推与顶部锁定（`CampusHome.kt` / `CampusPagePrimitives.kt` / `CamporaCloudApi.kt` / `MainActivity.kt`）**：
+  - `CamporaCloudRepository` 新增节流刷新 `refreshNoticesIfStale(minIntervalMs = 30_000L)`，首页进入与 `ON_RESUME` 返回前台时按 30 秒冷却静默刷新公告；
+  - `Page` 支持可选 `state` 与 `verticalSpacing`，`CampusHome` 在 `LazyColumn` 第 0 项永久锚定 `home-cloud-notices` 槽位（空列表时高度和间距均为 0），公告到达或变化时通过 `AnimatedVisibility(expandVertically)` + 全局 `animateItem()` 平滑将现有首页卡片整体下推；若用户当前停留在首页顶部附近，则自动锁定 `scrollToItem(0, 0)`，确保刷新完成后仍停在最上方（若已下滑阅读则不强行打断）。
+- **测试与验证**：
+  - `CamporaCloudApiTest` 新增 `refreshNoticesIfStaleRespectsCooldownAndProtectsPinnedNotices`；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 161 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13（Android 16 / OriginOS）真机按钮文字居中、置顶公告新样式、公告展开下推置顶效果及覆盖安装待 CI 签名版发布后验收（未验证）。
+
+---
+
 # 1.3.16 / 110（修复认证按钮动画、法务版本号同步、班车页面闪失、登录单屏精简与置顶公告控制）
 
 - **认证按钮动画与对齐修复（`SchoolLoginPanel.kt`）**：

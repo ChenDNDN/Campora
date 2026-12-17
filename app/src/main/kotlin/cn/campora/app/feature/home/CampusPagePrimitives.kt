@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -52,13 +54,20 @@ internal val LocalArchiveExit = staticCompositionLocalOf<() -> Unit> { {} }
 internal fun campusName(value: String) = if (value == "xitucheng") "西土城路校区" else "沙河校区"
 internal fun today(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
 
-@Composable internal fun Page(content: LazyListScope.() -> Unit) {
+@Composable internal fun Page(
+    state: LazyListState = rememberCampusListState(),
+    verticalSpacing: Dp = 12.dp,
+    content: LazyListScope.() -> Unit
+) {
     val archive = LocalArchiveViewing.current
     val exit = LocalArchiveExit.current
-    val state = rememberCampusListState()
     val padding = PaddingValues(start = 20.dp, end = 20.dp, top = LocalPageTop.current, bottom = LocalPageBottom.current)
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (archive) item(key = "archive-scope-notice") { Panel { Line("离线备份", "未验证所属账号 · 退出查看", { exit() }) } }
+    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(verticalSpacing)) {
+        if (archive) item(key = "archive-scope-notice") {
+            Box(Modifier.padding(bottom = if (verticalSpacing == 0.dp) 12.dp else 0.dp)) {
+                Panel { Line("离线备份", "未验证所属账号 · 退出查看", { exit() }) }
+            }
+        }
         content()
     }
 }

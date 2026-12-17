@@ -1,3 +1,14 @@
+## 1.3.17 / 111
+
+基于 main `7b91d87`（`fix/auth-button-pinned-notice-scroll`）。修复认证按钮文字不居中、推倒重设计置顶公告样式，并实现首页刷新公告自动下推与顶部锁定：
+
+- **按钮文字居中重构**：`SettingsCapsule.kt` 抽出 `CampusCenteredButtonText`（去字体上下留白、居中行高与无上下挤占内边距）；`SchoolLoginPanel.kt`、`NativeSettings.kt`、`MobileAcademicPage.kt` 与 `CampusHome.kt` 全宽认证/操作按钮统一水平与垂直绝对居中。
+- **置顶公告与普通公告视觉分层**：`CampusHome.kt` 去掉左竖条与圆圈字母徽标；置顶公告改用「矢量图钉眉标 + 日期 + 克制语义柔光渐变 + 细亮边」卡片且无关闭按钮，普通公告保留纯净白/深灰卡与右上角关闭。
+- **首页公告下推与顶部锁定**：`CamporaCloudApi.kt` 增加 30 秒节流 `refreshNoticesIfStale()`，`MainActivity.kt` / `CampusHome.kt` 在进入首页与恢复前台时静默刷新；`Page` + `CampusHome` 永久锚定顶部公告槽位，在用户处于顶部附近时展开公告下推现有卡片并锁定在 `(0, 0)`。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 161 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13 真机表现与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.16 / 110
 
 基于 main `5129d3c`（`fix/ui-login-legal-bus-notices`）。修复认证按钮动画、法务版本号同步、班车偶发空白、登录页单屏排版与置顶公告控制：

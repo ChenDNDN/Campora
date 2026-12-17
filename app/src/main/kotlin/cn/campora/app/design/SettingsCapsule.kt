@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,6 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -54,7 +60,33 @@ internal fun Modifier.settingsRowHeight(large: Boolean = false): Modifier =
     heightIn(min = SettingsCapsule.rowHeight(large))
 
 internal val SchoolAuthButtonTextSize = 17.sp
+internal val SchoolAuthButtonContentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
 internal fun Modifier.schoolAuthButtonSize(): Modifier = fillMaxWidth().settingsRowHeight()
+
+@Composable internal fun CampusCenteredButtonText(
+    text: String,
+    fontSize: TextUnit = SchoolAuthButtonTextSize,
+    fontWeight: FontWeight = FontWeight.Medium,
+    color: Color = Color.Unspecified
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = fontSize,
+        fontWeight = fontWeight,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = LocalTextStyle.current.copy(
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Center,
+                trim = LineHeightStyle.Trim.Both
+            )
+        )
+    )
+}
 
 /** The shared info glyph follows the first line, including when a note wraps. */
 @Composable internal fun CampusHintNote(
