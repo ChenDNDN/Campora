@@ -1,3 +1,14 @@
+# 1.3.20 / 114（同步仓库更名为 `ChenDNDN/Campora-Android`）
+
+- **仓库地址与客户端内置链接同步（`CamporaCloudApi.kt` / `CampusFixedHeader.kt` / `NativeSettings.kt` / `assets/legal/*.html` / `README.md` / `docs/TASKS.md`）**：
+  - 将反馈问题、帮助中心、备用 Release 下载链接、离线法务页仓库与 Issues 链接统一迁移至 `https://github.com/ChenDNDN/Campora-Android`；
+  - 同步更新 `CamporaCloudApiTest.kt` 校验默认兜底下载链接与本地 Git 远端地址，历史版本条目保留原始记录；
+  - 关联私有后端与官网仓库 `Campora-Cloud` 同步更新默认 `GITHUB_REPO`、`DEFAULT_APP_VERSION.downloadUrl` 及官网页面链接。
+- **测试与验证**：
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机覆盖安装与外链跳转待 CI 发布包验收（未验证）。
+
+---
+
 # 1.3.19 / 113（学期下拉选择器、空闲教室优化重构与教学云作业 Cookie 重设计）
 
 - **点选式下拉学期选择器（`AcademicPages.kt` / `AcademicExamsPage.kt`）**：

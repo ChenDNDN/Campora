@@ -212,10 +212,10 @@ internal object CampusHeaderGeometry {
             } else if(settingsEligible && settings!=null) {
                 CampusOverflowMenu(settings.menu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("报告应用问题","帮助中心","使用条款","隐私政策","开源许可"))) {
                     FloatingMenuRow("报告应用问题",SettingsGlyphs.report,ink,first=true) {
-                        settings.menu.select { settings.open("https://github.com/ChenDNDN/Campora/issues") }
+                        settings.menu.select { settings.open("https://github.com/ChenDNDN/Campora-Android/issues") }
                     }
                     FloatingMenuRow("帮助中心",SettingsGlyphs.help,ink) {
-                        settings.menu.select { settings.open("https://github.com/ChenDNDN/Campora/blob/main/README.md") }
+                        settings.menu.select { settings.open("https://github.com/ChenDNDN/Campora-Android/blob/main/README.md") }
                     }
                     FloatingMenuRow("使用条款",SettingsGlyphs.terms,ink) { settings.menu.select { settings.openSection("使用条款") } }
                     FloatingMenuRow("隐私政策",SettingsGlyphs.shield,ink) { settings.menu.select { settings.openSection("隐私政策") } }

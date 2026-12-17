@@ -200,7 +200,7 @@ internal object CamporaCloudCodec {
         val force = json.optBoolean("forceUpdate", false)
         val notes = json.optString("releaseNotes").trim().take(1000)
         val url = safeHttpsUrl(json.optString("downloadUrl"))
-            ?: "https://github.com/ChenDNDN/Campora/releases/latest"
+            ?: "https://github.com/ChenDNDN/Campora-Android/releases/latest"
         require(latestName.isNotBlank() && latestCode > 0)
         return CamporaAppVersionInfo(
             latestVersionName = latestName,

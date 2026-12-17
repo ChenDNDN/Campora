@@ -48,7 +48,7 @@ class CamporaCloudApiTest {
         """.trimIndent()
         val info = CamporaCloudCodec.parseAppVersion(raw)
         assertEquals("1.4.0", info.latestVersionName)
-        assertEquals("https://github.com/ChenDNDN/Campora/releases/latest", info.downloadUrl)
+        assertEquals("https://github.com/ChenDNDN/Campora-Android/releases/latest", info.downloadUrl)
         assertTrue(info.hasUpdate(97))
         assertFalse(info.hasUpdate(98))
         assertTrue(info.requiresForceUpdate(94))

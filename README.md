@@ -85,8 +85,8 @@ Campora/
 ### 克隆与编译
 
 ```bash
-git clone --recursive https://github.com/ChenDNDN/Campora.git
-cd Campora
+git clone --recursive https://github.com/ChenDNDN/Campora-Android.git
+cd Campora-Android
 
 # 如已普通克隆，请先拉取固定版本的 Glasmio 子模块
 git submodule update --init --recursive

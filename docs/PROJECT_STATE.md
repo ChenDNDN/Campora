@@ -1,3 +1,13 @@
+## 1.3.20 / 114
+
+基于 main `87151a4`（`chore/rename-repo-campora-android`）。将仓库更名为 `ChenDNDN/Campora-Android` 后的全部活跃地址与外链同步更新：
+
+- **客户端与文档更新**：`CamporaCloudApi.kt`（及 `CamporaCloudApiTest.kt`）、`CampusFixedHeader.kt`、`NativeSettings.kt`、离线 `assets/legal/*.html`、`README.md` 与 `docs/TASKS.md` 统一更新为 `https://github.com/ChenDNDN/Campora-Android`，本地 `origin` 同步切换至新仓库 URL；版本号按 `AGENTS.md` 递进至 `1.3.20 / 114`。
+- **关联仓库（`Campora-Cloud`）**：同步更新 `server/main.py`（`GITHUB_REPO` 与 `DEFAULT_APP_VERSION.downloadUrl`）、`server/tests/test_api.py` 及官网 `website/*.html`。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机外链与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.19 / 113
 
 基于 main `66617b4`（分支 `feat/simple-term-picker`）。完成点选式下拉学期选择器、空闲教室查询优化及空教室页面样式重构，以及参考 `5upernova-heng/ucloud_plus` 的教学云作业同步、页面重设计与旧入口/冗余代码清理：
