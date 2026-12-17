@@ -1,3 +1,23 @@
+# 1.3.13 / 107（账户并发安全与状态机、备份实时导出、提醒解耦、教学云互斥刷新与法务在线同步）
+
+- **账户并发安全、会话状态机与加密 I/O（#1、#5、#6）**：
+  - `CamporaCloudClient` 抽出 `CamporaCloudGateway` 接口并改为可取消请求与显式 `CancellationException` 传播；
+  - `QqAccountRepository` 抽出 `QqSessionPersistence` 并将 `QqSessionStore`（`SharedPreferences.commit()` + `AndroidKeyStore` AES-GCM）全量迁移至 `Dispatchers.IO + Mutex`，引入序列化写队列、全面管理请求协程并在 `logout()`/`deleteCloudAccount()` 统一取消，配合 `sessionGeneration` 与身份校验彻底杜绝退出或切号后延迟请求恢复旧账户、存储失败时误报成功等问题；
+  - 在 `QqAccountState` 引入 `CloudSessionsState` 五态模型（`Idle` / `Loading` / `Loaded` / `Failed` / `SessionExpired`），更新 `CampusAppAccountPage.kt` 明确区分加载失败与「仅当前设备」且未知数量禁用「退出其他设备」。
+- **本机备份导出重构（#2）**：
+  - 新增 `CampusBackupBuilder` 与 `BackupCodec.encodeValidated`（并为 `MobileAcademicModels` 补齐 `source` 字段），支持基于当前学校与学号作用域导出实时及缓存业务数据（课表、成绩、考试、空教室、教学云作业），自动生成合规脱敏 `accountLabel` 与规范 `source`、递归清除 `mobileLive` 与敏感凭据字段、空数据拒绝导出并准确提示，同时确保跨校/跨账户严格隔离。
+- **提醒来源解耦（#3）**：
+  - 抽出 `ReminderSyncPolicy` 与 `ReminderSyncSpec`，解除教学云作业与校车提醒对移动教务连接状态（`mobile.connected`）的耦合；断开移动教务仅清除失效的课程/考试提醒而不影响有效的作业与班车提醒；完善通知去重键（含作业 ID）及已提交作业过滤，切换学校或退出认证完整清理旧作用域提醒。
+- **教学云会话并发刷新与同步（#4）**：
+  - `SchoolIdentityStore` 增加内部同步锁，`BuptUcloudRepository` 抽出 `UcloudApiGateway` / `BuptUcloudCacheStore` 与独立 `TeachingSessionCoordinator`（`Mutex` 防重入刷新、`schoolGeneration` 与学号校验、服务器拒绝时强制绕过本地未过期时间窗口并在彻底失效时清理旧会话），统一同步更新 `CampusViewModel` 与 `BuptUcloudRepository` 会话状态，串行化 `clear()` 与 `bind()` 缓存读写。
+- **法务文档缓存优先与在线同步**：
+  - 同步更新 `app/src/main/assets/legal/{privacy,terms,licenses}.html` 兜底版本，升级 `LegalWebPage.kt` 支持 `<span class="eyebrow">`、`<code>` 与页脚应用内跳转链接（`/privacy`、`/terms`、`/licenses`），冷开优先展示本机缓存或内置兜底文本并在后台静默通过 HTTPS 从 `https://campora.cn` 校验与更新缓存。
+- **自动化测试与构建校验**：
+  - 新增 5 组真实行为单元测试（覆盖退出延迟返回、账户切换、撤回授权、实时数据导出与损坏/空备份、作业提醒独立调度、教学云互斥并发与 401/拒绝恢复、活跃设备失败/重试、持久化失败、切校隔离、法务在线解析与异常兜底）；
+  - 本地通过 `:app:testDebugUnitTest`（44 组 / 157 项全部通过）、`:app:lintDebug`、`:app:scanRuntimeLicenses`、`:app:assembleDebug`、`assembleRelease`（无签名 R8 包）及 Debug/Release APK SFCompose 资源校验；iQOO 13 真机覆盖安装与功能实测待验证（未测试）。
+
+---
+
 # 1.3.12 / 106
 
 - Liquid Glass 标签栏胶囊内的文字与实心图标共用前景色，浅色模式为 `#1C1C1E`，深色模式为 `#F5F5F7`。胶囊外保留原有文字和镂空图标配色。

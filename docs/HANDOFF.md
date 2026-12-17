@@ -1,3 +1,15 @@
+# Campora 1.3.13 / 107
+
+`fix/account-backup-reminder-legal-sync` 基于 `518dbda`（`main` / `1.3.12`）。已完成账户并发与设备状态机修复（#1、#5、#6）、本机备份实时导出与学校/账号隔离（#2）、教学云会话互斥同步（#4）、作业/班车提醒来源解耦（#3）及原生法务阅读器缓存优先与在线静默同步，并补充 5 组行为单元测试。
+
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 157 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`、`:app:scanRuntimeLicenses`、`:app:assembleDebug`、`assembleRelease`（无签名 R8 构建，用于编译校验）及 `scripts/verify_sfcompose_assets.py`（Debug 96.2 MB、Release 22.4 MB，均 120 规范符号 / 141 别名 / 125 载荷）。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机覆盖安装升级、真实 QQ 登录与弱网退出/切号、真实学校 CAS/移动教务/教学云同步、系统级通知弹窗、以及无网/有网切换下法务文档后台拉取展示均**未验证**，需待 CI 合并签名版并在真机验收。
+- **架构与构建评估结论（未直接改动代码，待所有者确认）**：
+  - **#7 工程结构评估**：当前核心文件行数：`MainActivity.kt`（1767）、`QqAccountRepository.kt`（1383）、`CampusAppAccountPage.kt`（1315）、`NativeSettings.kt`（1092）、`Data.kt`（841）。建议继续保持单 `:app` 模块，在后续专注重构 PR 中将 `QqSessionStore`/`QqSession`、备份编解码、`MainActivity.kt` 中的业务页面按现有领域子包拆出，避免混入功能修复 PR。
+  - **#8 R8 混淆与优化评估**：`app/proguard-rules.pro` 仍维持 `-dontobfuscate`、`-dontoptimize` 与 `-keep class cn.campora.app.** { *; }` / `com.tencent.**`。应用层未引入 Retrofit/Gson/Moshi 反射序列化（仅使用 `org.json` / `OkHttp` / `Jsoup`），具备移除全量保留规则与启用完整 R8 的可行性；但实施前必须先核实 `third_party/glasmio` 及反射调用处、补全针对性 Keep 规则，并在 CI 中妥善归档 `mapping.txt`（含 `-keepattributes SourceFile,LineNumberTable`）。
+
+---
+
 # Campora 1.3.12 / 106
 
 `fix/glass-tab-labels` 基于 `fdb7b7a`。Liquid Glass 标签栏胶囊内的文字与实心图标共用前景色，浅色模式为 `#1C1C1E`，深色模式为 `#F5F5F7`。胶囊外保留原有文字和镂空图标配色。自动检查见 [Actions](https://github.com/ChenDNDN/Campora/actions/workflows/build-apk.yml)，尚未真机验证。

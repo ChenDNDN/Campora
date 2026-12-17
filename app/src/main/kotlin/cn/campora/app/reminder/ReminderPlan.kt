@@ -51,6 +51,14 @@ internal data class CourseCard(val event:ReminderEvent,val phase:CoursePhase) {
     fun progress(now:Long)=((now-event.start)*100/(event.end-event.start).coerceAtLeast(1)).toInt().coerceIn(0,100)
 }
 
+internal data class ReminderSyncSpec(
+    val keepScheduleWhileBusy: Boolean = false,
+    val scheduleAvailable: Boolean = false,
+    val examsAvailable: Boolean = false,
+    val homeworkAvailable: Boolean = false,
+    val busCampus: String = ""
+)
+
 internal object ReminderPlan {
     private fun epoch(day:LocalDate,time:LocalTime)=day.atTime(time).atZone(reminderZone).toInstant().toEpochMilli()
     private val dateTime=Regex("""(\d{4})[-年/.](\d{1,2})[-月/.](\d{1,2})日?[ T]+(\d{1,2}):(\d{2})""")
@@ -83,8 +91,36 @@ internal object ReminderPlan {
                 if(!exam && !AcademicLogic.assignmentMatches(row.text("status"),"pending")) return@mapNotNull null
                 val time=parseDateTime(row.text(if(exam) "time" else "due")) ?: return@mapNotNull null
                 val title=row.text(if(exam) "name" else "title")
-                ReminderEvent(kind,title,row.text(if(exam) "place" else "course"),time,time).takeIf { title.isNotBlank() }
+                val id=row.text("id")
+                ReminderEvent(kind,title,row.text(if(exam) "place" else "course"),time,time,id)
+                    .takeIf { title.isNotBlank() }
             }
+    }
+
+    fun planEvents(
+        opt: ReminderOptions,
+        scope: String,
+        spec: ReminderSyncSpec,
+        data: JSONObject,
+        old: List<ReminderEvent>,
+        now: Long
+    ): List<ReminderEvent> {
+        if (!opt.enabled) return emptyList()
+        return buildList {
+            if (scope.isNotEmpty()) {
+                if (opt.before || opt.live) {
+                    if (spec.scheduleAvailable && data.has("academicSchedule")) addAll(lessons(data))
+                    else if (spec.keepScheduleWhileBusy) addAll(old.filter { it.kind == ReminderKind.COURSE })
+                }
+                if (opt.exams) {
+                    if (spec.examsAvailable && data.has("examSnapshot")) addAll(deadlines(data, ReminderKind.EXAM))
+                    else if (spec.keepScheduleWhileBusy) addAll(old.filter { it.kind == ReminderKind.EXAM })
+                }
+                if (opt.homework) {
+                    if (spec.homeworkAvailable && data.has("assignmentSnapshot")) addAll(deadlines(data, ReminderKind.HOMEWORK))
+                }
+            }
+        }.filter { retain(it, now, opt) }.distinct().sortedBy { it.start }
     }
     fun buses(reference:JSONObject,campus:String,day:LocalDate):List<ReminderEvent> {
         val rows=reference.optJSONObject("busSchedule")?.optJSONArray(campus) ?: return emptyList()

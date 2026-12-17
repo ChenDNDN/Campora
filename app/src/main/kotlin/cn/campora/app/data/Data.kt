@@ -98,6 +98,227 @@ object BackupCodec {
     }
     fun encode(data: JSONObject): ByteArray = JSONObject().put("app","cn.campora.app").put("schemaVersion",1)
         .put("version",BuildConfig.VERSION_NAME).put("exportedAt",OffsetDateTime.now().toString()).put("data",data).toString(2).toByteArray(Charsets.UTF_8)
+
+    fun encodeValidated(data: JSONObject): ByteArray {
+        require(CampusBackupBuilder.hasExportableContent(data)) { "当前没有可导出的有效数据，请先同步课表、成绩、考试、作业或导入备份" }
+        val bytes = encode(data)
+        require(bytes.size <= LIMIT) { "备份超过 2 MB" }
+        decode(bytes)
+        return bytes
+    }
+}
+
+/** Builds strictly school/account-isolated, credential-free backup JSON from live or offline sources. */
+internal object CampusBackupBuilder {
+    private val defaultZone = java.time.ZoneId.of("Asia/Shanghai")
+    private val labelPattern = Regex("\\*{4}[A-Za-z0-9]{0,4}")
+    private val blockedExactKeys = setOf(
+        "mobilelive", "password", "pwd", "savedpassword", "token",
+        "accesstoken", "refreshtoken", "cloudtoken", "ssocookies",
+        "cookie", "cookies", "authorization", "secret", "privatekey",
+        "secretkey", "sessionkey", "aeskey"
+    )
+    private val listKeys = listOf("tasks", "materials", "reservations", "posts", "favorites")
+    private val academicSnapshotKeys = listOf("academicSchedule", "examSnapshot", "gradeSnapshot", "assignmentSnapshot")
+
+    fun maskedAccountLabel(studentId: String): String {
+        val suffix = studentId.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }.takeLast(4)
+        return "****$suffix"
+    }
+
+    private fun isBlockedKey(key: String): Boolean {
+        val lower = key.trim().lowercase(java.util.Locale.ROOT)
+        return lower in blockedExactKeys ||
+            lower.contains("password") ||
+            lower.contains("secret") ||
+            lower.contains("cookie") ||
+            lower.contains("token") ||
+            lower.contains("privatekey")
+    }
+
+    private fun sanitizeObject(src: JSONObject): JSONObject {
+        val out = JSONObject()
+        val keys = src.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (isBlockedKey(k)) continue
+            out.put(k, sanitizeAny(src.opt(k)))
+        }
+        return out
+    }
+
+    private fun sanitizeArray(src: JSONArray): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until src.length()) {
+            out.put(sanitizeAny(src.opt(i)))
+        }
+        return out
+    }
+
+    private fun sanitizeAny(value: Any?): Any? = when (value) {
+        is JSONObject -> sanitizeObject(value)
+        is JSONArray -> sanitizeArray(value)
+        else -> value
+    }
+
+    private fun validFetchedAt(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isNotEmpty() && runCatching { OffsetDateTime.parse(trimmed) }.isSuccess) {
+            return trimmed
+        }
+        return OffsetDateTime.now(defaultZone).toString()
+    }
+
+    private fun resolveAccountLabel(rawLabel: String, studentId: String): String {
+        if (studentId.isNotBlank()) return maskedAccountLabel(studentId)
+        val trimmed = rawLabel.trim()
+        return if (trimmed.matches(labelPattern)) trimmed else "****"
+    }
+
+    private fun normalizeAcademicSchedule(raw: JSONObject): JSONObject? {
+        val clean = sanitizeObject(raw)
+        if (clean.optJSONArray("courses")?.length() ?: 0 == 0 &&
+            clean.text("termStart").isBlank()
+        ) {
+            return null
+        }
+        clean.put("source", "bupt-undergraduate")
+        clean.put("schemaVersion", 1)
+        return clean
+    }
+
+    private fun normalizeLabeledSnapshot(
+        key: String,
+        kind: String,
+        expectedSource: String,
+        arrayField: String,
+        raw: JSONObject,
+        studentId: String
+    ): JSONObject? {
+        val clean = sanitizeObject(raw)
+        clean.put("kind", kind)
+        clean.put("source", expectedSource)
+        clean.put("accountLabel", resolveAccountLabel(clean.text("accountLabel"), studentId))
+        clean.put("fetchedAt", validFetchedAt(clean.text("fetchedAt")))
+        if (clean.optJSONArray(arrayField) == null) {
+            clean.put(arrayField, JSONArray())
+        }
+        val arr = clean.optJSONArray(arrayField)
+        if (arr == null || arr.length() == 0) return null
+        if (key == "gradeSnapshot") {
+            val hasItems = arr.objects().any { (it.optJSONArray("items")?.length() ?: 0) > 0 }
+            if (!hasItems) return null
+        }
+        return clean
+    }
+
+    private fun normalizeClassrooms(raw: JSONArray): JSONArray? {
+        val valid = JSONArray()
+        for (i in 0 until raw.length()) {
+            if (valid.length() >= 2) break
+            val item = raw.optJSONObject(i) ?: continue
+            val clean = sanitizeObject(item)
+            val campus = clean.text("campus")
+            if (campus !in setOf("shahe", "xitucheng")) continue
+            if (runCatching { LocalDate.parse(clean.text("date")) }.isFailure) continue
+            val periods = clean.optJSONArray("periods") ?: continue
+            if (periods.length() == 0) continue
+            clean.put("kind", "rooms")
+            clean.put("source", "bupt-mobile-classrooms")
+            valid.put(clean)
+        }
+        return valid.takeIf { it.length() > 0 }
+    }
+
+    private fun storedBackupBelongsToScope(
+        stored: JSONObject,
+        identity: SchoolIdentity?,
+        archive: Boolean
+    ): Boolean {
+        if (identity == null) return true
+        val expectedLabel = maskedAccountLabel(identity.studentId)
+        val labels = listOf("examSnapshot", "gradeSnapshot", "assignmentSnapshot")
+            .mapNotNull { stored.optJSONObject(it)?.text("accountLabel")?.takeIf(String::isNotBlank) }
+        if (labels.any { it != expectedLabel }) return false
+        if (labels.isNotEmpty()) return true
+        return archive
+    }
+
+    fun hasExportableContent(data: JSONObject): Boolean {
+        if ((data.optJSONObject("academicSchedule")?.optJSONArray("courses")?.length() ?: 0) > 0) return true
+        if ((data.optJSONObject("examSnapshot")?.optJSONArray("items")?.length() ?: 0) > 0) return true
+        if (data.optJSONObject("gradeSnapshot")?.optJSONArray("terms")?.objects()
+                ?.any { (it.optJSONArray("items")?.length() ?: 0) > 0 } == true
+        ) return true
+        if ((data.optJSONObject("assignmentSnapshot")?.optJSONArray("items")?.length() ?: 0) > 0) return true
+        if ((data.optJSONArray("classroomSnapshots")?.length() ?: 0) > 0) return true
+        return listKeys.any { (data.optJSONArray(it)?.length() ?: 0) > 0 }
+    }
+
+    fun build(
+        context: CampusBusinessContext,
+        storedBackup: JSONObject,
+        archive: Boolean
+    ): JSONObject {
+        val out = JSONObject()
+        val supportsBuptAcademic = context.ready && context.provider.supportsMobileAcademic && context.school.id == "bupt"
+        val buptIdentity = context.identity?.takeIf { supportsBuptAcademic && it.schoolId == "bupt" }
+        val studentId = buptIdentity?.studentId.orEmpty()
+
+        val liveData = if (supportsBuptAcademic && !archive) {
+            val base = CampusBusinessPolicy.data(context, JSONObject(), archive = false)
+            if (buptIdentity != null && context.mobile.account == buptIdentity.studentId && context.mobile.connected) {
+                val roomList = listOfNotNull(
+                    context.mobile.rooms[context.campus],
+                    context.mobile.rooms["shahe"].takeIf { context.campus != "shahe" },
+                    context.mobile.rooms["xitucheng"].takeIf { context.campus != "xitucheng" }
+                ).take(2)
+                if (roomList.isNotEmpty()) base.put("classroomSnapshots", JSONArray(roomList))
+            }
+            base
+        } else {
+            JSONObject()
+        }
+
+        val allowStoredAcademic = supportsBuptAcademic && storedBackupBelongsToScope(storedBackup, buptIdentity, archive)
+
+        fun pickObject(key: String): JSONObject? {
+            val liveObj = liveData.optJSONObject(key)
+            if (liveObj != null) return liveObj
+            return if (allowStoredAcademic) storedBackup.optJSONObject(key) else null
+        }
+
+        pickObject("academicSchedule")?.let(::normalizeAcademicSchedule)?.let {
+            out.put("academicSchedule", it)
+            if (allowStoredAcademic && !liveData.has("academicSchedule")) {
+                storedBackup.optJSONArray("academicDeletions")?.takeIf { arr -> arr.length() > 0 }?.let { del ->
+                    out.put("academicDeletions", sanitizeArray(del))
+                }
+            }
+        }
+        pickObject("examSnapshot")?.let {
+            normalizeLabeledSnapshot("examSnapshot", "exams", "bupt-mobile-exams", "items", it, studentId)
+        }?.let { out.put("examSnapshot", it) }
+        pickObject("gradeSnapshot")?.let {
+            normalizeLabeledSnapshot("gradeSnapshot", "grades", "bupt-mobile-grades", "terms", it, studentId)
+        }?.let { out.put("gradeSnapshot", it) }
+        pickObject("assignmentSnapshot")?.let {
+            normalizeLabeledSnapshot("assignmentSnapshot", "assignments", "bupt-ucloud", "items", it, studentId)
+        }?.let { out.put("assignmentSnapshot", it) }
+
+        val rawRooms = liveData.optJSONArray("classroomSnapshots")
+            ?: if (allowStoredAcademic) storedBackup.optJSONArray("classroomSnapshots") else null
+        rawRooms?.let(::normalizeClassrooms)?.let { out.put("classroomSnapshots", it) }
+
+        if (storedBackupBelongsToScope(storedBackup, context.identity, archive)) {
+            listKeys.forEach { key ->
+                storedBackup.optJSONArray(key)?.takeIf { it.length() > 0 }?.let { arr ->
+                    out.put(key, sanitizeArray(arr))
+                }
+            }
+        }
+        return out
+    }
 }
 
 class CampusRepository(private val context: Context) {
@@ -153,8 +374,8 @@ class CampusRepository(private val context: Context) {
         val stream = file.startWrite(); try { stream.write(bytes); file.finishWrite(stream) } catch(e:Exception) { file.failWrite(stream); throw e }
         _data.value = JSONObject(value.toString())
     } }
-    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) { mutex.withLock {
-        val bytes = BackupCodec.encode(_data.value); require(bytes.size <= LIMIT)
+    suspend fun export(uri: Uri, value: JSONObject = _data.value) = withContext(Dispatchers.IO) { mutex.withLock {
+        val bytes = BackupCodec.encodeValidated(value)
         context.contentResolver.openOutputStream(uri,"wt")?.use { it.write(bytes) } ?: error("无法写入文件")
     } }
 }
@@ -176,7 +397,6 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolStatus=MutableStateFlow("")
     internal val schoolStatus=_schoolStatus.asStateFlow()
     private var schoolGeneration=0
-    private var teachingSession:TeachingSession?=null
     private val _schoolSsoCookies=MutableStateFlow<List<PersistedSsoCookie>>(emptyList())
     internal val schoolSsoCookies=_schoolSsoCookies.asStateFlow()
     private val _schoolSavedPassword=MutableStateFlow(false)
@@ -186,6 +406,33 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _schoolSessionState=MutableStateFlow("未认证")
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
+    private val teachingCoordinator:TeachingSessionCoordinator=TeachingSessionCoordinator(
+        configured={ TeachingCloud.configured },
+        currentIdentity={ _schoolIdentity.value },
+        currentGeneration={ schoolGeneration },
+        currentSsoCookies={ _schoolSsoCookies.value },
+        refreshWithSession={ existing -> TeachingCloud.refresh(existing) },
+        mintFromCookies={ cookies ->
+            schoolFlow.mintFromSavedCookies(cookies)?.let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
+        },
+        readSavedPassword={ studentId -> withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",studentId) } },
+        loginWithPassword={ studentId,pwd ->
+            schoolFlow.prepare()
+            schoolFlow.login(studentId,pwd).let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
+        },
+        persistSession={ identity,session,cookies ->
+            withContext(Dispatchers.IO) { schoolStore.save(identity,session,cookies) }
+        },
+        onSessionUpdated={ updated,newCookies,label ->
+            if(newCookies!=null) {
+                _schoolSsoCookies.value=newCookies
+                BuptWebSessionBridge.syncCookies(newCookies)
+            }
+            updated?.let { _schoolIdentity.value=it.identity }
+            buptUcloud.updateSession(updated)
+            label?.let { _schoolSessionState.value=it }
+        }
+    )
     private val tustFlow=TustLogin(app)
     private val _tustSms=MutableStateFlow(false)
     internal val tustSms=_tustSms.asStateFlow()
@@ -219,7 +466,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolSsoCookies.value=cookies
                 _schoolSavedPassword.value=hasPwd
                 mobileAcademic.bind(id)
-                teachingSession=session
+                teachingCoordinator.setSession(session)
                 if(id?.schoolId=="bupt" && cookies.isNotEmpty()) {
                     BuptWebSessionBridge.syncCookies(cookies)
                 }
@@ -232,7 +479,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 if(id?.schoolId=="bupt") {
                     buptUcloud.bind(id,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
                 }
-                if(teachingSession!=null) refreshSchoolSession()
+                if(teachingCoordinator.currentSession!=null) refreshSchoolSession()
             }
             schoolContextReady.value=true
         }
@@ -245,7 +492,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
         _schoolBusy.value=true
         _schoolStatus.value=""
-        ++schoolGeneration
+        val gen=++schoolGeneration
         viewModelScope.launch {
             try {
                 schoolFlow.prepare()
@@ -253,6 +500,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 val identity=outcome.identity
                 val session=outcome.session
                 val ssoCookies=outcome.ssoCookies
+                if(gen!=schoolGeneration) return@launch
                 try {
                     withContext(Dispatchers.IO) {
                         schoolStore.save(identity,session,ssoCookies)
@@ -262,13 +510,15 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 }
                 catch(e:kotlinx.coroutines.CancellationException) { throw e }
                 catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
-                teachingSession=session
+                if(gen!=schoolGeneration) return@launch
+                teachingCoordinator.setSession(session)
                 _schoolSsoCookies.value=ssoCookies
                 _schoolSavedPassword.value=rememberPassword
                 if(ssoCookies.isNotEmpty()) BuptWebSessionBridge.syncCookies(ssoCookies)
                 // Only acknowledge success after the school response and encrypted save.
                 _schoolLoginSucceeded.value=true
                 kotlinx.coroutines.delay(650)
+                if(gen!=schoolGeneration) return@launch
                 _schoolIdentity.value=identity
                 mobileAcademic.bind(identity)
                 buptUcloud.bind(identity,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
@@ -297,7 +547,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     schoolStore.save(outcome.identity,outcome.session,outcome.ssoCookies)
                     schoolStore.saveAuthPassword("bupt",outcome.identity.studentId,password)
                 }
-                teachingSession=outcome.session
+                teachingCoordinator.setSession(outcome.session)
                 _schoolSsoCookies.value=outcome.ssoCookies
                 _schoolSavedPassword.value=true
                 if(outcome.ssoCookies.isNotEmpty()) BuptWebSessionBridge.syncCookies(outcome.ssoCookies)
@@ -325,46 +575,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         if(_schoolIdentity.value?.schoolId!="bupt") return
         buptUcloud.loadDetail(assignmentId,::ensureFreshTeachingSession)
     }
-    private suspend fun ensureFreshTeachingSession():TeachingSession? {
-        if(!TeachingCloud.configured) return null
-        val currentId=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" } ?: return null
-        val existing=teachingSession
-        if(existing!=null && !shouldRefreshTeachingSession(existing.expiresAt,System.currentTimeMillis())) {
-            return existing
-        }
-        if(existing!=null) {
-            val refreshed=runCatching { TeachingCloud.refresh(existing) }.getOrNull()
-            if(refreshed!=null) {
-                teachingSession=refreshed
-                withContext(Dispatchers.IO) { runCatching { schoolStore.save(refreshed.identity,refreshed) } }
-                _schoolSessionState.value="教学云会话已刷新"
-                return refreshed
-            }
-        }
-        val fromCookies=runCatching { schoolFlow.mintFromSavedCookies(_schoolSsoCookies.value) }.getOrNull()
-        if(fromCookies?.session!=null && fromCookies.identity.studentId==currentId.studentId) {
-            teachingSession=fromCookies.session
-            _schoolSsoCookies.value=fromCookies.ssoCookies
-            BuptWebSessionBridge.syncCookies(fromCookies.ssoCookies)
-            withContext(Dispatchers.IO) { runCatching { schoolStore.save(fromCookies.identity,fromCookies.session,fromCookies.ssoCookies) } }
-            _schoolSessionState.value="教学云会话已刷新"
-            return fromCookies.session
-        }
-        val savedPwd=withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",currentId.studentId) } ?: return null
-        val relogged=runCatching {
-            schoolFlow.prepare()
-            schoolFlow.login(currentId.studentId,savedPwd)
-        }.getOrNull()
-        if(relogged?.session!=null) {
-            teachingSession=relogged.session
-            _schoolSsoCookies.value=relogged.ssoCookies
-            BuptWebSessionBridge.syncCookies(relogged.ssoCookies)
-            withContext(Dispatchers.IO) { runCatching { schoolStore.save(relogged.identity,relogged.session,relogged.ssoCookies) } }
-            _schoolSessionState.value="教学云会话已刷新"
-            return relogged.session
-        }
-        return null
-    }
+    private suspend fun ensureFreshTeachingSession(
+        forceRefresh:Boolean=false,
+        rejectedAccessToken:String?=null
+    ):TeachingSession? = teachingCoordinator.ensureFreshSession(forceRefresh,rejectedAccessToken)
     internal fun submitTustSms(code:String) {
         if(selectedSchool.value.id!="tust" || !_tustSms.value || _tustMethod.value?.validCode(code)!=true) return
         launchTust { tustFlow.complete(code) }
@@ -395,7 +609,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     try { withContext(Dispatchers.IO) { schoolStore.save(identity) } }
                     catch(e:kotlinx.coroutines.CancellationException) { throw e }
                     catch(_:Exception) { throw SchoolLoginException("APP-STORE-01：身份已返回，但本机加密存储失败。") }
-                    teachingSession=null;_tustSms.value=false;_tustMethod.value=null
+                    teachingCoordinator.setSession(null);buptUcloud.updateSession(null);_tustSms.value=false;_tustMethod.value=null
                     _schoolLoginSucceeded.value=true
                     kotlinx.coroutines.delay(650)
                     _schoolIdentity.value=identity
@@ -418,7 +632,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         schoolForegroundJob=null
         if(active) schoolForegroundJob=viewModelScope.launch {
             while(true) {
-                val session=teachingSession
+                val session=teachingCoordinator.currentSession
                 if(session!=null && TeachingCloud.configured && !_schoolBusy.value &&
                     shouldRefreshTeachingSession(session.expiresAt,System.currentTimeMillis())) {
                     refreshSchoolSession()
@@ -428,31 +642,33 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     internal fun refreshSchoolSession() {
-        val session=teachingSession?:return
+        val session=teachingCoordinator.currentSession?:return
         if(_schoolBusy.value || !TeachingCloud.configured) return
+        val gen=schoolGeneration
+        val studentId=session.identity.studentId
         _schoolBusy.value=true
         viewModelScope.launch {
             try {
-                val updated=TeachingCloud.refresh(session)
-                withContext(Dispatchers.IO) { schoolStore.save(updated.identity,updated) }
-                teachingSession=updated;_schoolIdentity.value=updated.identity
-                _schoolSessionState.value="教学云会话已刷新"
-                _schoolStatus.value="学校会话刷新成功。"
-            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-            catch(_:SchoolSessionExpired) {
-                val recovered=ensureFreshTeachingSession()
-                if(recovered!=null) {
-                    buptUcloud.updateSession(recovered)
-                    _schoolStatus.value="学校会话刷新成功。"
-                } else {
-                    teachingSession=null
-                    _schoolSessionState.value="会话已过期"
-                    withContext(Dispatchers.IO) { runCatching { schoolStore.save(session.identity) } }
-                    _schoolStatus.value="请重新登录。"
+                when(teachingCoordinator.refreshExplicitly()) {
+                    is RefreshSchoolSessionOutcome.Refreshed,
+                    is RefreshSchoolSessionOutcome.Recovered -> {
+                        if(gen==schoolGeneration && _schoolIdentity.value?.studentId==studentId) {
+                            _schoolStatus.value="学校会话刷新成功。"
+                        }
+                    }
+                    RefreshSchoolSessionOutcome.Expired -> {
+                        if(gen==schoolGeneration && _schoolIdentity.value?.studentId==studentId) {
+                            _schoolStatus.value="请重新登录。"
+                        }
+                    }
+                    RefreshSchoolSessionOutcome.NetworkError -> {
+                        if(gen==schoolGeneration && _schoolIdentity.value?.studentId==studentId) {
+                            _schoolSessionState.value="在线状态待确认"
+                            _schoolStatus.value="无法确认在线会话，本机身份记录仍保留。"
+                        }
+                    }
+                    RefreshSchoolSessionOutcome.Ignored -> Unit
                 }
-            } catch(_:Exception) {
-                _schoolSessionState.value="在线状态待确认"
-                _schoolStatus.value="无法确认在线会话，本机身份记录仍保留。"
             } finally { _schoolBusy.value=false }
         }
     }
@@ -487,7 +703,8 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 if(generation==schoolGeneration) {
                     _schoolIdentity.value=identity
                     mobileAcademic.bind(identity)
-                    teachingSession=null
+                    teachingCoordinator.setSession(null)
+                    buptUcloud.updateSession(null)
                     _schoolSessionState.value="学校身份已校验"
                     _schoolStatus.value="学校身份校验成功。"
                 }
@@ -510,7 +727,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolIdentity.value=null
                 _schoolSsoCookies.value=emptyList()
                 _schoolSavedPassword.value=false
-                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
+                teachingCoordinator.setSession(null);schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null
                 _schoolSessionState.value="未认证"
                 _schoolStatus.value=""
             } catch(_:Exception) { _schoolStatus.value="清除失败，请重试。" }
@@ -535,7 +752,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { schoolStore.clear() }
                 _schoolSsoCookies.value=emptyList()
                 _schoolSavedPassword.value=false
-                teachingSession=null;schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
+                teachingCoordinator.setSession(null);schoolFlow.clear();tustFlow.clear();_tustSms.value=false;_tustMethod.value=null;_schoolIdentity.value=null
                 _schoolSessionState.value="未认证";_schoolStatus.value=""
                 repo.setSchool(id)
                 onDone()
@@ -607,6 +824,18 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     fun import(uri:Uri) = run { _pending.value = repo.readImport(uri) }
     fun cancelImport() { _pending.value = null }
     fun confirmImport() = run { _pending.value?.let { repo.replace(it); _pending.value = null; _message.value = "已导入离线备份，请在功能中单独查看" } }
-    fun export(uri:Uri) = run { repo.export(uri); _message.value = "备份已导出" }
+    internal fun prepareExport(archive: Boolean = false): Boolean {
+        val payload = CampusBackupBuilder.build(businessContext.value, repo.data.value, archive)
+        if (!CampusBackupBuilder.hasExportableContent(payload)) {
+            _message.value = "当前没有可导出的课表、成绩、考试或作业数据"
+            return false
+        }
+        return true
+    }
+    fun export(uri: Uri, archive: Boolean = false) = run {
+        val payload = CampusBackupBuilder.build(businessContext.value, repo.data.value, archive)
+        repo.export(uri, payload)
+        _message.value = "备份已导出"
+    }
     fun clearMessage() { _message.value = "" }
 }

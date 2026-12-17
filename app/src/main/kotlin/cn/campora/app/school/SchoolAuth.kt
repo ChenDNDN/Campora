@@ -63,6 +63,7 @@ internal class SchoolSessionExpired : Exception()
 internal class SchoolIdentityStore(context: Context) {
     private val prefs = context.getSharedPreferences("school_identity_private", Context.MODE_PRIVATE)
     private val alias = "campus_school_identity_v1"
+    private val lock = Any()
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -103,7 +104,7 @@ internal class SchoolIdentityStore(context: Context) {
         identity: SchoolIdentity,
         session: TeachingSession? = null,
         ssoCookies: List<PersistedSsoCookie>? = null
-    ) {
+    ) = synchronized(lock) {
         val existing = runCatching { readJson() }.getOrNull()
         val json = JSONObject()
             .put("id", identity.studentId)
@@ -140,32 +141,36 @@ internal class SchoolIdentityStore(context: Context) {
 
     private fun readJson(): JSONObject? = decryptJson("identity", "iv")
 
-    fun read(): SchoolIdentity? = readJson()?.let {
-        SchoolIdentity(it.getString("id"), it.getString("name"), it.getLong("at"), it.optString("school", "bupt"))
+    fun read(): SchoolIdentity? = synchronized(lock) {
+        readJson()?.let {
+            SchoolIdentity(it.getString("id"), it.getString("name"), it.getLong("at"), it.optString("school", "bupt"))
+        }
     }
 
-    fun readSession(): TeachingSession? = readJson()?.let { json ->
-        val access = json.optString("access")
-        val refresh = json.optString("refresh")
-        val expiry = json.optLong("expires")
-        if (access.isBlank() || refresh.isBlank() || expiry <= 0) null
-        else if (json.optString("school", "bupt") != "bupt") null
-        else TeachingSession(
-            identity = SchoolIdentity(json.getString("id"), json.getString("name"), json.getLong("at"), "bupt"),
-            access = access,
-            refresh = refresh,
-            expiresAt = expiry,
-            userId = json.optString("ucloudUserId").trim()
-        )
+    fun readSession(): TeachingSession? = synchronized(lock) {
+        readJson()?.let { json ->
+            val access = json.optString("access")
+            val refresh = json.optString("refresh")
+            val expiry = json.optLong("expires")
+            if (access.isBlank() || refresh.isBlank() || expiry <= 0) null
+            else if (json.optString("school", "bupt") != "bupt") null
+            else TeachingSession(
+                identity = SchoolIdentity(json.getString("id"), json.getString("name"), json.getLong("at"), "bupt"),
+                access = access,
+                refresh = refresh,
+                expiresAt = expiry,
+                userId = json.optString("ucloudUserId").trim()
+            )
+        }
     }
 
-    fun readSsoCookies(schoolId: String, now: Long = System.currentTimeMillis()): List<PersistedSsoCookie> {
-        val json = readJson() ?: return emptyList()
-        if (json.optString("school", "bupt") != schoolId) return emptyList()
-        return parseCookies(json.optJSONArray("ssoCookies")).filter { it.isValid(now) }
+    fun readSsoCookies(schoolId: String, now: Long = System.currentTimeMillis()): List<PersistedSsoCookie> = synchronized(lock) {
+        val json = readJson() ?: return@synchronized emptyList()
+        if (json.optString("school", "bupt") != schoolId) return@synchronized emptyList()
+        parseCookies(json.optJSONArray("ssoCookies")).filter { it.isValid(now) }
     }
 
-    fun saveAuthPassword(schoolId: String, studentId: String, password: String) {
+    fun saveAuthPassword(schoolId: String, studentId: String, password: String) = synchronized(lock) {
         require(schoolId.isNotBlank() && studentId.isNotBlank() && password.length in 1..1024)
         val payload = JSONObject()
             .put("school", schoolId)
@@ -174,34 +179,38 @@ internal class SchoolIdentityStore(context: Context) {
         encryptAndStore("auth_pwd", "auth_pwd_iv", payload)
     }
 
-    fun readAuthPassword(schoolId: String, studentId: String): String? {
-        val json = runCatching { decryptJson("auth_pwd", "auth_pwd_iv") }.getOrNull() ?: return null
-        if (json.optString("school") != schoolId || json.optString("id") != studentId) return null
-        return json.optString("pwd").takeIf { it.isNotEmpty() }
+    fun readAuthPassword(schoolId: String, studentId: String): String? = synchronized(lock) {
+        val json = runCatching { decryptJson("auth_pwd", "auth_pwd_iv") }.getOrNull() ?: return@synchronized null
+        if (json.optString("school") != schoolId || json.optString("id") != studentId) return@synchronized null
+        json.optString("pwd").takeIf { it.isNotEmpty() }
     }
 
     fun hasSavedAuthPassword(schoolId: String, studentId: String): Boolean =
         readAuthPassword(schoolId, studentId) != null
 
     fun clearAuthPassword() {
-        prefs.edit().remove("auth_pwd").remove("auth_pwd_iv").commit()
+        synchronized(lock) {
+            prefs.edit().remove("auth_pwd").remove("auth_pwd_iv").commit()
+        }
     }
 
-    fun begin(): String {
+    fun begin(): String = synchronized(lock) {
         val state = UUID.randomUUID().toString()
         check(prefs.edit().putString("pending", state).putLong("started", System.currentTimeMillis()).commit())
-        return state
+        state
     }
 
-    @Synchronized fun consume(state: String): Boolean {
+    fun consume(state: String): Boolean = synchronized(lock) {
         val expected = prefs.getString("pending", null)
         val age = System.currentTimeMillis() - prefs.getLong("started", 0)
-        if (expected == null || state != expected || age !in 0L..600000L) return false
-        return prefs.edit().remove("pending").remove("started").commit()
+        if (expected == null || state != expected || age !in 0L..600000L) return@synchronized false
+        prefs.edit().remove("pending").remove("started").commit()
     }
 
     fun clear() {
-        check(prefs.edit().clear().commit())
+        synchronized(lock) {
+            check(prefs.edit().clear().commit())
+        }
     }
 }
 

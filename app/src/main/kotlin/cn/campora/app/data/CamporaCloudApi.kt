@@ -1,16 +1,23 @@
 package cn.campora.app.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
 import cn.campora.app.BuildConfig
@@ -226,9 +233,55 @@ internal object CamporaCloudCodec {
     }
 }
 
+internal interface CamporaCloudGateway {
+    suspend fun registerWithEmail(
+        email: String,
+        password: String,
+        nickname: String = ""
+    ): Result<CamporaCloudAuthResult>
+
+    suspend fun loginWithEmail(
+        identifier: String,
+        password: String
+    ): Result<CamporaCloudAuthResult>
+
+    suspend fun syncQqLogin(accessToken: String): Result<CamporaCloudAuthResult>
+    suspend fun bindEmail(token: String, email: String, password: String): Result<CamporaCloudUser>
+    suspend fun bindQq(token: String, accessToken: String): Result<CamporaCloudUser>
+    suspend fun unbindEmail(token: String): Result<CamporaCloudUser>
+    suspend fun unbindQq(token: String): Result<CamporaCloudUser>
+    suspend fun updateNickname(token: String, nickname: String): Result<CamporaCloudUser>
+    suspend fun uploadAvatar(token: String, imageBase64: String): Result<CamporaCloudUser>
+    suspend fun deleteAvatar(token: String): Result<CamporaCloudUser>
+    suspend fun restoreQqAvatar(token: String): Result<CamporaCloudUser>
+    suspend fun changePassword(
+        token: String,
+        currentPassword: String,
+        newPassword: String
+    ): Result<Int>
+
+    suspend fun fetchSessions(token: String): Result<Pair<Int, Int>>
+    suspend fun revokeOtherSessions(token: String): Result<Int>
+    suspend fun fetchMe(token: String): Result<CamporaCloudUser>
+    suspend fun logoutCloud(token: String): Boolean
+    suspend fun deleteCloudAccount(token: String): Result<Unit>
+    suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo>
+    suspend fun fetchNotices(): Result<List<CamporaCloudNotice>>
+}
+
+private inline fun <T> runCloudCatching(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
+
 internal class CamporaCloudClient(
-    private val baseUrl: String = BuildConfig.CAMPORA_API_BASE_URL
-) {
+    private val baseUrl: String = BuildConfig.CAMPORA_API_BASE_URL,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : CamporaCloudGateway {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -244,22 +297,43 @@ internal class CamporaCloudClient(
         return cleanBase + path
     }
 
-    private fun executeJson(req: Request): String {
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                throw CamporaCloudApiException(resp.code, CamporaCloudCodec.parseErrorDetail(body))
+    private suspend fun executeJson(req: Request): String = suspendCancellableCoroutine { cont ->
+        val call = http.newCall(req)
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (!cont.isCancelled) cont.resumeWith(Result.failure(e))
             }
-            return body
-        }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    response.use { resp ->
+                        val body = resp.body?.string().orEmpty()
+                        if (!resp.isSuccessful) {
+                            if (!cont.isCancelled) {
+                                cont.resumeWith(
+                                    Result.failure(
+                                        CamporaCloudApiException(resp.code, CamporaCloudCodec.parseErrorDetail(body))
+                                    )
+                                )
+                            }
+                        } else if (!cont.isCancelled) {
+                            cont.resumeWith(Result.success(body))
+                        }
+                    }
+                } catch (t: Throwable) {
+                    if (!cont.isCancelled) cont.resumeWith(Result.failure(t))
+                }
+            }
+        })
     }
 
-    suspend fun registerWithEmail(
+    override suspend fun registerWithEmail(
         email: String,
         password: String,
-        nickname: String = ""
-    ): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
-        runCatching {
+        nickname: String
+    ): Result<CamporaCloudAuthResult> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject()
                 .put("email", email.trim())
                 .put("password", password)
@@ -273,11 +347,11 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun loginWithEmail(
+    override suspend fun loginWithEmail(
         identifier: String,
         password: String
-    ): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
-        runCatching {
+    ): Result<CamporaCloudAuthResult> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject()
                 .put("identifier", identifier.trim())
                 .put("password", password)
@@ -290,8 +364,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun syncQqLogin(accessToken: String): Result<CamporaCloudAuthResult> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun syncQqLogin(accessToken: String): Result<CamporaCloudAuthResult> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject().put("access_token", accessToken).toString()
             val req = Request.Builder()
                 .url(url("/v1/auth/qq"))
@@ -301,12 +375,12 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun bindEmail(
+    override suspend fun bindEmail(
         token: String,
         email: String,
         password: String
-    ): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    ): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject()
                 .put("email", email.trim())
                 .put("password", password)
@@ -320,11 +394,11 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun bindQq(
+    override suspend fun bindQq(
         token: String,
         accessToken: String
-    ): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    ): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject().put("access_token", accessToken).toString()
             val req = Request.Builder()
                 .url(url("/v1/account/bind/qq"))
@@ -335,8 +409,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun unbindEmail(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun unbindEmail(token: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/account/bind/email"))
                 .header("Authorization", "Bearer $token")
@@ -346,8 +420,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun unbindQq(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun unbindQq(token: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/account/bind/qq"))
                 .header("Authorization", "Bearer $token")
@@ -357,8 +431,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun updateNickname(token: String, nickname: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun updateNickname(token: String, nickname: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject().put("nickname", nickname.trim()).toString()
             val req = Request.Builder()
                 .url(url("/v1/account/profile"))
@@ -369,8 +443,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun uploadAvatar(token: String, imageBase64: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun uploadAvatar(token: String, imageBase64: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject().put("image_base64", imageBase64).toString()
             val req = Request.Builder()
                 .url(url("/v1/me/avatar"))
@@ -381,8 +455,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun deleteAvatar(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun deleteAvatar(token: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me/avatar"))
                 .header("Authorization", "Bearer $token")
@@ -392,8 +466,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun restoreQqAvatar(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun restoreQqAvatar(token: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me/avatar/qq"))
                 .header("Authorization", "Bearer $token")
@@ -403,12 +477,12 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun changePassword(
+    override suspend fun changePassword(
         token: String,
         currentPassword: String,
         newPassword: String
-    ): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+    ): Result<Int> = withContext(ioDispatcher) {
+        runCloudCatching {
             val payload = JSONObject()
                 .put("current_password", currentPassword)
                 .put("new_password", newPassword)
@@ -422,8 +496,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun fetchSessions(token: String): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun fetchSessions(token: String): Result<Pair<Int, Int>> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me/sessions"))
                 .header("Authorization", "Bearer $token")
@@ -434,8 +508,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun revokeOtherSessions(token: String): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun revokeOtherSessions(token: String): Result<Int> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me/sessions/revoke-others"))
                 .header("Authorization", "Bearer $token")
@@ -445,8 +519,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun fetchMe(token: String): Result<CamporaCloudUser> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun fetchMe(token: String): Result<CamporaCloudUser> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me"))
                 .header("Authorization", "Bearer $token")
@@ -456,8 +530,8 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun logoutCloud(token: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun logoutCloud(token: String): Boolean = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/auth/logout"))
                 .header("Authorization", "Bearer $token")
@@ -467,8 +541,8 @@ internal class CamporaCloudClient(
         }.getOrDefault(false)
     }
 
-    suspend fun deleteCloudAccount(token: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun deleteCloudAccount(token: String): Result<Unit> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder()
                 .url(url("/v1/me"))
                 .header("Authorization", "Bearer $token")
@@ -483,15 +557,15 @@ internal class CamporaCloudClient(
         }
     }
 
-    suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun fetchAppVersion(): Result<CamporaAppVersionInfo> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder().url(url("/v1/app/version")).get().build()
             CamporaCloudCodec.parseAppVersion(executeJson(req))
         }
     }
 
-    suspend fun fetchNotices(): Result<List<CamporaCloudNotice>> = withContext(Dispatchers.IO) {
-        runCatching {
+    override suspend fun fetchNotices(): Result<List<CamporaCloudNotice>> = withContext(ioDispatcher) {
+        runCloudCatching {
             val req = Request.Builder().url(url("/v1/notices")).get().build()
             CamporaCloudCodec.parseNotices(executeJson(req))
         }
@@ -500,7 +574,7 @@ internal class CamporaCloudClient(
 
 internal class CamporaCloudRepository(
     private val scope: CoroutineScope,
-    private val client: CamporaCloudClient = CamporaCloudClient()
+    private val client: CamporaCloudGateway = CamporaCloudClient()
 ) {
     private val _state = MutableStateFlow(CamporaCloudMetaState())
     val state = _state.asStateFlow()

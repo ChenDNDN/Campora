@@ -123,8 +123,10 @@ import cn.campora.app.school.*
             localError = "请先勾选同意《隐私政策》及《QQ互联SDK隐私保护声明》"
             return
         }
-        if (state.consent || repo.grantConsent()) {
+        if (state.consent) {
             activity?.let(repo::login)
+        } else {
+            repo.grantConsent { activity?.let(repo::login) }
         }
     }
 
@@ -490,20 +492,15 @@ import cn.campora.app.school.*
     var bindQqConsentDialog by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }
     var copiedUid by remember { mutableStateOf(false) }
-    var activeSessions by remember { mutableStateOf<Int?>(null) }
-    var otherSessions by remember { mutableStateOf(0) }
     val profile = state.profile
-
-    LaunchedEffect(profile?.accountUid) {
+    val sessionsState = state.sessionsState
+    LaunchedEffect(profile?.accountUid, state.cloudSynced) {
         if (profile != null) {
-            repo.syncCloudNow(silent = true)
-            repo.refreshSessions { active, other ->
-                activeSessions = active
-                otherSessions = other
+            if (!state.cloudSynced && !state.cloudBusy) {
+                repo.syncCloudNow(silent = true)
+            } else if (state.cloudSynced) {
+                repo.refreshSessions()
             }
-        } else {
-            activeSessions = null
-            otherSessions = 0
         }
     }
 
@@ -629,10 +626,6 @@ import cn.campora.app.school.*
                         showChevron = true,
                         onClick = {
                             repo.syncCloudNow(silent = false)
-                            repo.refreshSessions { active, other ->
-                                activeSessions = active
-                                otherSessions = other
-                            }
                         }
                     )
                 }
@@ -685,28 +678,51 @@ import cn.campora.app.school.*
                 AccountCard(panel, outline) {
                     AccountActionValueRow(
                         label = "当前活跃设备",
-                        value = activeSessions?.let { "$it 台设备" } ?: if (state.cloudSynced) "正在获取…" else "暂不可用",
-                        valueColor = muted,
+                        value = when (sessionsState) {
+                            CloudSessionsState.Idle -> when {
+                                state.cloudBusy -> "正在同步…"
+                                state.cloudSynced -> "尚未加载 · 点击获取"
+                                else -> "暂不可用 · 点击重试"
+                            }
+                            CloudSessionsState.Loading -> "正在获取…"
+                            is CloudSessionsState.Loaded -> "${sessionsState.activeCount} 台设备"
+                            is CloudSessionsState.Failed -> "获取失败 · 点击重试"
+                            is CloudSessionsState.SessionExpired -> "会话已失效"
+                        },
+                        valueColor = when (sessionsState) {
+                            is CloudSessionsState.Failed, is CloudSessionsState.SessionExpired -> CampusDanger
+                            else -> muted
+                        },
                         ink = ink,
                         muted = muted,
-                        enabled = !actionBusy && state.cloudSynced,
-                        showChevron = false,
+                        enabled = !actionBusy && sessionsState !is CloudSessionsState.Loading,
+                        showChevron = sessionsState is CloudSessionsState.Failed ||
+                            sessionsState is CloudSessionsState.SessionExpired ||
+                            (sessionsState is CloudSessionsState.Idle && !state.cloudBusy),
                         onClick = {
-                            repo.refreshSessions { active, other ->
-                                activeSessions = active
-                                otherSessions = other
+                            if (sessionsState is CloudSessionsState.SessionExpired || !state.cloudSynced) {
+                                repo.syncCloudNow(silent = false)
+                            } else {
+                                repo.refreshSessions()
                             }
                         }
                     )
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
+                    val loadedOtherCount = (sessionsState as? CloudSessionsState.Loaded)?.otherCount
                     AccountActionValueRow(
                         label = "退出其他设备",
-                        value = if (otherSessions > 0) "共 $otherSessions 台" else "仅当前设备",
-                        valueColor = if (otherSessions > 0) ink else muted,
+                        value = when (sessionsState) {
+                            CloudSessionsState.Idle -> if (state.cloudBusy) "正在同步…" else "暂不可用"
+                            CloudSessionsState.Loading -> "正在获取…"
+                            is CloudSessionsState.Loaded -> if (sessionsState.otherCount > 0) "共 ${sessionsState.otherCount} 台" else "仅当前设备"
+                            is CloudSessionsState.Failed -> "获取失败"
+                            is CloudSessionsState.SessionExpired -> "会话已失效"
+                        },
+                        valueColor = if ((loadedOtherCount ?: 0) > 0) ink else muted,
                         ink = ink,
                         muted = muted,
-                        enabled = !actionBusy && state.cloudSynced && otherSessions > 0,
-                        showChevron = otherSessions > 0,
+                        enabled = !actionBusy && state.cloudSynced && (loadedOtherCount ?: 0) > 0,
+                        showChevron = (loadedOtherCount ?: 0) > 0,
                         onClick = { confirmation = "revoke_others" }
                     )
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
@@ -796,10 +812,6 @@ import cn.campora.app.school.*
                 repo.changePassword(currentPw, newPw) { ok ->
                     if (ok) {
                         changePasswordDialog = false
-                        repo.refreshSessions { active, other ->
-                            activeSessions = active
-                            otherSessions = other
-                        }
                     }
                 }
             }
@@ -815,7 +827,7 @@ import cn.campora.app.school.*
             onDismiss = { bindQqConsentDialog = false },
             onConfirm = {
                 bindQqConsentDialog = false
-                if (repo.grantConsent()) activity?.let(repo::bindQq)
+                repo.grantConsent { activity?.let(repo::bindQq) }
             }
         )
     }
@@ -857,12 +869,7 @@ import cn.campora.app.school.*
                 when (action) {
                     "unbind_email" -> repo.unbindEmail()
                     "unbind_qq" -> repo.unbindQq()
-                    "revoke_others" -> repo.revokeOtherSessions {
-                        repo.refreshSessions { active, other ->
-                            activeSessions = active
-                            otherSessions = other
-                        }
-                    }
+                    "revoke_others" -> repo.revokeOtherSessions()
                     "delete_cloud" -> repo.deleteCloudAccount()
                     else -> repo.logout(withdraw = action == "withdraw")
                 }

@@ -114,7 +114,7 @@ internal object MobileAcademicModels {
         }
         val current=JSONObject().put("id",term).put("gpa",summary?.let { field(it,"pjxfjd") }.orEmpty()).put("items",items)
         val terms=JSONArray(listOf(current)+previous?.optJSONArray("terms").objects().filter { it.text("id")!=term }.take(39))
-        return meta().put("currentTerm",term).put("terms",terms).put("kind","grades")
+        return meta().put("source","bupt-mobile-grades").put("currentTerm",term).put("terms",terms).put("kind","grades")
     }
     fun exams(value:Any,term:String):JSONObject {
         val data=rows(value);require(data.size<=500)
@@ -124,7 +124,7 @@ internal object MobileAcademicModels {
             val time=field(row,"time").ifBlank { listOf(field(row,"ksqssj"),field(row,"zssj1"),field(row,"zssj2")).filter { it.isNotBlank() }.joinToString(" ") }
             items.put(JSONObject().put("name",name).put("time",time.ifBlank { "待公布" }).put("place",field(row,"examinationPlace")).put("teacher",field(row,"teacherName")))
         }
-        return meta().put("kind","exams").put("termId",term).put("items",items)
+        return meta().put("source","bupt-mobile-exams").put("kind","exams").put("termId",term).put("items",items)
     }
     fun rooms(value:Any,campus:String):JSONObject {
         require(campus in setOf("shahe","xitucheng"))
@@ -138,7 +138,7 @@ internal object MobileAcademicModels {
             row.text(key).split(',','，').map { it.trim() }.filter { it.isNotBlank() }.forEach { names.add(it) }
             require(names.size<=3000)
         }
-        return meta().put("kind","rooms").put("campus",campus).put("date",LocalDate.now(zone).toString())
+        return meta().put("source","bupt-mobile-classrooms").put("kind","rooms").put("campus",campus).put("date",LocalDate.now(zone).toString())
             .put("periods",JSONArray(periods.map { (node,names)->JSONObject().put("name","第 "+node+" 节")
                 .put("time",slots[node-1].first+"–"+slots[node-1].second).put("rooms",JSONArray(names.toList())) }))
     }
