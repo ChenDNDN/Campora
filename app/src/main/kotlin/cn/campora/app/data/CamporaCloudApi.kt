@@ -77,7 +77,9 @@ internal data class CamporaCloudNotice(
     val level: String = "info",
     val pinned: Boolean = false,
     val publishedAtSec: Long = 0L
-)
+) {
+    val dismissKey: String get() = if (publishedAtSec > 0L) "$id:$publishedAtSec" else id
+}
 
 internal data class CamporaCloudMetaState(
     val versionInfo: CamporaAppVersionInfo? = null,
@@ -87,7 +89,7 @@ internal data class CamporaCloudMetaState(
     val dismissedNoticeIds: Set<String> = emptySet()
 ) {
     val visibleNotices: List<CamporaCloudNotice>
-        get() = notices.filter { it.pinned || it.id !in dismissedNoticeIds }
+        get() = notices.filter { it.pinned || (it.dismissKey !in dismissedNoticeIds && it.id !in dismissedNoticeIds) }
 }
 
 internal object CamporaCloudCodec {
@@ -587,17 +589,29 @@ internal class CamporaCloudRepository(
     private val _state = MutableStateFlow(CamporaCloudMetaState())
     val state = _state.asStateFlow()
     @Volatile private var lastNoticesFetchMs = 0L
+    @Volatile private var prefsLoaded = appContext == null
     private var noticesJob: Job? = null
 
     init {
         if (appContext != null) {
             scope.launch(Dispatchers.IO) {
                 val saved = prefs?.getStringSet("dismissed_notice_ids", emptySet()).orEmpty().toSet()
-                if (saved.isNotEmpty()) {
-                    _state.value = _state.value.copy(dismissedNoticeIds = _state.value.dismissedNoticeIds + saved)
+                val hasFetched = lastNoticesFetchMs > 0L
+                val merged = _state.value.dismissedNoticeIds + saved
+                val finalIds = if (hasFetched) reconcileDismissed(_state.value.notices, merged) else merged
+                prefsLoaded = true
+                _state.value = _state.value.copy(dismissedNoticeIds = finalIds)
+                if (hasFetched && finalIds != saved) {
+                    prefs?.edit()?.putStringSet("dismissed_notice_ids", finalIds)?.apply()
                 }
             }
         }
+    }
+
+    private fun reconcileDismissed(items: List<CamporaCloudNotice>, dismissed: Set<String>): Set<String> {
+        if (dismissed.isEmpty()) return emptySet()
+        val activeKeys = items.filterNot { it.pinned }.mapTo(HashSet()) { it.dismissKey }
+        return dismissed.intersect(activeKeys)
     }
 
     fun refreshStartup() {
@@ -616,7 +630,18 @@ internal class CamporaCloudRepository(
         noticesJob = scope.launch {
             client.fetchNotices().onSuccess { items ->
                 lastNoticesFetchMs = clockMs()
-                _state.value = _state.value.copy(notices = items)
+                val cur = _state.value
+                val nextDismissed = if (prefsLoaded) {
+                    reconcileDismissed(items, cur.dismissedNoticeIds)
+                } else {
+                    cur.dismissedNoticeIds
+                }
+                _state.value = cur.copy(notices = items, dismissedNoticeIds = nextDismissed)
+                if (appContext != null && prefsLoaded && nextDismissed != cur.dismissedNoticeIds) {
+                    scope.launch(Dispatchers.IO) {
+                        prefs?.edit()?.putStringSet("dismissed_notice_ids", nextDismissed)?.apply()
+                    }
+                }
             }
         }
     }
@@ -644,8 +669,10 @@ internal class CamporaCloudRepository(
 
     fun dismissNotice(id: String) {
         if (id.isBlank()) return
-        if (_state.value.notices.any { it.id == id && it.pinned }) return
-        val next = _state.value.dismissedNoticeIds + id
+        val target = _state.value.notices.firstOrNull { it.id == id }
+        if (target?.pinned == true) return
+        val key = target?.dismissKey ?: id
+        val next = _state.value.dismissedNoticeIds + key
         _state.value = _state.value.copy(dismissedNoticeIds = next)
         if (appContext != null) {
             scope.launch(Dispatchers.IO) {

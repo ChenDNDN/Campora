@@ -1,3 +1,13 @@
+## 1.3.18 / 112
+
+基于 main `1cb18b2`（`fix/notice-reonline-visibility`）。修复常规提示用户关闭后、控制台下线再上线无法重新显示的问题：
+
+- **客户端复合键与清理机制**：`CamporaCloudApi.kt` 为 `CamporaCloudNotice` 增加 `dismissKey`（`"$id:$publishedAtSec"`），并在 `refreshNoticesIfStale()` 拉取成功后通过 `reconcileDismissed()` 清理已下线/变更公告的旧关闭记录（兼容 `init` 异步读取 `SharedPreferences` 顺序）。
+- **服务端再上线刷新时间戳**：`Campora-Cloud`（`38354a3`）在公告从 `active = 0` 切换回 `1` 时更新 `published_at`，避免客户端未在空窗期拉取时错过状态重置。
+- **自动化验证**：`Campora-Cloud` 通过 `pytest -v server/tests/test_api.py`（11 passed）；客户端通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 162 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13 真机联动与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.17 / 111
 
 基于 main `7b91d87`（`fix/auth-button-pinned-notice-scroll`）。修复认证按钮文字不居中、推倒重设计置顶公告样式，并实现首页刷新公告自动下推与顶部锁定：
