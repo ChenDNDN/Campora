@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 defaults:
   run:
     shell: bash
@@ -200,6 +200,55 @@ jobs:
           name: Campora-${{ env.VERSION_NAME }}
           path: output/
           if-no-files-found: error
+      - name: Publish GitHub Release
+        if: steps.scope.outputs.run_android == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::GitHub Release $TAG already exists; skipping automatic publish."
+            exit 0
+          fi
+          EXISTING_TAG_SHA="$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/${TAG}^{}" | tail -n1 | awk '{print $1}')"
+          if [[ -n "$EXISTING_TAG_SHA" && "$EXISTING_TAG_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::warning::Tag $TAG already points to $EXISTING_TAG_SHA (current: $GITHUB_SHA); skipping release publish."
+            exit 0
+          fi
+          APK="output/Campora-${VERSION_NAME}.apk"
+          SHA_FILE="output/Campora-${VERSION_NAME}.apk.sha256"
+          INFO_FILE="output/build-info.txt"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          test -f "$APK" && test -f "$SHA_FILE" && test -f "$INFO_FILE"
+          python3 - "$VERSION_NAME" "$VERSION_CODE" "$SHA_FILE" "$NOTES_FILE" <<'PY'
+          import pathlib, re, sys
+          version, code, sha_path, notes_path = sys.argv[1:5]
+          changelog = pathlib.Path("CHANGELOG.md").read_text("utf-8") if pathlib.Path("CHANGELOG.md").exists() else ""
+          section = ""
+          match = re.search(rf"^#\s+{re.escape(version)}\b[^\n]*\n(.*?)(?=\n---\s*$|\n#\s+|\Z)", changelog, re.M | re.S)
+          if match:
+              section = match.group(1).strip()
+          sha_line = pathlib.Path(sha_path).read_text("utf-8").strip().split()[0]
+          parts = []
+          if section:
+              parts.append(section)
+          parts.append(
+              "### 产物与校验信息\n"
+              f"- 版本：`Campora {version}`（`versionCode = {code}`）\n"
+              f"- 签名方案：`APK Signature Scheme v2 + v3`（fixed Campora keystore）\n"
+              f"- APK SHA-256：`{sha_line}`"
+          )
+          pathlib.Path(notes_path).write_text("\n\n".join(parts) + "\n", "utf-8")
+          PY
+          gh release create "$TAG" \
+            "$APK" \
+            "$SHA_FILE" \
+            "$INFO_FILE" \
+            --target "$GITHUB_SHA" \
+            --title "Campora ${TAG}" \
+            --notes-file "$NOTES_FILE"
+          echo "Published GitHub Release $TAG"
       - name: Upload Gradle timing reports
         if: always() && steps.scope.outputs.run_android == 'true'
         uses: actions/upload-artifact@v4
