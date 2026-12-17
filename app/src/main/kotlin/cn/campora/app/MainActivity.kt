@@ -310,7 +310,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     LaunchedEffect(onboardingSeen,qqState.profile) {
         if(onboardingSeen==false && qqState.profile!=null) vm.markAccountOnboardingSeen()
     }
-    val showOnboarding=onboardingSeen==false && qqState.profile==null
+    val showOnboarding=onboardingSeen==false && qqState.ready && qqState.profile==null
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
@@ -356,7 +356,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     }
     val snackbar = remember { SnackbarHostState() }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::import) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::export) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.export(it, archive) } }
     fun open(url:String) { runCatching { CustomTabsIntent.Builder().build().launchUrl(context,Uri.parse(url)) }.recoverCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }.onFailure { scope.launch { snackbar.showSnackbar("无法打开外部链接") } } }
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
     val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN
@@ -734,7 +734,7 @@ private fun today() = LocalDate.now(ZoneId.of("Asia/Shanghai"))
                 }) {
                     NativeSettings(backupData,mode,campus,appIcon,hapticsEnabled,vm,
                         {import.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {export.launch("Campora-备份-${today()}.json")},::open,::exitSettings,
+                        { if (vm.prepareExport(archive)) export.launch("Campora-备份-${today()}.json") },::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
                         onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},

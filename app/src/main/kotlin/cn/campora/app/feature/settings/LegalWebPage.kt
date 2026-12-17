@@ -36,15 +36,22 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
+import java.io.File
+import java.util.concurrent.TimeUnit
 import cn.campora.app.BuildConfig
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 
-private sealed interface LegalBlock {
+internal sealed interface LegalBlock {
     data class Eyebrow(val text: String) : LegalBlock
     data class Title(val text: String) : LegalBlock
     data class Meta(val text: String) : LegalBlock
@@ -53,86 +60,220 @@ private sealed interface LegalBlock {
     data class Paragraph(val content: List<InlinePart>) : LegalBlock
     data class BulletList(val items: List<List<InlinePart>>) : LegalBlock
     data class Details(val summary: String, val body: String) : LegalBlock
-    data class Footer(val text: String) : LegalBlock
+    data class Footer(val content: List<InlinePart>) : LegalBlock
 }
 
-private sealed interface InlinePart {
+internal sealed interface InlinePart {
     data class Plain(val text: String) : InlinePart
     data class Bold(val text: String) : InlinePart
+    data class Code(val text: String) : InlinePart
     data class Link(val text: String, val url: String) : InlinePart
+    data class DocLink(val text: String, val asset: String) : InlinePart
 }
 
-private fun parseInlineParts(node: Node): List<InlinePart> {
-    val out = mutableListOf<InlinePart>()
-    fun walk(n: Node, bold: Boolean = false) {
-        when (n) {
-            is TextNode -> {
-                val t = n.text()
-                if (t.isNotEmpty()) out.add(if (bold) InlinePart.Bold(t) else InlinePart.Plain(t))
+internal object LegalHtmlParser {
+    private val allowedAssets = setOf("privacy.html", "terms.html", "licenses.html")
+
+    internal fun resolveDocAsset(href: String): String? {
+        val normalized = href.trim().substringBefore('#').substringBefore('?').trimEnd('/')
+        return when (normalized) {
+            "/privacy", "privacy.html", "https://campora.cn/privacy", "https://www.campora.cn/privacy" -> "privacy.html"
+            "/terms", "terms.html", "https://campora.cn/terms", "https://www.campora.cn/terms" -> "terms.html"
+            "/licenses", "licenses.html", "https://campora.cn/licenses", "https://www.campora.cn/licenses" -> "licenses.html"
+            else -> null
+        }?.takeIf { it in allowedAssets }
+    }
+
+    private fun parseInlineParts(node: Node): List<InlinePart> {
+        val out = mutableListOf<InlinePart>()
+        fun walk(n: Node, bold: Boolean = false) {
+            when (n) {
+                is TextNode -> {
+                    val t = n.text()
+                    if (t.isNotEmpty()) out.add(if (bold) InlinePart.Bold(t) else InlinePart.Plain(t))
+                }
+                is Element -> when (n.tagName().lowercase()) {
+                    "strong", "b" -> n.childNodes().forEach { walk(it, bold = true) }
+                    "code" -> {
+                        val code = n.text()
+                        if (code.isNotEmpty()) out.add(InlinePart.Code(code))
+                    }
+                    "a" -> {
+                        val href = n.attr("href").trim()
+                        val label = n.text().trim()
+                        val internalAsset = resolveDocAsset(href)
+                        when {
+                            label.isEmpty() -> Unit
+                            internalAsset != null -> out.add(InlinePart.DocLink(label, internalAsset))
+                            href.startsWith("https://") -> out.add(InlinePart.Link(label, href))
+                            else -> out.add(if (bold) InlinePart.Bold(label) else InlinePart.Plain(label))
+                        }
+                    }
+                    else -> n.childNodes().forEach { walk(it, bold) }
+                }
             }
-            is Element -> when (n.tagName().lowercase()) {
-                "strong", "b" -> n.childNodes().forEach { walk(it, bold = true) }
-                "a" -> {
-                    val href = n.attr("href").trim()
-                    val label = n.text().trim()
-                    if (href.startsWith("https://") && label.isNotEmpty()) {
-                        out.add(InlinePart.Link(label, href))
-                    } else if (label.isNotEmpty()) {
-                        out.add(if (bold) InlinePart.Bold(label) else InlinePart.Plain(label))
+        }
+        node.childNodes().forEach { walk(it) }
+        return out
+    }
+
+    private fun parseFooterParts(footer: Element): List<InlinePart> {
+        val spans = footer.select("> span")
+        if (spans.isEmpty()) return parseInlineParts(footer)
+        val out = mutableListOf<InlinePart>()
+        spans.forEachIndexed { idx, span ->
+            if (idx > 0) out.add(InlinePart.Plain("\n"))
+            out.addAll(parseInlineParts(span))
+        }
+        return out
+    }
+
+    fun parse(html: String, requireMainElement: Boolean = false): List<LegalBlock> {
+        val doc = Jsoup.parse(html)
+        val main = doc.selectFirst("main") ?: if (requireMainElement) return emptyList() else doc.body()
+        val blocks = mutableListOf<LegalBlock>()
+        fun parseElement(el: Element) {
+            when (el.tagName().lowercase()) {
+                "span" -> if (el.hasClass("eyebrow")) {
+                    el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.Eyebrow(it)) }
+                }
+                "div" -> when {
+                    el.hasClass("meta") -> el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.Eyebrow(it)) }
+                    el.hasClass("intro") -> blocks.add(LegalBlock.Intro(parseInlineParts(el)))
+                    else -> el.children().forEach(::parseElement)
+                }
+                "h1" -> el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.Title(it)) }
+                "h2" -> el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.SectionTitle(it)) }
+                "p" -> {
+                    val text = el.text().trim()
+                    if (el.hasClass("meta")) {
+                        if (text.isNotEmpty()) blocks.add(LegalBlock.Meta(text))
+                    } else {
+                        val parts = parseInlineParts(el)
+                        if (parts.isNotEmpty()) blocks.add(LegalBlock.Paragraph(parts))
                     }
                 }
-                else -> n.childNodes().forEach { walk(it, bold) }
+                "ul" -> {
+                    val items = el.select("> li").map(::parseInlineParts).filter { it.isNotEmpty() }
+                    if (items.isNotEmpty()) blocks.add(LegalBlock.BulletList(items))
+                }
+                "details" -> {
+                    val summary = el.selectFirst("summary")?.text()?.trim().orEmpty()
+                    val pre = el.selectFirst("pre")?.wholeText()?.trim()
+                        ?: el.children().filter { it.tagName().lowercase() != "summary" }.joinToString("\n\n") { it.text().trim() }
+                    if (summary.isNotEmpty()) blocks.add(LegalBlock.Details(summary, pre))
+                }
+                "section" -> el.children().forEach(::parseElement)
+                "footer" -> {
+                    val parts = parseFooterParts(el)
+                    if (parts.isNotEmpty()) blocks.add(LegalBlock.Footer(parts))
+                }
             }
         }
+        main.children().forEach(::parseElement)
+        return blocks
     }
-    node.childNodes().forEach { walk(it) }
-    return out
 }
 
-private fun parseLegalHtml(html: String): List<LegalBlock> {
-    val doc = Jsoup.parse(html)
-    val main = doc.selectFirst("main") ?: doc.body()
-    val blocks = mutableListOf<LegalBlock>()
-    fun parseElement(el: Element) {
-        when (el.tagName().lowercase()) {
-            "div" -> when {
-                el.hasClass("meta") -> blocks.add(LegalBlock.Eyebrow(el.text().trim()))
-                el.hasClass("intro") -> blocks.add(LegalBlock.Intro(parseInlineParts(el)))
-                else -> el.children().forEach(::parseElement)
+internal object LegalDocumentStore {
+    private const val MAX_HTML_BYTES = 2 * 1024 * 1024
+    private val http by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
+
+    fun urlForAsset(asset: String): String = when (asset) {
+        "privacy.html" -> "https://campora.cn/privacy"
+        "terms.html" -> "https://campora.cn/terms"
+        "licenses.html" -> "https://campora.cn/licenses"
+        else -> error("unsupported legal asset: $asset")
+    }
+
+    fun readCachedHtml(cacheDir: File, asset: String): String? {
+        val target = File(cacheDir, asset)
+        if (!target.isFile || target.length() !in 200L..MAX_HTML_BYTES.toLong()) return null
+        val text = runCatching { target.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        if (LegalHtmlParser.parse(text, requireMainElement = true).isEmpty()) {
+            runCatching { target.delete() }
+            return null
+        }
+        return text
+    }
+
+    fun writeCachedHtmlAtomic(cacheDir: File, asset: String, html: String): Boolean {
+        if (html.toByteArray(Charsets.UTF_8).size > MAX_HTML_BYTES) return false
+        if (LegalHtmlParser.parse(html, requireMainElement = true).isEmpty()) return false
+        return runCatching {
+            if (!cacheDir.exists()) cacheDir.mkdirs()
+            val tmp = File(cacheDir, "$asset.tmp")
+            val dest = File(cacheDir, asset)
+            tmp.writeText(html, Charsets.UTF_8)
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) {
+                dest.writeText(html, Charsets.UTF_8)
+                tmp.delete()
             }
-            "h1" -> blocks.add(LegalBlock.Title(el.text().trim()))
-            "h2" -> blocks.add(LegalBlock.SectionTitle(el.text().trim()))
-            "p" -> {
-                if (el.hasClass("meta")) blocks.add(LegalBlock.Meta(el.text().trim()))
-                else blocks.add(LegalBlock.Paragraph(parseInlineParts(el)))
-            }
-            "ul" -> {
-                val items = el.select("> li").map(::parseInlineParts).filter { it.isNotEmpty() }
-                if (items.isNotEmpty()) blocks.add(LegalBlock.BulletList(items))
-            }
-            "details" -> {
-                val summary = el.selectFirst("summary")?.text()?.trim().orEmpty()
-                val pre = el.selectFirst("pre")?.wholeText()?.trim()
-                    ?: el.children().filter { it.tagName().lowercase() != "summary" }.joinToString("\n\n") { it.text().trim() }
-                if (summary.isNotEmpty()) blocks.add(LegalBlock.Details(summary, pre))
-            }
-            "section" -> el.children().forEach(::parseElement)
-            "footer" -> blocks.add(LegalBlock.Footer(el.text().trim()))
+            true
+        }.getOrDefault(false)
+    }
+
+    fun fetchHttpsText(url: String): String {
+        require(url.startsWith("https://"))
+        val req = Request.Builder()
+            .url(url)
+            .header("Accept", "text/html,application/xhtml+xml")
+            .get()
+            .build()
+        http.newCall(req).execute().use { resp ->
+            check(resp.isSuccessful) { "HTTP ${resp.code}" }
+            val contentType = resp.header("Content-Type").orEmpty().lowercase()
+            check(contentType.isEmpty() || contentType.contains("html") || contentType.contains("text/plain"))
+            val body = resp.body?.string().orEmpty()
+            check(body.length in 200..MAX_HTML_BYTES)
+            return body
         }
     }
-    main.children().forEach(::parseElement)
-    return blocks
+
+    suspend fun syncRemote(
+        cacheDir: File,
+        asset: String,
+        fetchHtml: suspend (String) -> String = ::fetchHttpsText
+    ): String? {
+        return try {
+            val html = fetchHtml(urlForAsset(asset))
+            if (LegalHtmlParser.parse(html, requireMainElement = true).isEmpty()) return null
+            writeCachedHtmlAtomic(cacheDir, asset, html)
+            html
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 }
 
 private fun buildRichText(
     parts: List<InlinePart>,
     linkColor: Color,
-    open: (String) -> Unit
+    codeBg: Color,
+    openExternal: (String) -> Unit,
+    openInternalDoc: (String) -> Unit
 ): AnnotatedString = buildAnnotatedString {
     parts.forEach { part ->
         when (part) {
             is InlinePart.Plain -> append(part.text)
             is InlinePart.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(part.text) }
+            is InlinePart.Code -> withStyle(
+                SpanStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    background = codeBg
+                )
+            ) { append(" ${part.text} ") }
             is InlinePart.Link -> {
                 pushLink(
                     LinkAnnotation.Clickable(
@@ -144,7 +285,23 @@ private fun buildRichText(
                                 fontWeight = FontWeight.Medium
                             )
                         )
-                    ) { open(part.url) }
+                    ) { openExternal(part.url) }
+                )
+                append(part.text)
+                pop()
+            }
+            is InlinePart.DocLink -> {
+                pushLink(
+                    LinkAnnotation.Clickable(
+                        tag = "legal:${part.asset}",
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    ) { openInternalDoc(part.asset) }
                 )
                 append(part.text)
                 pop()
@@ -153,12 +310,13 @@ private fun buildRichText(
     }
 }
 
-// Pure native Compose legal reader backed by local assets/legal HTML files.
+// Native Compose legal reader backed by local cache + assets fallback and silent background HTTPS sync.
 // Participates natively in Settings' GPU top spatial blur with zero WebView theme flash.
 @Composable internal fun LegalWebPage(
     asset: String,
     dark: Boolean,
     open: (String) -> Unit,
+    onOpenDoc: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
     bottomInset: Dp = 28.dp
@@ -166,17 +324,41 @@ private fun buildRichText(
     require(asset in setOf("privacy.html", "terms.html", "licenses.html"))
     val context = LocalContext.current
     val latestOpen by rememberUpdatedState(open)
-    val blocks = remember(asset) {
+    val latestOpenDoc by rememberUpdatedState(onOpenDoc)
+    val cacheDir = remember(context) { File(context.applicationContext.filesDir, "legal_cache") }
+    var blocks by remember(asset) {
         val raw = context.assets.open("legal/$asset").bufferedReader(Charsets.UTF_8).use { it.readText() }
             .replace("{{VERSION}}", BuildConfig.VERSION_NAME)
-        parseLegalHtml(raw)
+        mutableStateOf(LegalHtmlParser.parse(raw))
+    }
+    LaunchedEffect(asset) {
+        val cached = withContext(Dispatchers.IO) { LegalDocumentStore.readCachedHtml(cacheDir, asset) }
+        if (cached != null) {
+            val cachedBlocks = withContext(Dispatchers.Default) {
+                LegalHtmlParser.parse(cached.replace("{{VERSION}}", BuildConfig.VERSION_NAME), requireMainElement = true)
+            }
+            if (cachedBlocks.isNotEmpty()) blocks = cachedBlocks
+        }
+        val remote = withContext(Dispatchers.IO) { LegalDocumentStore.syncRemote(cacheDir, asset) }
+        if (remote != null) {
+            val remoteBlocks = withContext(Dispatchers.Default) {
+                LegalHtmlParser.parse(remote.replace("{{VERSION}}", BuildConfig.VERSION_NAME), requireMainElement = true)
+            }
+            if (remoteBlocks.isNotEmpty() && remoteBlocks != blocks) blocks = remoteBlocks
+        }
     }
     val ink = CampusPalette.ink(dark)
     val muted = CampusPalette.muted(dark)
     val panel = CampusPalette.panel(dark)
+    val codeBg = CampusPalette.control(dark).copy(alpha = if (dark) .65f else .6f)
     val cardBorder = CampusPalette.cardBorder(dark)
     val divider = CampusPalette.divider(dark)
     val linkColor = CampusPalette.glassNavigationAccent(dark)
+    val handleInternalDoc: (String) -> Unit = { targetAsset ->
+        val nav = latestOpenDoc
+        if (nav != null) nav(targetAsset)
+        else latestOpen(LegalDocumentStore.urlForAsset(targetAsset))
+    }
     val listState = key(asset) { rememberLazyListState() }
 
     LazyColumn(
@@ -215,7 +397,7 @@ private fun buildRichText(
                         .padding(horizontal = 18.dp, vertical = 16.dp)
                 ) {
                     Text(
-                        buildRichText(block.content, linkColor, latestOpen),
+                        buildRichText(block.content, linkColor, codeBg, latestOpen, handleInternalDoc),
                         fontSize = 15.sp,
                         lineHeight = 24.sp,
                         color = ink
@@ -236,7 +418,7 @@ private fun buildRichText(
                     )
                 }
                 is LegalBlock.Paragraph -> Text(
-                    buildRichText(block.content, linkColor, latestOpen),
+                    buildRichText(block.content, linkColor, codeBg, latestOpen, handleInternalDoc),
                     fontSize = 15.sp,
                     lineHeight = 25.sp,
                     color = ink,
@@ -253,7 +435,7 @@ private fun buildRichText(
                         ) {
                             Text("•", fontSize = 15.sp, lineHeight = 25.sp, color = muted)
                             Text(
-                                buildRichText(itemParts, linkColor, latestOpen),
+                                buildRichText(itemParts, linkColor, codeBg, latestOpen, handleInternalDoc),
                                 fontSize = 15.sp,
                                 lineHeight = 25.sp,
                                 color = ink,
@@ -322,8 +504,9 @@ private fun buildRichText(
                 ) {
                     HorizontalDivider(thickness = .5.dp, color = divider)
                     Text(
-                        block.text,
+                        buildRichText(block.content, linkColor, codeBg, latestOpen, handleInternalDoc),
                         fontSize = 13.sp,
+                        lineHeight = 22.sp,
                         color = muted,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )

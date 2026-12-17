@@ -1,3 +1,16 @@
+## 1.3.13 / 107
+
+基于 main 518dbda（`fix/account-backup-reminder-legal-sync`）。完成静态审阅高/中优先级与性能问题修复及法务文档在线同步：
+
+- **账户安全与异步持久化（#1、#5、#6）**：`CamporaCloudClient` 抽出 `CamporaCloudGateway` 并传播 `CancellationException`（OkHttp 请求随协程取消）；`QqAccountRepository` 抽出 `QqSessionPersistence`（`QqSessionStore` 迁移至 `Dispatchers.IO + Mutex`），统一追踪/取消请求协程、引入 `sessionGeneration` 与账号身份校验及序列化持久化队列，存储写入失败不再误报成功；新增 `CloudSessionsState` 五态状态机并在 `CampusAppAccountPage.kt` 精准处理加载/失败/会话失效状态。
+- **本机备份导出与隔离（#2）**：新增 `CampusBackupBuilder` 与 `BackupCodec.encodeValidated`（`MobileAcademicModels` 补齐 `source`），支持导出当前账号/学校作用域内的实时与缓存课表/成绩/考试/空教室/教学云作业（自动脱敏 `accountLabel` 与凭据过滤、空数据拒绝导出、导入编解码往返校验、跨校/跨学号隔离）。
+- **教学云会话同步（#4）**：`SchoolIdentityStore` 增加内部锁，`BuptUcloudRepository` 引入 `TeachingSessionCoordinator`（`Mutex` 互斥刷新、`schoolGeneration` 与学号校验、服务器拒绝 `UcloudSessionRejected` 强制绕过有效期窗口刷新，全失败即清空旧会话）并与 `CampusViewModel.refreshSchoolSession()` 保持会话同步。
+- **提醒来源解耦（#3）**：在 `ReminderPlan.kt`、`ReminderSettings.kt` 与 `ReminderEngine.kt` 抽出 `ReminderSyncPolicy` / `ReminderSyncSpec`，解除教学云作业与班车提醒对 `mobile.connected` 的耦合，按数据源独立更新/清理提醒并强化通知去重键。
+- **法务文档在线同步**：同步更新 `app/src/main/assets/legal/{privacy,terms,licenses}.html`，升级 `LegalWebPage.kt` 为缓存优先 + 后台静默 HTTPS 拉取 `https://campora.cn/{privacy,terms,licenses}`，新增 `<span class="eyebrow">`、`<code>` 与页脚内链导航支持。
+- **自动化验证**：本地完成 44 组共 157 项单元测试（全部通过）、`lintDebug`、`assembleDebug`、`assembleRelease`（无签名 R8 裁剪包）、`scanRuntimeLicenses` 与 SFCompose 校验；iQOO 13 真机覆盖安装与端到端交互尚未实测（未验证）。
+
+---
+
 ## 1.3.12 / 106
 
 Liquid Glass 标签栏胶囊内的文字与实心图标共用前景色，浅色模式为 `#1C1C1E`，深色模式为 `#F5F5F7`。胶囊外保留原有文字和镂空图标配色。覆盖范围跟随手势变化，详见 [LIQUID_GLASS.md](LIQUID_GLASS.md)。

@@ -39,29 +39,15 @@ internal object ReminderEngine {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // Called on IO. Only the minimum fields for enabled reminders are kept.
-    suspend fun sync(c:Context,opt:ReminderOptions,scope:String,campus:String,data:JSONObject,
+    suspend fun sync(c:Context,opt:ReminderOptions,scope:String,spec:ReminderSyncSpec,data:JSONObject,
                      archive:Boolean):Int=lock.withLock {
+        val campus=spec.busCampus
         val p=prefs(c)
         val same=p.getString("scope","")==scope && p.getBoolean("archive",false)==archive
         if(!opt.enabled && options(c)==opt && !p.contains("events")) return@withLock 0
         val old=if(same && opt.enabled) events(p) else emptyList()
         val now=System.currentTimeMillis()
-        val list=buildList {
-            if(opt.enabled && scope.isNotEmpty()) {
-                if(opt.before || opt.live) {
-                    if(data.has("academicSchedule")) addAll(ReminderPlan.lessons(data))
-                    else if(!archive) addAll(old.filter { it.kind==ReminderKind.COURSE })
-                }
-                if(opt.exams) {
-                    if(data.has("examSnapshot")) addAll(ReminderPlan.deadlines(data,ReminderKind.EXAM))
-                    else if(!archive) addAll(old.filter { it.kind==ReminderKind.EXAM })
-                }
-                if(opt.homework) {
-                    if(data.has("assignmentSnapshot")) addAll(ReminderPlan.deadlines(data,ReminderKind.HOMEWORK))
-                    else if(!archive) addAll(old.filter { it.kind==ReminderKind.HOMEWORK })
-                }
-            }
-        }.filter { ReminderPlan.retain(it,now,opt) }.distinct().sortedBy { it.start }
+        val list=ReminderPlan.planEvents(opt,scope,spec,data,old,now)
         if(!same || p.getString("campus","")!=campus || options(c).privateLock!=opt.privateLock) clear(c)
         if(!opt.enabled) {
             c.getSystemService(AlarmManager::class.java).cancel(timer(c))
@@ -75,7 +61,14 @@ internal object ReminderEngine {
             .putString("scope",scope).putBoolean("archive",archive)
             .putString("events",encoded.toString()).apply()
         render(c)
-        list.count { it.end>now }
+        val busCount=if(opt.bus && campus in setOf("shahe","xitucheng")) {
+            val localDate=Instant.ofEpochMilli(now).atZone(reminderZone).toLocalDate()
+            val ref=runCatching {
+                c.assets.open("school/bupt/campus_reference.json").bufferedReader().use { JSONObject(it.readText()) }
+            }.getOrNull()
+            if(ref!=null) ReminderPlan.buses(ref,campus,localDate).count { it.end>now } else 0
+        } else 0
+        list.count { it.end>now }+busCount
     }
     suspend fun tick(c:Context,packageReplaced:Boolean)=lock.withLock { render(c,packageReplaced) }
 
@@ -178,7 +171,8 @@ internal object ReminderEngine {
         val active=mutableSetOf<String>()
         items.filter { it.kind!=ReminderKind.COURSE && now in (it.start-it.kind.lead*minuteMs) until it.start }
             .forEach { event ->
-                val key=event.kind.name+":"+event.start+":"+event.title.hashCode()
+                val uniqueSuffix=event.id.ifBlank { event.title.hashCode().toString() }
+                val key="${event.kind.name}:${event.start}:$uniqueSuffix"
                 active.add(key)
                 // Refresh only still-visible reminders on upgrade. Never revive a dismissed card.
                 val refresh=packageReplaced && notifications.any { it.id==12703 && it.tag==key }

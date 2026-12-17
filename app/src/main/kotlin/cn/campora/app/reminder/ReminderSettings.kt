@@ -31,6 +31,73 @@ import cn.campora.app.feature.settings.*
 
 internal data class ReminderTarget(val route:String,val archive:Boolean)
 
+internal data class ReminderSyncPlanResult(
+    val fromBackup:Boolean,
+    val scope:String,
+    val spec:ReminderSyncSpec,
+    val input:JSONObject,
+    val sourceLabels:List<String>
+)
+
+internal object ReminderSyncPolicy {
+    fun plan(
+        opt:ReminderOptions,
+        business:CampusBusinessContext,
+        data:JSONObject,
+        archive:Boolean
+    ):ReminderSyncPlanResult {
+        val fromBackup=archive && opt.useArchive
+        val isBupt=business.school.id=="bupt"
+        val hasIdentity=isBupt && business.identity?.schoolId=="bupt"
+        val mobileConnected=hasIdentity &&
+            business.mobile.connected &&
+            business.mobile.account==business.identity.studentId
+        val mobileBusy=hasIdentity && business.mobile.busy && !mobileConnected
+        val busCampus=if(isBupt && business.campus in setOf("shahe","xitucheng")) business.campus else ""
+        val homeworkAvailable=if(fromBackup) {
+            business.provider.supportsMobileAcademic && data.has("assignmentSnapshot")
+        } else {
+            !archive && hasIdentity && data.has("assignmentSnapshot")
+        }
+        val scheduleAvailable=if(fromBackup) {
+            business.provider.supportsMobileAcademic && data.has("academicSchedule")
+        } else {
+            !archive && mobileConnected && data.has("academicSchedule")
+        }
+        val examsAvailable=if(fromBackup) {
+            business.provider.supportsMobileAcademic && data.has("examSnapshot")
+        } else {
+            !archive && mobileConnected && data.has("examSnapshot")
+        }
+        val spec=ReminderSyncSpec(
+            keepScheduleWhileBusy=!archive && mobileBusy,
+            scheduleAvailable=scheduleAvailable,
+            examsAvailable=examsAvailable,
+            homeworkAvailable=homeworkAvailable,
+            busCampus=busCampus
+        )
+        val input=if(fromBackup || (!archive && (mobileConnected || homeworkAvailable))) data else JSONObject()
+        val scope=when {
+            fromBackup -> "local"
+            !archive && hasIdentity -> MessageDigest.getInstance("SHA-256")
+                .digest(business.scopeKey.toString().toByteArray()).joinToString("") { "%02x".format(it) }
+            else -> ""
+        }
+        val sourceLabels=buildList {
+            if(fromBackup) {
+                add("离线备份")
+            } else {
+                if((opt.before || opt.live) && scheduleAvailable || (opt.exams && examsAvailable)) {
+                    add("移动教务")
+                }
+                if(opt.homework && homeworkAvailable) add("教学云作业")
+            }
+            if(opt.bus && busCampus.isNotBlank()) add("校车班次")
+        }
+        return ReminderSyncPlanResult(fromBackup,scope,spec,input,sourceLabels)
+    }
+}
+
 internal class ReminderCoordinator(private val app:Application,private val jobs:CoroutineScope) {
     val target=MutableStateFlow<ReminderTarget?>(null)
     val viewingArchive=MutableStateFlow(false)
@@ -49,25 +116,15 @@ internal class ReminderCoordinator(private val app:Application,private val jobs:
     suspend fun sync(opt:ReminderOptions,business:CampusBusinessContext,data:JSONObject,archive:Boolean) {
         if(!business.ready) return
         viewingArchive.value=archive
-        if(opt.enabled && !archive && business.identity!=null && business.mobile.busy && !business.mobile.connected) return
-        val fromBackup=archive && opt.useArchive
-        val live=business.mobile.connected && business.identity!=null
-        val input=if(fromBackup || (!archive && live)) data else JSONObject()
-        val campus=if(business.school.id=="bupt") business.campus else ""
+        val plan=ReminderSyncPolicy.plan(opt,business,data,archive)
         status.value=try {
             val count=withContext(Dispatchers.IO) {
-                val scope=when {
-                    fromBackup -> "local"
-                    !archive && live -> MessageDigest.getInstance("SHA-256")
-                        .digest(business.scopeKey.toString().toByteArray()).joinToString("") { "%02x".format(it) }
-                    else -> ""
-                }
-                ReminderEngine.sync(app,opt,scope,campus,input,fromBackup)
+                ReminderEngine.sync(app,opt,plan.scope,plan.spec,plan.input,plan.fromBackup)
             }
             when {
                 !opt.enabled -> "通知已关闭"
-                archive && !fromBackup -> "当前查看离线备份，未启用备份日程提醒。"
-                count>0 -> (if(fromBackup) "离线备份" else "移动教务")+" · 已安排 $count 项日程"
+                archive && !plan.fromBackup -> "当前查看离线备份，未启用备份日程提醒。"
+                count>0 -> (plan.sourceLabels.ifEmpty { listOf("本地提醒") }.joinToString(" / "))+" · 已安排 $count 项日程"
                 else -> "没有可用的课程或截止时间，获取数据后将自动更新。"
             }
         } catch(e:CancellationException) { throw e }

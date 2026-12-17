@@ -395,6 +395,15 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                 asset=legalAsset,
                 dark=dark,
                 open=open,
+                onOpenDoc={ targetAsset ->
+                    val targetSection=when(targetAsset) {
+                        "privacy.html" -> "隐私政策"
+                        "terms.html" -> "使用条款"
+                        "licenses.html" -> "开源许可"
+                        else -> null
+                    }
+                    if(targetSection!=null) openSection(targetSection)
+                },
                 topInset=settingsTopSpace,
                 bottomInset=safeBottom+28.dp,
                 modifier=Modifier.fillMaxSize()
