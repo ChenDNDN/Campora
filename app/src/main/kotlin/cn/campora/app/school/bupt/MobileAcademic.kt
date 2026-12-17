@@ -4,7 +4,10 @@ import cn.campora.app.*
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -32,13 +35,34 @@ internal fun parseMobileResponse(raw: String): JSONObject {
 /** Read-only experimental client. Protocol referenced from public wts_py & AcademicClient.
  * No password storage, logging, redirects, third-party services or TLS exceptions. */
 internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt.edu.cn") {
+    private val originHost=origin.toHttpUrl().host
+    private val cookies=mutableListOf<Cookie>()
     private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .callTimeout(25,TimeUnit.SECONDS).build()
+        .callTimeout(25,TimeUnit.SECONDS)
+        .cookieJar(object:CookieJar {
+            override fun saveFromResponse(url:HttpUrl,cookies:List<Cookie>) {
+                if(url.host!=originHost && !url.host.endsWith(".$originHost")) return
+                synchronized(this@MobileAcademic.cookies) {
+                    val now=System.currentTimeMillis()
+                    cookies.forEach { c ->
+                        this@MobileAcademic.cookies.removeAll { it.name==c.name && it.domain==c.domain && it.path==c.path }
+                        if(c.expiresAt>now) this@MobileAcademic.cookies.add(c)
+                    }
+                }
+            }
+            override fun loadForRequest(url:HttpUrl):List<Cookie> {
+                if(url.host!=originHost && !url.host.endsWith(".$originHost")) return emptyList()
+                val now=System.currentTimeMillis()
+                return synchronized(this@MobileAcademic.cookies) {
+                    this@MobileAcademic.cookies.filter { it.expiresAt>now && it.matches(url) }
+                }
+            }
+        }).build()
     @Volatile private var token:String?=null
     val connected:Boolean get()=token!=null
     fun sessionToken():String=token ?: error("请先连接移动教务")
     fun restore(value:String) { require(validMobileToken(value)); token=value }
-    fun clear() { token=null; client.dispatcher.cancelAll() }
+    fun clear() { token=null; synchronized(cookies) { cookies.clear() }; client.dispatcher.cancelAll() }
     private suspend fun request(path:String,query:Map<String,String> = emptyMap(),
         form:FormBody?=null,get:Boolean=false,authenticated:Boolean=true,
         referer:String="$origin/sjd/"):JSONObject=withContext(Dispatchers.IO) {
@@ -94,10 +118,19 @@ internal class MobileAcademic(private val origin:String="https://jwglweixin.bupt
             term.trim().ifEmpty { currentTerm() }.also { require(it.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "学期格式不正确" } }
         } else ""
         val json=when(kind) {
-            MobileQuery.SCHEDULE -> request("student/curriculum",mapOf("week" to "all"),referer="$origin/sjd/#/restClassroom")
+            MobileQuery.SCHEDULE -> request("student/curriculum",mapOf("week" to "all"),referer="$origin/sjd/")
             MobileQuery.EXAMS -> request("student/examinationArrangement",mapOf("semester" to semester),referer="$origin/sjd/#/login")
             MobileQuery.GRADES -> request("student/termGPA",mapOf("semester" to semester,"type" to "1"),referer="$origin/sjd/#/login")
-            MobileQuery.ROOMS -> request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/#/restClassroom")
+            MobileQuery.ROOMS -> try {
+                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/")
+            } catch(e:kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch(e:MobileSessionRejected) {
+                throw e
+            } catch(_:Exception) {
+                kotlinx.coroutines.delay(450)
+                request("todayClassrooms",mapOf("campusId" to mobileCampusId(campus)),referer="$origin/sjd/")
+            }
             MobileQuery.TERMS -> request("semesterList",referer="$origin/sjd/#/login")
         }
         val data=json.opt("data")

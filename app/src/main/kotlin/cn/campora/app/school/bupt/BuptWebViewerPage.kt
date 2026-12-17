@@ -176,8 +176,15 @@ import cn.campora.app.school.*
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
                             if (url?.contains("ucloud.bupt.edu.cn", ignoreCase = true) == true) {
-                                BuptWebSessionBridge.extractUcloudCookies()?.let { (token, uuid) ->
-                                    onUcloudSessionCaptured?.invoke(token, uuid)
+                                val immediate = BuptWebSessionBridge.extractUcloudCookies()
+                                if (immediate != null) {
+                                    onUcloudSessionCaptured?.invoke(immediate.first, immediate.second)
+                                } else {
+                                    view?.postDelayed({
+                                        BuptWebSessionBridge.extractUcloudCookies()?.let { (token, uuid) ->
+                                            onUcloudSessionCaptured?.invoke(token, uuid)
+                                        }
+                                    }, 900L)
                                 }
                             }
                         }

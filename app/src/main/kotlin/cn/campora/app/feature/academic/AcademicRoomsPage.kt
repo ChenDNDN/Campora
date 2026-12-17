@@ -251,8 +251,10 @@ internal object AcademicRoomsLogic {
         data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == selectedCampus }
     }
 
-    LaunchedEffect(selectedCampus, online) {
-        if (online && mobile.rooms[selectedCampus] == null && !mobile.busy) {
+    var autoQueriedCampuses by remember(mobile?.account, mobile?.connected) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(selectedCampus, online, mobile?.busy) {
+        if (online && mobile.rooms[selectedCampus] == null && !mobile.busy && selectedCampus !in autoQueriedCampuses) {
+            autoQueriedCampuses = autoQueriedCampuses + selectedCampus
             repo.query(MobileQuery.ROOMS, "", selectedCampus)
         }
     }
@@ -303,7 +305,7 @@ internal object AcademicRoomsLogic {
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        listOf("shahe" to "沙河校区", "xitucheng" to "西土城").forEach { (id, label) ->
+                        listOf("shahe" to "沙河校区", "xitucheng" to "西土城路校区").forEach { (id, label) ->
                             val active = selectedCampus == id
                             Box(
                                 Modifier.weight(1f)

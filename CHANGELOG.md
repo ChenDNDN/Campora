@@ -1,3 +1,21 @@
+# 1.3.21 / 115（空教室稳定性/西土城路校区命名、教学云会话捕获加固与官网预览/法务双端版本号同步）
+
+- **空教室查询与西土城路校区命名修复（`MobileAcademic.kt` / `MobileAcademicModels.kt` / `AcademicRoomsPage.kt`）**：
+  - `MobileAcademic` 新增针对教务域名的内存 `CookieJar`（随会话清理），使用无片段 `Referer: .../sjd/`，并在空闲教室接口出现网关偶发异常时自动短延迟重试一次；
+  - `MobileAcademicModels.rooms()` 对夜间无节次的 `[{"CLASSROOMS":{"array":false}}]` 占位响应直接跳过并返回 0 节次，不再误报解析异常；
+  - `AcademicRoomsPage` 修正切换校区在 `mobile.busy` 期间漏触发自动查询的问题，并将分段按钮文案「西土城」改为「西土城路校区」。
+- **教学云会话捕获加固（`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt`）**：
+  - `extractUcloudCookies()` 兼容读取 `UCLOUD_HOME_URL` 与 `UCLOUD_ASSIGNMENTS_URL` Cookie，`decodeJwtMeta()` 兼容剥离可选 `bearer ` 前缀；
+  - `mintUcloudSessionViaWebView()` 放宽 CAS 跳转等待并在检测到登录密码框时才提前结束，同时补充从 `localStorage`（`iClass-token` / `saber-access-token` / `iClass-uuid`）提取会话；`BuptWebViewerPage` 补齐页面加载后延迟捕获 Cookie 兜底。
+- **官网同步（`Campora-Cloud`）**：
+  - `privacy.html`、`terms.html`、`licenses.html` 顶部与底部 `<footer>` 均绑定 `.legal-app-version`，随 `/v1/app/version` 返回的 `latestVersionName` 同步刷新；
+  - `website/index.html` 手机预览框按 `1.3.21` 实际 App 界面（置顶公告卡、正在上课、校园服务 4 宫格、空教室「沙河/西土城路校区」与作业/我的）重新绘制。
+- **测试与验证**：
+  - `MobileAcademicModelsTest` 与 `BuptUcloudAndSessionTest` 补充 `array:false` 占位解析、断续异常重试与 `bearer ` 前缀 JWT 解码测试；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机空教室、教学云作业与覆盖安装待 CI 发布包验收（未验证）。
+
+---
+
 # 1.3.20 / 114（同步仓库更名为 `ChenDNDN/Campora-Android`）
 
 - **仓库地址与客户端内置链接同步（`CamporaCloudApi.kt` / `CampusFixedHeader.kt` / `NativeSettings.kt` / `assets/legal/*.html` / `README.md` / `docs/TASKS.md`）**：

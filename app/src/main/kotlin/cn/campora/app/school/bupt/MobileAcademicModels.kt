@@ -134,7 +134,9 @@ internal object MobileAcademicModels {
         val buckets=linkedMapOf<String,PeriodBucket>()
         val splitRegex=Regex("[,，、\\r\\n]+")
         list.forEach { row ->
+            val key=listOf("classrooms","CLASSROOMS","Classrooms").firstOrNull { row.has(it) } ?: error("未识别教室列表")
             val rawNode=field(row,"nodeName","NODENAME","nodename")
+            if(rawNode.isBlank() && row.opt(key) is JSONObject) return@forEach
             val nodeNum=Regex("[0-9]+").find(rawNode)?.value?.toIntOrNull()
             val displayName=when {
                 nodeNum!=null -> "第 $nodeNum 节"
@@ -145,7 +147,6 @@ internal object MobileAcademicModels {
             val displayTime=rawTime.ifBlank {
                 if(nodeNum!=null && nodeNum in 1..slots.size) "${slots[nodeNum-1].first}–${slots[nodeNum-1].second}" else ""
             }.take(80)
-            val key=listOf("classrooms","CLASSROOMS","Classrooms").firstOrNull { row.has(it) } ?: error("未识别教室列表")
             val bucket=buckets.getOrPut(displayName) {
                 PeriodBucket(nodeNum ?: Int.MAX_VALUE,displayName,displayTime,linkedSetOf())
             }
@@ -161,7 +162,6 @@ internal object MobileAcademicModels {
                         bucket.rooms.add(item)
                     }
                 }
-                is JSONObject,null,JSONObject.NULL -> Unit
                 else -> Unit
             }
             require(bucket.rooms.size<=3000)

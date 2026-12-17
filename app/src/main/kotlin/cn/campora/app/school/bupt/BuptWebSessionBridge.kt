@@ -104,13 +104,18 @@ internal object BuptWebSessionBridge {
     }
 
     fun extractUcloudCookies(): Pair<String, String>? = runCatching {
-        parseUcloudCookiePair(CookieManager.getInstance().getCookie(UCLOUD_HOME_URL))
+        val manager = CookieManager.getInstance()
+        parseUcloudCookiePair(manager.getCookie(UCLOUD_HOME_URL))
+            ?: parseUcloudCookiePair(manager.getCookie(UCLOUD_ASSIGNMENTS_URL))
     }.getOrNull()
 
     fun decodeJwtMeta(token: String, defaultNowMs: Long = System.currentTimeMillis()): Pair<Long, String> {
         val fallbackExp = defaultNowMs + 3_600_000L
         return runCatching {
-            val parts = token.split('.')
+            val bare = token.trim()
+                .removePrefix("bearer ").removePrefix("Bearer ")
+                .trim()
+            val parts = bare.split('.')
             if (parts.size < 2) return fallbackExp to ""
             val payloadBytes = java.util.Base64.getUrlDecoder().decode(parts[1])
             val json = JSONObject(String(payloadBytes, Charsets.UTF_8))
@@ -226,11 +231,31 @@ internal object BuptWebSessionBridge {
                                     val host = runCatching { Uri.parse(url).host?.lowercase(Locale.ROOT) }.getOrNull()
                                     if (host == "auth.bupt.edu.cn") {
                                         handler.postDelayed({
-                                            if (!settled && extractUcloudCookies() == null) {
-                                                val currentHost = runCatching { Uri.parse(webView?.url).host?.lowercase(Locale.ROOT) }.getOrNull()
-                                                if (currentHost == "auth.bupt.edu.cn") finish(null)
+                                            if (settled || extractUcloudCookies() != null) return@postDelayed
+                                            val currentHost = runCatching { Uri.parse(webView?.url).host?.lowercase(Locale.ROOT) }.getOrNull()
+                                            if (currentHost == "auth.bupt.edu.cn") {
+                                                view?.evaluateJavascript(
+                                                    "(function(){return !!document.querySelector('input[name=\"password\"],input[type=\"password\"]');})()"
+                                                ) { raw ->
+                                                    if (raw == "true" && !settled) finish(null)
+                                                }
                                             }
-                                        }, 1_200L)
+                                        }, 2_800L)
+                                    } else if (host == "ucloud.bupt.edu.cn") {
+                                        view?.evaluateJavascript(
+                                            "(function(){try{return JSON.stringify({t:localStorage.getItem('iClass-token')||localStorage.getItem('saber-access-token')||'',u:localStorage.getItem('iClass-uuid')||''});}catch(e){return '';}})()"
+                                        ) { raw ->
+                                            if (settled) return@evaluateJavascript
+                                            val cleanJson = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull().orEmpty()
+                                            if (cleanJson.startsWith("{")) {
+                                                val obj = runCatching { JSONObject(cleanJson) }.getOrNull()
+                                                val tok = obj?.optString("t").orEmpty().trim()
+                                                val uid = obj?.optString("u").orEmpty().trim()
+                                                if (tok.isNotBlank()) {
+                                                    sessionFromUcloudCookies(identity, tok, uid)?.let { finish(it) }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
