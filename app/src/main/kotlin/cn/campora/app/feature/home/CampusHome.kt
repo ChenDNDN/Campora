@@ -581,7 +581,7 @@ private fun formatNoticeDate(publishedAtSec: Long): String {
                         when {
                             assignments?.optBoolean("mobileLive")==true -> "教学云同步"
                             assignments!=null -> "离线作业记录"
-                            bupt && context.identity!=null -> "点击免密查看教学云"
+                            bupt && context.identity!=null -> "点击同步教学云"
                             else -> "认证后查看作业"
                         },{go("assignments")})
                     HomeMetric(modifier,stacked,SettingsGlyphs.academic,

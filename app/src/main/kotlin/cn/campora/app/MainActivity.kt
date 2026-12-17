@@ -322,6 +322,7 @@ class MainActivity : ComponentActivity() {
     // Keep the underlying stack and all pager/scroll positions while viewing a lesson.
     val canViewCourse=CampusBusinessPolicy.gate(business,"schedule",archive)==AccessGate.OPEN
     var sheetCourseId by remember(business.scopeKey,archive,canViewCourse) { mutableStateOf<String?>(null) }
+    var webAssignmentId by rememberSaveable { mutableStateOf("") }
     fun go(key:String) {
         if(key.startsWith("course/")) {
             val id=Uri.decode(key.removePrefix("course/"))
@@ -380,7 +381,10 @@ class MainActivity : ComponentActivity() {
             }
             else scope.launch { snackbar.showSnackbar("当前学校不支持该服务") }
         } else {
-            val target=CampusNavigationPolicy.detailRoute(key)
+            val target=if(key.startsWith("bupt_web/ucloud_assignment/")) {
+                webAssignmentId=Uri.decode(key.removePrefix("bupt_web/ucloud_assignment/"))
+                "bupt_web/ucloud_assignment"
+            } else CampusNavigationPolicy.detailRoute(key)
             if(CampusNavigationPolicy.shouldPush(route,target)) {
                 focusManager.clearFocus(force=true)
                 keyboard?.hide()
@@ -567,12 +571,16 @@ class MainActivity : ComponentActivity() {
                                         "schedule" -> Schedule(data,::open,{goLatest(it)})
                                         "rooms" -> Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.mobileAcademic)
                                         "bus" -> Bus(reference,campus,::open)
-                                        "assignments" -> Snapshot(
-                                            data,"assignmentSnapshot","assignments",::open,
-                                            ucloud=if(archive) null else ucloud,
-                                            onSyncUcloud={vm.syncBuptUcloud()},
-                                            onLoadDetail={vm.loadBuptAssignmentDetail(it)},
-                                            onOpenUcloudWeb=if(business.school.id=="bupt" && !archive) ({goLatest("bupt_web/ucloud")}) else null
+                                        "assignments" -> AcademicAssignmentsPage(
+                                            data = data,
+                                            ucloud = if(archive) null else ucloud,
+                                            open = ::open,
+                                            onSyncUcloud = { vm.syncBuptUcloud() },
+                                            onLoadDetail = { vm.loadBuptAssignmentDetail(it) },
+                                            onOpenUcloudWeb = if(business.school.id=="bupt" && !archive) ({ goLatest("bupt_web/ucloud") }) else null,
+                                            onOpenAssignmentWeb = if(business.school.id=="bupt" && !archive) ({ id ->
+                                                goLatest("bupt_web/ucloud_assignment/" + Uri.encode(id))
+                                            }) else null
                                         )
                                         "exams" -> AcademicExamsPage(data,mobile,vm.mobileAcademic,campus,::open)
                                         else -> Unit
@@ -586,23 +594,32 @@ class MainActivity : ComponentActivity() {
                     campusPage("exams") { GatedBusiness(business,"exams",archive,{goLatest(it)}) { AcademicExamsPage(data,mobile,vm.mobileAcademic,campus,::open) } }
                     campusPage("assignments") {
                         GatedBusiness(business,"assignments",archive,{goLatest(it)}) {
-                            Snapshot(
-                                data,"assignmentSnapshot","assignments",::open,
-                                ucloud=if(archive) null else ucloud,
-                                onSyncUcloud={vm.syncBuptUcloud()},
-                                onLoadDetail={vm.loadBuptAssignmentDetail(it)},
-                                onOpenUcloudWeb=if(business.school.id=="bupt" && !archive) ({goLatest("bupt_web/ucloud")}) else null
+                            AcademicAssignmentsPage(
+                                data = data,
+                                ucloud = if(archive) null else ucloud,
+                                open = ::open,
+                                onSyncUcloud = { vm.syncBuptUcloud() },
+                                onLoadDetail = { vm.loadBuptAssignmentDetail(it) },
+                                onOpenUcloudWeb = if(business.school.id=="bupt" && !archive) ({ goLatest("bupt_web/ucloud") }) else null,
+                                onOpenAssignmentWeb = if(business.school.id=="bupt" && !archive) ({ id ->
+                                    goLatest("bupt_web/ucloud_assignment/" + Uri.encode(id))
+                                }) else null
                             )
                         }
                     }
                     campusPage("bupt_web/ucloud") {
                         GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,::open) { nav.popBackStack() }
+                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,::open,vm::captureBuptUcloudCookies) { nav.popBackStack() }
+                        }
+                    }
+                    campusPage("bupt_web/ucloud_assignment") {
+                        GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
+                            BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,::open,vm::captureBuptUcloudCookies) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/ucloud_home") {
                         GatedBusiness(business,"bupt_web/ucloud_home",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,::open) { nav.popBackStack() }
+                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,::open,vm::captureBuptUcloudCookies) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/notices") {
@@ -709,8 +726,7 @@ class MainActivity : ComponentActivity() {
                         { if (vm.prepareExport(archive)) export.launch("Campora-备份-${today()}.json") },::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
-                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},
-                        onOpenUcloudWeb={ exitSettings(); goLatest("bupt_web/ucloud") })
+                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})
                 }
             }
             if(scannerShowing) {

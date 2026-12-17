@@ -1,3 +1,26 @@
+# 1.3.19 / 113（学期下拉选择器、空闲教室优化重构与教学云作业 Cookie 重设计）
+
+- **点选式下拉学期选择器（`AcademicPages.kt` / `AcademicExamsPage.kt`）**：
+  - 将原先横向滑动切换的 `AcademicTermPicker`（以及考试安排页、离线成绩列表内的横向 `CampusPillChip` 行）重构为单行胶囊触发栏 + `CampusOverflowMenu` 垂直下拉列表（左标题、右当前学期与旋转箭头对齐）；
+  - 彻底消除与 `DailyPager` 横向翻页的手势冲突及多学期左右滑动不便；支持「当前学期 · <学期ID>」提示、选中勾选状态与垂直滚动（最高 `320.dp`）。
+- **空闲教室查询与解析优化（`MobileAcademic.kt` / `MobileAcademicModels.kt` / `MobileAcademicRepository.kt`）**：
+  - 对照参考客户端调整 `todayClassrooms` 请求为 `POST`（附带 `Referer: .../sjd/#/restClassroom`、`Cache-Control: no-store` 与 `token` 请求头）；
+  - 新增 `parseMobileResponse()` 检测学校网关拼接返回的尾部 `code != "1"` 错误 JSON，避免把错误载荷传给解析器；
+  - 放宽 `MobileAcademicModels.rooms()` 对非 1–14 节次名、服务端 `NODETIME`、`{"array":false}` 空占位对象、`JSONArray` 以及 `、` / `\n` 分隔符的兼容，并放宽安全错误提示长度至 72 字符。
+- **空闲教室页面重构对齐「日常」规范（`AcademicRoomsPage.kt` / `AcademicPages.kt`）**：
+  - 将原 `AcademicPages.kt` 中旧版 `Rooms()` 独立移出至 `AcademicRoomsPage.kt` 并对齐「班车 / 考试 / 课表」风格；
+  - 去掉顶部冗余 `CacheNotice` 卡片与红色日期字样，顶部第 1 行采用 `44.dp`「沙河校区 | 西土城」分段胶囊 + `44.dp` 圆形刷新钮，第 2 行为 `44.dp` 胶囊搜索框，第 3 行为「仅看当前起」与「避开我有课（自动读取当日非隐藏课表）」筛选项；
+  - 增加 `24.dp` 摘要概览卡与节次折叠卡片（默认展开首个匹配节次，搜索时全部展开），卡片内按教学楼分组并用 `FlowRow` 展示简洁「教室号 + 容量」胶囊，底部使用统一 `CampusHintNote` 来源说明。
+- **教学云作业对齐 `ucloud_plus` 与日常 `24.dp` 规范重设计（`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` / `BuptUcloudClient.kt` / `BuptUcloudRepository.kt` / `Data.kt` / `AcademicAssignmentsPage.kt` / `MainActivity.kt`）**：
+  - **Cookie 优先会话链路**：参考 `5upernova-heng/ucloud_plus` 彻底移除对 OAuth Basic Auth 与构建期 `CAMPUS_UCLOUD_CLIENT_ID` 的阻塞要求；新增 `BuptWebSessionBridge.mintUcloudSessionViaWebView()` 利用本地加密保存的 `auth.bupt.edu.cn` 会话凭证在后台受限 WebView 自动签发 `iClass-token` + `iClass-uuid`，并在访问 `BuptWebViewerPage`（`ucloud.bupt.edu.cn`）时通过 `onUcloudSessionCaptured` 实时回写最新 Cookie 会话，支持 JWT 载荷回退解析（`exp` / `user_id`）；
+  - **接口协议与附件下载对齐**：`BuptUcloudClient` 在 `/ykt-site/...` 接口统一仅发送 `Blade-Auth` 请求头，`POST /ykt-site/work/student/list` 请求体补齐 `userId`；新增 `UcloudResource`、`resourceLinks` 与 `resourceDownloadUrl()`（按 `md5(resourceId + salt)` 生成 `oauthKey`）；`BuptUcloudRepository` 对齐当前在修课程并采用有界并发（`Semaphore(4)`）批量拉取各科作业；
+  - **日常 `24.dp` 旗舰作业页面与冗余清理**：将原 `AcademicPages.kt` 内 `AcademicList` 与未使用的 `Snapshot()`（旧版考试/作业页）清理，在 `AcademicAssignmentsPage.kt` / `MainActivity.kt` 提供顶部 `44.dp` 分段状态胶囊（「全部 | 待完成 | 已完成」）+ `44.dp` 刷新按钮 + 「教学云 ↗」、课程下拉筛选 `CampusOverflowMenu`、作业概览摘要卡与带语义色条的统一 `24.dp` 作业卡片；点击单条作业平滑展开详情、得分/评语、可点击下载附件胶囊及直达 `assignmentDetails_fullpage` 的跳转入口；同步移除 `SchoolAccountPage.kt`、`NativeSettings.kt`、`CampusHubPages.kt` 中重复的旧版「教学云同步 / 免密查看教学云作业 / 前往官方教学云」入口及 `CampusHome.kt` 旧版免密提示文案。
+- **测试与验证**：
+  - `MobileAcademicModelsTest`、`AcademicRoomsTest` 与 `BuptUcloudAndSessionTest` 覆盖学期选项逻辑、`POST` + `Referer`、拼接错误 JSON、`{"array":false}`、当日课程有课节次过滤、`ucloud_plus` Cookie/JWT/MD5 下载链接、`Blade-Auth` + `userId` 载荷及作业筛选逻辑；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13（Android 16 / OriginOS）真机下拉学期切换、空闲教室新版界面/查询、教学云 WebView SSO 免配拉取、附件下载及覆盖安装尚未实测（未验证）。
+
+---
+
 # 1.3.18 / 112（修复常规公告下线再上线后无法再次显示问题）
 
 - **常规公告关闭状态与再上线联动修复（`CamporaCloudApi.kt` & `Campora-Cloud`）**：

@@ -595,8 +595,6 @@ import cn.campora.app.school.bupt.parseBusMinutes
                         action = { go(target) }
                     )
                 }
-                if (gate == AccessGate.OFFLINE_BACKUP_ONLY && route == "assignments")
-                    Line("前往官方教学云", action = { go("official_cloud") })
             }
         }
     }

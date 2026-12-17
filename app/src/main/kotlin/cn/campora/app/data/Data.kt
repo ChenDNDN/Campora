@@ -46,13 +46,22 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val schoolSessionState=_schoolSessionState.asStateFlow()
     private val schoolFlow=SchoolLoginFlow()
     private val teachingCoordinator:TeachingSessionCoordinator=TeachingSessionCoordinator(
-        configured={ TeachingCloud.configured },
+        configured={ true },
         currentIdentity={ _schoolIdentity.value },
         currentGeneration={ schoolGeneration },
         currentSsoCookies={ _schoolSsoCookies.value },
-        refreshWithSession={ existing -> TeachingCloud.refresh(existing) },
+        refreshWithSession={ existing ->
+            if(TeachingCloud.configured && existing.refresh.isNotBlank()) TeachingCloud.refresh(existing) else null
+        },
         mintFromCookies={ cookies ->
-            schoolFlow.mintFromSavedCookies(cookies)?.let { TeachingAuthOutcome(it.identity,it.session,it.ssoCookies) }
+            val oauth=if(TeachingCloud.configured) schoolFlow.mintFromSavedCookies(cookies) else null
+            if(oauth!=null) {
+                TeachingAuthOutcome(oauth.identity,oauth.session,oauth.ssoCookies)
+            } else {
+                val id=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" }
+                val bridged=if(id!=null) BuptWebSessionBridge.mintUcloudSessionViaWebView(app,id,cookies) else null
+                if(id!=null && bridged!=null) TeachingAuthOutcome(id,bridged,cookies) else null
+            }
         },
         readSavedPassword={ studentId -> withContext(Dispatchers.IO) { schoolStore.readAuthPassword("bupt",studentId) } },
         loginWithPassword={ studentId,pwd ->
@@ -116,7 +125,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                     else -> "身份已记录"
                 }
                 if(id?.schoolId=="bupt") {
-                    buptUcloud.bind(id,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
+                    buptUcloud.bind(id,session,autoSync=(session!=null || cookies.isNotEmpty()),onRefreshSession=::ensureFreshTeachingSession)
                 }
                 if(teachingCoordinator.currentSession!=null) refreshSchoolSession()
             }
@@ -160,7 +169,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 if(gen!=schoolGeneration) return@launch
                 _schoolIdentity.value=identity
                 mobileAcademic.bind(identity)
-                buptUcloud.bind(identity,session,autoSync=TeachingCloud.configured,onRefreshSession=::ensureFreshTeachingSession)
+                buptUcloud.bind(identity,session,autoSync=(session!=null || ssoCookies.isNotEmpty()),onRefreshSession=::ensureFreshTeachingSession)
                 _schoolSessionState.value=when {
                     session!=null -> "教学云会话已获取"
                     ssoCookies.isNotEmpty() -> "CAS 单点会话已保存"
@@ -191,7 +200,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
                 _schoolSavedPassword.value=true
                 if(outcome.ssoCookies.isNotEmpty()) BuptWebSessionBridge.syncCookies(outcome.ssoCookies)
                 buptUcloud.updateSession(outcome.session)
-                if(TeachingCloud.configured) buptUcloud.sync(::ensureFreshTeachingSession)
+                buptUcloud.sync(::ensureFreshTeachingSession)
                 _schoolSessionState.value=if(outcome.session!=null) "教学云会话已获取" else if(outcome.ssoCookies.isNotEmpty()) "CAS 单点会话已保存" else "学校身份已校验"
                 _schoolStatus.value="已加密保存统一认证密码。"
             } catch(e:kotlinx.coroutines.CancellationException) { throw e }
@@ -214,10 +223,31 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         if(_schoolIdentity.value?.schoolId!="bupt") return
         buptUcloud.loadDetail(assignmentId,::ensureFreshTeachingSession)
     }
+    internal fun captureBuptUcloudCookies(token:String,userId:String) {
+        val id=_schoolIdentity.value?.takeIf { it.schoolId=="bupt" } ?: return
+        val session=BuptWebSessionBridge.sessionFromUcloudCookies(id,token,userId) ?: return
+        val existing=teachingCoordinator.currentSession
+        if(existing?.access==session.access && existing.userId==session.userId) return
+        val gen=schoolGeneration
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { schoolStore.save(id,session,null) } }
+            if(gen==schoolGeneration && _schoolIdentity.value?.studentId==id.studentId) {
+                teachingCoordinator.setSession(session)
+                buptUcloud.updateSession(session)
+                _schoolSessionState.value="教学云会话已获取"
+                buptUcloud.sync(::ensureFreshTeachingSession)
+            }
+        }
+    }
     private suspend fun ensureFreshTeachingSession(
         forceRefresh:Boolean=false,
         rejectedAccessToken:String?=null
-    ):TeachingSession? = teachingCoordinator.ensureFreshSession(forceRefresh,rejectedAccessToken)
+    ):TeachingSession? {
+        if(forceRefresh && rejectedAccessToken!=null) {
+            BuptWebSessionBridge.clearUcloudCookies()
+        }
+        return teachingCoordinator.ensureFreshSession(forceRefresh,rejectedAccessToken)
+    }
     internal fun submitTustSms(code:String) {
         if(selectedSchool.value.id!="tust" || !_tustSms.value || _tustMethod.value?.validCode(code)!=true) return
         launchTust { tustFlow.complete(code) }
@@ -272,7 +302,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
         if(active) schoolForegroundJob=viewModelScope.launch {
             while(true) {
                 val session=teachingCoordinator.currentSession
-                if(session!=null && TeachingCloud.configured && !_schoolBusy.value &&
+                if(session!=null && !_schoolBusy.value &&
                     shouldRefreshTeachingSession(session.expiresAt,System.currentTimeMillis())) {
                     refreshSchoolSession()
                 }
@@ -282,7 +312,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     }
     internal fun refreshSchoolSession() {
         val session=teachingCoordinator.currentSession?:return
-        if(_schoolBusy.value || !TeachingCloud.configured) return
+        if(_schoolBusy.value) return
         val gen=schoolGeneration
         val studentId=session.identity.studentId
         _schoolBusy.value=true

@@ -76,8 +76,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
-    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
-    onOpenUcloudWeb:()->Unit={}
+    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
@@ -257,7 +256,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
     val schoolSessionState by vm.schoolSessionState.collectAsStateWithLifecycle()
     val schoolSsoCookies by vm.schoolSsoCookies.collectAsStateWithLifecycle()
     val schoolSavedPassword by vm.schoolSavedPassword.collectAsStateWithLifecycle()
-    val buptUcloudState by vm.buptUcloud.state.collectAsStateWithLifecycle()
     val selectedSchool by vm.selectedSchool.collectAsStateWithLifecycle()
     val auth={openSection("统一身份认证")}
     val schoolCampus by vm.schoolCampus.collectAsStateWithLifecycle()
@@ -450,9 +448,6 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             hideHeader=sharedSchoolHeader,
                             hasSsoCookies=schoolSsoCookies.isNotEmpty(),
                             savedPassword=schoolSavedPassword,
-                            ucloud=buptUcloudState,
-                            onSyncUcloud={vm.syncBuptUcloud()},
-                            onOpenUcloudWeb=onOpenUcloudWeb,
                             onSavePassword={vm.saveSchoolAuthPassword(it)},
                             onForgetPassword={vm.forgetSchoolAuthPassword()},
                             onForget={vm.forgetSchoolIdentity()}

@@ -1,3 +1,14 @@
+## 1.3.19 / 113
+
+基于 main `66617b4`（分支 `feat/simple-term-picker`）。完成点选式下拉学期选择器、空闲教室查询优化及空教室页面样式重构，以及参考 `5upernova-heng/ucloud_plus` 的教学云作业同步、页面重设计与旧入口/冗余代码清理：
+
+- **下拉学期选择器**：`AcademicPages.kt` 抽出 `academicTermOptions()`、`academicTermLabel()` 与基于 `CampusOverflowMenu` 的新版 `AcademicTermPicker`（左标题 + 右当前学期与箭头），`AcademicExamsPage.kt` 与 `Grades()`（含离线备份视图）统一接入。
+- **空闲教室查询与页面重构**：`MobileAcademic.kt` / `MobileAcademicModels.kt` / `MobileAcademicRepository.kt` 对齐参考客户端改用 `POST` + `/sjd/#/restClassroom` `Referer` + `Cache-Control: no-store`，新增拼接错误 JSON 检测与字段容错；`AcademicRoomsPage.kt` 独立重构 `Rooms()` 界面对齐「日常」规范，支持双校区 `44.dp` 分段切换与刷新、胶囊搜索、「仅看当前起 / 避开我有课」过滤、`24.dp` 汇总与折叠节次卡（按教学楼分组流式展示教室）及底部来源页脚。
+- **教学云作业 Cookie 优先同步、`24.dp` 页面与冗余清理**：`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` / `Data.kt` 利用 `auth.bupt.edu.cn` 加密 `CASTGC` 在后台受限 WebView 自动签发并从网页实时捕获 `iClass-token` + `iClass-uuid`（解除 `CAMPUS_UCLOUD_CLIENT_ID` 阻塞）；`BuptUcloudClient.kt` / `BuptUcloudRepository.kt` 在 `/ykt-site/...` 接口仅发 `Blade-Auth`、在 `POST /ykt-site/work/student/list` 请求体补齐 `userId`、支持 MD5 签名附件下载（`oauthKey`）及有界并发（`Semaphore(4)`）同步；`AcademicAssignmentsPage.kt` / `MainActivity.kt` 提供分段状态筛选、课程下拉、摘要卡、可展开详情卡与 `assignmentDetails_fullpage` 直达；清理 `AcademicPages.kt` 未使用 `Snapshot()` 及 `SchoolAccountPage.kt` / `NativeSettings.kt` / `CampusHubPages.kt` / `CampusHome.kt` 中重复的旧版教学云同步与免密作业入口。
+- **自动化验证**：`MobileAcademicModelsTest`、`AcademicRoomsTest` 与 `BuptUcloudAndSessionTest` 新增学期逻辑、教室解析、loopback 请求、课表过滤、`ucloud_plus` 会话/签名下载/请求体与作业筛选单测；本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机交互与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.18 / 112
 
 基于 main `1cb18b2`（`fix/notice-reonline-visibility`）。修复常规提示用户关闭后、控制台下线再上线无法重新显示的问题：

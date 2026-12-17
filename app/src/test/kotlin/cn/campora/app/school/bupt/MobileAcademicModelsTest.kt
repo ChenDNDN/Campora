@@ -2,11 +2,19 @@ package cn.campora.app.school.bupt
 
 import cn.campora.app.*
 
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import cn.campora.app.data.*
+import cn.campora.app.feature.academic.academicTermLabel
+import cn.campora.app.feature.academic.academicTermOptions
 import cn.campora.app.school.*
 
 class MobileAcademicModelsTest {
@@ -59,5 +67,84 @@ class MobileAcademicModelsTest {
         assertFalse(backup.has("academicSchedule"))
         assertFalse(scopedAcademicData(state,"tust",identity,"shahe").has("academicSchedule"))
         assertFalse(scopedAcademicData(state,"bupt",identity.copy(studentId="654321"),"shahe").has("academicSchedule"))
+    }
+
+    @Test fun academicTermOptionsAndLabelsDeduplicateAndFormatCurrentTerm() {
+        assertEquals(
+            listOf("", "2026-2027-1", "2025-2026-2"),
+            academicTermOptions(listOf(" 2026-2027-1 ", "", "2025-2026-2", "2026-2027-1"), includeCurrent = true)
+        )
+        assertEquals(
+            listOf("2025-2026-2"),
+            academicTermOptions(listOf("", "2025-2026-2"), includeCurrent = false)
+        )
+        assertEquals("当前学期 · 2026-2027-1", academicTermLabel("", "2026-2027-1"))
+        assertEquals("当前学期", academicTermLabel("", ""))
+        assertEquals("2025-2026-2", academicTermLabel("2025-2026-2", "2026-2027-1"))
+    }
+
+    @Test fun roomsParserHandlesArrayFalseCustomNodesDelimitersAndConcatenatedErrors() {
+        val raw = JSONArray(
+            """[
+              {"NODENAME":"晚自习","NODETIME":"21:00-22:00","CLASSROOMS":"N101、N102\nN103"},
+              {"NODENAME":"1","NODETIME":"08:00-08:45","CLASSROOMS":{"array":false}}
+            ]"""
+        )
+        val parsed = MobileAcademicModels.rooms(raw, "shahe")
+        val periods = parsed.getJSONArray("periods")
+        assertEquals(2, periods.length())
+        assertEquals("第 1 节", periods.getJSONObject(0).text("name"))
+        assertEquals(0, periods.getJSONObject(0).getJSONArray("rooms").length())
+        assertEquals("晚自习", periods.getJSONObject(1).text("name"))
+        assertEquals("21:00-22:00", periods.getJSONObject(1).text("time"))
+        assertEquals(listOf("N101", "N102", "N103"), (0 until 3).map {
+            periods.getJSONObject(1).getJSONArray("rooms").getString(it)
+        })
+
+        val err = assertThrows(IllegalStateException::class.java) {
+            parseMobileResponse("""{"code":"1","Msg":"success","data":[{"CLASSROOMS":{"array":false}}]}{"Msg":"error!服务器内部错误~","code":"0"}""")
+        }
+        assertTrue(err.message.orEmpty().contains("服务器内部错误"))
+    }
+
+    @Test fun mobileAcademicRoomsUsesPostAndRestClassroomReferer(): Unit = runBlocking {
+        val capturedRequestLine = java.util.concurrent.atomic.AtomicReference("")
+        val capturedHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val worker = thread {
+                server.accept().use { sock ->
+                    val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                    capturedRequestLine.set(reader.readLine().orEmpty())
+                    var contentLength = 0
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        val idx = line.indexOf(':')
+                        if (idx > 0) {
+                            val k = line.substring(0, idx).trim().lowercase()
+                            val v = line.substring(idx + 1).trim()
+                            capturedHeaders[k] = v
+                            if (k == "content-length") contentLength = v.toIntOrNull() ?: 0
+                        }
+                    }
+                    repeat(contentLength) { reader.read() }
+                    val body = """{"code":"1","Msg":"success","data":[{"NODENAME":"1","NODETIME":"08:00-08:45","CLASSROOMS":"N103(230)"}]}"""
+                    val out = sock.getOutputStream()
+                    out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray())
+                    out.flush()
+                }
+            }
+            val origin = "http://127.0.0.1:${server.localPort}"
+            val api = MobileAcademic(origin = origin)
+            api.restore("tok_test_rooms_123")
+            val result = api.query(MobileQuery.ROOMS, "", "shahe") as JSONArray
+            worker.join(2000)
+
+            assertEquals(1, result.length())
+            assertTrue(capturedRequestLine.get().startsWith("POST /bjyddx/todayClassrooms?campusId=04 "))
+            assertEquals("$origin/sjd/#/restClassroom", capturedHeaders["referer"])
+            assertEquals("no-store", capturedHeaders["cache-control"])
+            assertEquals("tok_test_rooms_123", capturedHeaders["token"])
+        }
     }
 }

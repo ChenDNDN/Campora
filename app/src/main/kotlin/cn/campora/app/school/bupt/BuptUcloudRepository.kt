@@ -11,11 +11,15 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,7 +34,7 @@ import cn.campora.app.school.*
 
 internal data class BuptUcloudState(
     val account: String? = null,
-    val configured: Boolean = TeachingCloud.configured,
+    val configured: Boolean = true,
     val busy: Boolean = false,
     val status: String = "",
     val courses: List<UcloudCourse> = emptyList(),
@@ -148,6 +152,27 @@ internal class TeachingSessionCoordinator(
             if (!isValidScope(initialGen, initialId.studentId)) return@withLock RefreshSchoolSessionOutcome.Ignored
             val active = currentSession?.takeIf { it.identity.studentId == initialId.studentId } ?: initialSession
             try {
+                if (active.refresh.isBlank()) {
+                    val recovered = recoverLocked(
+                        initialGen = initialGen,
+                        expectedStudentId = initialId.studentId,
+                        forceRefresh = true,
+                        rejectedAccessToken = active.access,
+                        skipDirectRefresh = true
+                    )
+                    return@withLock when {
+                        !isValidScope(initialGen, initialId.studentId) -> RefreshSchoolSessionOutcome.Ignored
+                        recovered != null -> RefreshSchoolSessionOutcome.Recovered(recovered)
+                        else -> {
+                            currentSession = null
+                            runSafe { persistSession(active.identity, null, null) }
+                            if (isValidScope(initialGen, initialId.studentId)) {
+                                onSessionUpdated(null, null, "会话已过期")
+                                RefreshSchoolSessionOutcome.Expired
+                            } else RefreshSchoolSessionOutcome.Ignored
+                        }
+                    }
+                }
                 val updated = refreshWithSession(active)
                 if (!isValidScope(initialGen, initialId.studentId)) return@withLock RefreshSchoolSessionOutcome.Ignored
                 if (updated == null || updated.identity.studentId != initialId.studentId) {
@@ -349,7 +374,7 @@ internal class BuptUcloudRepository(
     private val scope: CoroutineScope,
     private val client: UcloudApiGateway = BuptUcloudClientGateway(),
     private val cache: BuptUcloudCacheStore = BuptUcloudEncryptedCache(requireNotNull(context).applicationContext),
-    private val isConfigured: () -> Boolean = { TeachingCloud.configured }
+    private val isConfigured: () -> Boolean = { true }
 ) {
     constructor(context: Context, scope: CoroutineScope) : this(
         context = context.applicationContext,
@@ -502,10 +527,12 @@ internal class BuptUcloudRepository(
 
     private suspend fun fetchAll(session: TeachingSession): Pair<List<UcloudCourse>, List<UcloudAssignment>> {
         val courses = client.listCurrentCourses(session)
-        val works = mutableListOf<UcloudAssignment>()
-        courses.forEach { course ->
-            works.addAll(client.listCourseAssignments(session, course))
-        }
+        val sem = Semaphore(4)
+        val works = coroutineScope {
+            courses.map { course ->
+                async { sem.withPermit { client.listCourseAssignments(session, course) } }
+            }.awaitAll()
+        }.flatten()
         val deduped = works.distinctBy { it.id }.sortedWith(
             compareBy<UcloudAssignment>({ it.status != "99" && it.status != "2" }, { it.due.ifBlank { "9999" } })
         )

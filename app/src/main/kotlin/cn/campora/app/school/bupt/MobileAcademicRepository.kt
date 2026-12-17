@@ -130,7 +130,7 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
     }
     private fun mobileErrorStatus(error:Throwable):String {
         val msg=error.message?.trim().orEmpty()
-        return if((error is IllegalStateException || error is IllegalArgumentException) && msg.isNotEmpty() && msg.length<=48) {
+        return if((error is IllegalStateException || error is IllegalArgumentException) && msg.isNotEmpty() && msg.length<=72) {
             "刷新失败：$msg"
         } else {
             "刷新失败，请检查网络或登录状态"
