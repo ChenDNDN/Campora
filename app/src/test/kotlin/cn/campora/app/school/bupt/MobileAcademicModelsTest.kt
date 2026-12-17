@@ -56,8 +56,10 @@ class MobileAcademicModelsTest {
         assertEquals(3, period.getJSONArray("rooms").length())
         assertEquals("教学实验综合楼-N103(230)", period.getJSONArray("rooms").getString(0))
         assertThrows(IllegalStateException::class.java) {
-            MobileAcademicModels.rooms(JSONArray("""[{"CLASSROOMS":{"array":false}}]"""), "shahe")
+            MobileAcademicModels.rooms(JSONArray("""[{"NODENAME":"1"}]"""), "shahe")
         }
+        val placeholder = MobileAcademicModels.rooms(JSONArray("""[{"CLASSROOMS":{"array":false}}]"""), "shahe")
+        assertEquals(0, placeholder.getJSONArray("periods").length())
     }
     @Test fun liveProjectionIsAccountScopedAndDoesNotChangeBackup() {
         val backup=JSONObject().put("nickname","同学")
@@ -105,44 +107,60 @@ class MobileAcademicModelsTest {
             parseMobileResponse("""{"code":"1","Msg":"success","data":[{"CLASSROOMS":{"array":false}}]}{"Msg":"error!服务器内部错误~","code":"0"}""")
         }
         assertTrue(err.message.orEmpty().contains("服务器内部错误"))
+
+        // Standalone array:false placeholder without NODENAME (e.g. late night) parses cleanly as 0 periods
+        val emptyRooms = MobileAcademicModels.rooms(
+            JSONArray("""[{"CLASSROOMS":{"array":false}}]"""),
+            "shahe"
+        )
+        assertEquals(0, emptyRooms.getJSONArray("periods").length())
     }
 
-    @Test fun mobileAcademicRoomsUsesPostAndRestClassroomReferer(): Unit = runBlocking {
+    @Test fun mobileAcademicRoomsUsesPostCleanRefererAndRetriesTransientFailure(): Unit = runBlocking {
         val capturedRequestLine = java.util.concurrent.atomic.AtomicReference("")
         val capturedHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+        val attempts = java.util.concurrent.atomic.AtomicInteger(0)
+        ServerSocket(0, 2, InetAddress.getLoopbackAddress()).use { server ->
             val worker = thread {
-                server.accept().use { sock ->
-                    val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
-                    capturedRequestLine.set(reader.readLine().orEmpty())
-                    var contentLength = 0
-                    while (true) {
-                        val line = reader.readLine() ?: break
-                        if (line.isEmpty()) break
-                        val idx = line.indexOf(':')
-                        if (idx > 0) {
-                            val k = line.substring(0, idx).trim().lowercase()
-                            val v = line.substring(idx + 1).trim()
-                            capturedHeaders[k] = v
-                            if (k == "content-length") contentLength = v.toIntOrNull() ?: 0
+                repeat(2) { idx ->
+                    server.accept().use { sock ->
+                        val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                        capturedRequestLine.set(reader.readLine().orEmpty())
+                        var contentLength = 0
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            val colon = line.indexOf(':')
+                            if (colon > 0) {
+                                val k = line.substring(0, colon).trim().lowercase()
+                                val v = line.substring(colon + 1).trim()
+                                capturedHeaders[k] = v
+                                if (k == "content-length") contentLength = v.toIntOrNull() ?: 0
+                            }
                         }
+                        repeat(contentLength) { reader.read() }
+                        attempts.incrementAndGet()
+                        val body = if (idx == 0) {
+                            """{"code":"1","Msg":"success","data":[{"CLASSROOMS":{"array":false}}]}{"Msg":"error!服务端内部错误~","code":"0"}"""
+                        } else {
+                            """{"code":"1","Msg":"success","data":[{"NODENAME":"1","NODETIME":"08:00-08:45","CLASSROOMS":"N103(230)"}]}"""
+                        }
+                        val out = sock.getOutputStream()
+                        out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray())
+                        out.flush()
                     }
-                    repeat(contentLength) { reader.read() }
-                    val body = """{"code":"1","Msg":"success","data":[{"NODENAME":"1","NODETIME":"08:00-08:45","CLASSROOMS":"N103(230)"}]}"""
-                    val out = sock.getOutputStream()
-                    out.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray())
-                    out.flush()
                 }
             }
             val origin = "http://127.0.0.1:${server.localPort}"
             val api = MobileAcademic(origin = origin)
             api.restore("tok_test_rooms_123")
             val result = api.query(MobileQuery.ROOMS, "", "shahe") as JSONArray
-            worker.join(2000)
+            worker.join(3000)
 
+            assertEquals(2, attempts.get())
             assertEquals(1, result.length())
             assertTrue(capturedRequestLine.get().startsWith("POST /bjyddx/todayClassrooms?campusId=04 "))
-            assertEquals("$origin/sjd/#/restClassroom", capturedHeaders["referer"])
+            assertEquals("$origin/sjd/", capturedHeaders["referer"])
             assertEquals("no-store", capturedHeaders["cache-control"])
             assertEquals("tok_test_rooms_123", capturedHeaders["token"])
         }

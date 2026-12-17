@@ -166,6 +166,9 @@ class BuptUcloudAndSessionTest {
         assertEquals(1899999999_000L, expMs)
         assertEquals("1430436570924810294", jwtUid)
 
+        val (_, bearerUid) = BuptWebSessionBridge.decodeJwtMeta("bearer $fakeJwt")
+        assertEquals("1430436570924810294", bearerUid)
+
         // Exact md5(resourceId + salt) matching ucloud_plus
         val resId = "99887766"
         val expectedMd5 = MessageDigest.getInstance("MD5")

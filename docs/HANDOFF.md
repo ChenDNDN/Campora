@@ -1,3 +1,13 @@
+# Campora 1.3.21 / 115
+
+`fix/rooms-ucloud-and-campus-name` 基于 `478976a`（`main` / `1.3.20`）。修复空教室稳定性、教学云会话捕获与「西土城路校区」命名，并同步官网法律页版本号与首页手机预览：
+
+- **客户端修改**：`MobileAcademic.kt` 增加域内 `CookieJar`、`/sjd/` `Referer` 与瞬态重试；`MobileAcademicModels.kt` 兼容无 `NODENAME` 的 `{"CLASSROOMS":{"array":false}}`；`AcademicRoomsPage.kt` 修复 `mobile.busy` 时切校区未补查并将「西土城」改为「西土城路校区」；`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` 加固 `Cookie` + `localStorage` 捕获与 `bearer ` 前缀处理。
+- **官网更新（`Campora-Cloud`）**：`privacy.html`、`terms.html`、`licenses.html` 顶部与底部同时随 `/v1/app/version` 更新；`index.html` 重绘 `1.3.21` 手机预览画面。ECS 需执行 `ssh root@你的服务器IP "bash /srv/campora/repo/server/deploy.sh"` 上线。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机实测（空教室、教学云作业、`1.3.21` 覆盖安装）**未验证**。
+
+---
+
 # Campora 1.3.20 / 114
 
 `chore/rename-repo-campora-android` 基于 `87151a4`（`main` / `1.3.19`）。同步 GitHub 仓库更名为 `ChenDNDN/Campora-Android`：

@@ -1,3 +1,14 @@
+## 1.3.21 / 115
+
+基于 main `478976a`（`fix/rooms-ucloud-and-campus-name`）。修复北邮沙河/西土城路空教室获取异常与校区命名、加固教学云 Cookie/localStorage 会话捕获，并同步更新官网法务页双端版本号与首页 1:1 手机预览框：
+
+- **空教室与命名**：`MobileAcademic.kt` 新增域内 `CookieJar`、无片段 `Referer` 与瞬态重试；`MobileAcademicModels.kt` 兼容无 `NODENAME` 的 `{"CLASSROOMS":{"array":false}}` 空占位；`AcademicRoomsPage.kt` 补齐切换校区防漏查逻辑并将「西土城」改为「西土城路校区」。
+- **教学云作业会话**：`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` 兼容读取 `UCLOUD_ASSIGNMENTS_URL` Cookie 与 `localStorage` 令牌、剥离 `bearer ` 前缀并优化 CAS 跳转判定与延迟捕获。
+- **官网联动（`Campora-Cloud`）**：三份法务页顶部/底部同步 `.legal-app-version` 动态刷新；`website/index.html` 手机预览框按最新 `1.3.21` UI 重绘。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`；iQOO 13 真机空教室、教学云作业与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.20 / 114
 
 基于 main `87151a4`（`chore/rename-repo-campora-android`）。将仓库更名为 `ChenDNDN/Campora-Android` 后的全部活跃地址与外链同步更新：
