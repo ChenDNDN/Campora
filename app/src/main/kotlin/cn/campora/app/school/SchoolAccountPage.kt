@@ -11,8 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.*
@@ -35,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import cn.campora.app.school.bupt.BuptUcloudState
 import cn.campora.app.R
 import cn.campora.app.design.*
 import cn.campora.app.feature.account.*
@@ -107,8 +104,7 @@ import cn.campora.app.feature.account.*
 @Composable internal fun SchoolIdentityPage(
     school:CampusSchool,identity:SchoolIdentity?,sessionState:String,busy:Boolean,status:String,
     panel:Color,outline:Color,ink:Color,muted:Color,hideHeader:Boolean=false,
-    hasSsoCookies:Boolean=false,savedPassword:Boolean=false,ucloud:BuptUcloudState=BuptUcloudState(),
-    onSyncUcloud:()->Unit={},onOpenUcloudWeb:()->Unit={},
+    hasSsoCookies:Boolean=false,savedPassword:Boolean=false,
     onSavePassword:(String)->Unit={},onForgetPassword:()->Unit={},
     onForget:()->Unit
 ) {
@@ -132,38 +128,6 @@ import cn.campora.app.feature.account.*
         if(school.id=="bupt") {
             AccountCard(panel,outline) {
                 AccountValue("CAS 单点会话",if(hasSsoCookies) "已保存（支持校内网页免密）" else sessionState,ink)
-                SettingsCapsuleDivider()
-                val ucloudValue=when {
-                    ucloud.busy -> "同步中…"
-                    !ucloud.configured -> "尚未配置客户端"
-                    ucloud.fetchedAt.isNotBlank() -> "${ucloud.courses.size} 门课 · ${ucloud.assignments.size} 项作业"
-                    else -> "待同步"
-                }
-                Row(
-                    Modifier.fillMaxWidth().settingsRowHeight()
-                        .then(if(ucloud.configured && !ucloud.busy && !busy) Modifier.campusClickable(role=Role.Button,onClick=onSyncUcloud) else Modifier)
-                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                    verticalAlignment=Alignment.CenterVertically
-                ) {
-                    Text("教学云同步",fontSize=16.sp,color=ink)
-                    Spacer(Modifier.width(12.dp))
-                    Text(ucloudValue,Modifier.weight(1f),fontSize=14.sp,color=muted,textAlign=TextAlign.End)
-                    if(ucloud.configured) {
-                        Spacer(Modifier.width(8.dp))
-                        if(ucloud.busy) CircularProgressIndicator(Modifier.size(16.dp),color=ink,strokeWidth=2.dp)
-                        else Icon(Icons.Default.Refresh,"同步教学云",tint=muted,modifier=Modifier.size(19.dp))
-                    }
-                }
-                SettingsCapsuleDivider()
-                Row(
-                    Modifier.fillMaxWidth().settingsRowHeight()
-                        .campusClickable(enabled=!busy,role=Role.Button,onClick=onOpenUcloudWeb)
-                        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-                    verticalAlignment=Alignment.CenterVertically
-                ) {
-                    Text("免密查看教学云作业",Modifier.weight(1f),fontSize=16.sp,color=ink)
-                    Icon(Icons.Default.KeyboardArrowRight,null,tint=muted,modifier=Modifier.size(20.dp))
-                }
             }
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(

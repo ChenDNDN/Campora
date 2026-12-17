@@ -1,6 +1,5 @@
 package cn.campora.app.feature.academic
 
-import cn.campora.app.feature.home.CampusPillChip
 import cn.campora.app.feature.home.Page
 
 import cn.campora.app.school.bupt.MobileAcademicRepository
@@ -8,9 +7,7 @@ import cn.campora.app.school.bupt.MobileAcademicState
 import cn.campora.app.school.bupt.MobileQuery
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -203,18 +200,12 @@ internal object AcademicExamsLogic {
                     }
                 }
                 if (online && mobile != null && repo != null && mobile.terms.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        (listOf("") + mobile.terms.filter { it.isNotBlank() }.distinct()).forEach { term ->
-                            CampusPillChip(
-                                selected = selectedTerm == term,
-                                label = term.ifBlank { "当前学期" },
-                                enabled = !mobile.busy
-                            ) { repo.query(MobileQuery.EXAMS, term, campus) }
-                        }
-                    }
+                    AcademicTermPicker(
+                        terms = mobile.terms,
+                        selected = selectedTerm,
+                        busy = mobile.busy,
+                        currentTermHint = data.optJSONObject("examSnapshot")?.text("termId").orEmpty()
+                    ) { repo.query(MobileQuery.EXAMS, it, campus) }
                 }
             }
         }

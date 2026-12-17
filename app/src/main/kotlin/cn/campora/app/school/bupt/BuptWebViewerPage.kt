@@ -43,6 +43,7 @@ import cn.campora.app.school.*
     initialUrl: String,
     ssoCookies: List<PersistedSsoCookie>,
     onOpenExternal: (String) -> Unit,
+    onUcloudSessionCaptured: ((String, String) -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -174,6 +175,11 @@ import cn.campora.app.school.*
                             loading = false
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
+                            if (url?.contains("ucloud.bupt.edu.cn", ignoreCase = true) == true) {
+                                BuptWebSessionBridge.extractUcloudCookies()?.let { (token, uuid) ->
+                                    onUcloudSessionCaptured?.invoke(token, uuid)
+                                }
+                            }
                         }
 
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {

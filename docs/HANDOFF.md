@@ -1,3 +1,13 @@
+# Campora 1.3.19 / 113
+
+`feat/simple-term-picker` 基于 `66617b4`（`main` / `1.3.18`）。完成点选式下拉学期选择器、空闲教室查询与页面重构、参考 `ucloud_plus` 的教学云作业抓取与界面重设计，并清理冗余旧代码与入口：
+
+- **修改内容**：`AcademicPages.kt` / `AcademicExamsPage.kt` 统一切换为左标题右对齐点选式下拉学期选择器 `AcademicTermPicker`；`MobileAcademic.kt` / `MobileAcademicModels.kt` / `MobileAcademicRepository.kt` 对齐参考客户端改用 `POST` + `/sjd/#/restClassroom` `Referer` + `Cache-Control: no-store` 并增强容错；`AcademicRoomsPage.kt` 重构空闲教室界面对齐「日常」规范，支持双校区切换、胶囊搜索、「仅看当前起 / 避开我有课」过滤、按教学楼分组流式标签与折叠节次卡；`BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt` / `BuptUcloudClient.kt` / `BuptUcloudRepository.kt` / `Data.kt` / `AcademicAssignmentsPage.kt` / `MainActivity.kt` 参考 `5upernova-heng/ucloud_plus` 切换教学云为 Cookie 优先（`iClass-token` + `iClass-uuid`，后台受限 WebView 自动签发与网页实时捕获，解除 `CAMPUS_UCLOUD_CLIENT_ID` 阻塞）、仅发 `Blade-Auth` + 请求体补齐 `userId`、支持 MD5 签名附件下载（`oauthKey`）及日常 `24.dp` 分段状态/课程下拉/折叠详情作业页面；删除 `AcademicPages.kt` 未使用 `Snapshot()` 及 `SchoolAccountPage.kt` / `NativeSettings.kt` / `CampusHubPages.kt` / `CampusHome.kt` 中的旧版教学云同步、免密查看教学云作业等重复入口。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 suites / 170 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 error / 0 warning）与 `:app:assembleDebug`。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机下拉学期切换、沙河/西土城空闲教室实际查询、新版空教室样式、教学云 WebView Cookie 自动签发/作业拉取/附件下载、新版作业页面交互与 `1.3.19` 覆盖安装均**未验证**。
+
+---
+
 # Campora 1.3.18 / 112
 
 `fix/notice-reonline-visibility` 基于 `1cb18b2`（`main` / `1.3.17`）。修复常规公告关闭后，控制台下线再上线无法再次显示的问题：

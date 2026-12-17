@@ -1,10 +1,12 @@
 package cn.campora.app.feature.academic
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,23 +18,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
@@ -57,11 +62,13 @@ import cn.campora.app.data.ints
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
 import cn.campora.app.design.CampusHintNote
+import cn.campora.app.design.CampusOverflowMenu
 import cn.campora.app.design.CampusPalette
 import cn.campora.app.design.LocalCampusDark
 import cn.campora.app.design.campusClickable
 import cn.campora.app.design.rememberCampusPressSource
-import cn.campora.app.feature.account.CampusDanger
+import cn.campora.app.motion.CampusAnimatedMorphIcon
+import cn.campora.app.motion.CampusMorphPair
 import cn.campora.app.feature.home.CacheNotice
 import cn.campora.app.feature.home.CampusPillChip
 import cn.campora.app.feature.home.Heading
@@ -71,7 +78,6 @@ import cn.campora.app.feature.home.PanelDivider
 import cn.campora.app.feature.home.campusName
 import cn.campora.app.feature.home.today
 import cn.campora.app.navigation.BusinessNavigation
-import cn.campora.app.school.bupt.BuptUcloudState
 import cn.campora.app.school.bupt.MobileAcademicRepository
 import cn.campora.app.school.bupt.MobileAcademicState
 import cn.campora.app.school.bupt.MobileQuery
@@ -245,10 +251,114 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
     }
 }
 
-@Composable private fun AcademicTermPicker(terms: List<String>, selected: String, busy: Boolean, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (listOf("") + terms.filter { it.isNotBlank() }.distinct()).forEach { term ->
-            CampusPillChip(selected = selected == term, label = term.ifBlank { "当前学期" }, enabled = !busy) { onSelect(term) }
+internal fun academicTermOptions(terms: List<String>, includeCurrent: Boolean = true): List<String> {
+    val cleaned = terms.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    return if (includeCurrent) listOf("") + cleaned else cleaned
+}
+
+internal fun academicTermLabel(term: String, currentTermHint: String = ""): String =
+    if (term.isBlank()) {
+        val hint = currentTermHint.trim()
+        if (hint.isNotBlank()) "当前学期 · $hint" else "当前学期"
+    } else term
+
+@Composable internal fun AcademicTermPicker(
+    terms: List<String>,
+    selected: String,
+    busy: Boolean,
+    currentTermHint: String = "",
+    includeCurrent: Boolean = true,
+    onSelect: (String) -> Unit
+) {
+    val options = remember(terms, includeCurrent) { academicTermOptions(terms, includeCurrent) }
+    if (options.isEmpty()) return
+    val dark = LocalCampusDark.current
+    val fill = CampusPalette.card(dark)
+    val stroke = CampusPalette.cardBorder(dark)
+    val ink = CampusPalette.ink(dark)
+    val muted = CampusPalette.muted(dark)
+    val shade = (if (dark) Color.White else Color.Black).copy(alpha = .10f)
+    val canSwitch = !busy && options.size > 1
+    val menu = remember { MutableTransitionState(false) }
+    LaunchedEffect(canSwitch) { if (!canSwitch) menu.targetState = false }
+    val shape = RoundedCornerShape(50)
+
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .clip(shape)
+                .background(fill)
+                .then(if (stroke.alpha > 0f) Modifier.border(.5.dp, stroke, shape) else Modifier)
+                .campusClickable(enabled = canSwitch, role = Role.Button) { menu.targetState = !menu.targetState }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "学期",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                academicTermLabel(selected, currentTermHint),
+                Modifier.weight(1f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = muted,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (options.size > 1) {
+                Spacer(Modifier.width(7.dp))
+                CampusAnimatedMorphIcon(
+                    CampusMorphPair.ChevronFlip,
+                    menu.targetState,
+                    muted,
+                    Modifier.size(18.dp),
+                    if (menu.targetState) "收起学期列表" else "切换学期"
+                )
+            }
+        }
+        CampusOverflowMenu(menu, belowTrigger = true, menuWidth = 236.dp) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { index, term ->
+                    val source = rememberCampusPressSource()
+                    val pressed by source.collectIsPressedAsState()
+                    val isSelected = selected == term
+                    val top = if (index == 0) 6.dp else 0.dp
+                    val bottom = if (index == options.lastIndex) 6.dp else 0.dp
+                    val interactive = canSwitch && menu.targetState && menu.isIdle
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 46.dp + top + bottom)
+                            .background(if (pressed && interactive) shade else Color.Transparent)
+                            .clickable(enabled = interactive, role = Role.Button, interactionSource = source, indication = null) {
+                                menu.targetState = false
+                                if (term != selected) onSelect(term)
+                            }
+                            .padding(top = top, bottom = bottom)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            academicTermLabel(term, currentTermHint),
+                            Modifier.weight(1f),
+                            fontSize = 15.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isSelected) {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Default.Check, "已选中", tint = ink, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -296,12 +406,20 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
         item {
             Heading("成绩查询")
             if (online) {
-                AcademicTermPicker(mobile.terms + terms.map { it.text("id") }, selected, mobile.busy) { repo.query(MobileQuery.GRADES, it, campus) }
+                AcademicTermPicker(
+                    terms = mobile.terms + terms.map { it.text("id") },
+                    selected = selected,
+                    busy = mobile.busy,
+                    currentTermHint = mobile.currentGradeTerm.ifBlank { s?.text("currentTerm").orEmpty() }
+                ) { repo.query(MobileQuery.GRADES, it, campus) }
                 AcademicRefreshStatus(mobile, MobileQuery.GRADES) { repo.query(MobileQuery.GRADES, selected, campus) }
             } else if (terms.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    terms.forEach { t -> CampusPillChip(selected = t == report, label = t.text("id")) { offlineSelected = t.text("id") } }
-                }
+                AcademicTermPicker(
+                    terms = terms.map { it.text("id") },
+                    selected = report?.text("id").orEmpty(),
+                    busy = false,
+                    includeCurrent = false
+                ) { offlineSelected = it }
             }
             CacheNotice(if (report == null) null else s, "grades", open)
             report?.let {
@@ -331,240 +449,6 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
                         )
                     }
                     Text(c.text("score"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-}
-
-@Composable internal fun Snapshot(
-    data: JSONObject,
-    key: String,
-    route: String,
-    open: (String) -> Unit,
-    mobile: MobileAcademicState? = null,
-    repo: MobileAcademicRepository? = null,
-    campus: String = "",
-    ucloud: BuptUcloudState? = null,
-    onSyncUcloud: () -> Unit = {},
-    onLoadDetail: (String) -> Unit = {},
-    onOpenUcloudWeb: (() -> Unit)? = null
-) {
-    val online = route == "exams" && mobile?.connected == true && repo != null
-    val selected = mobile?.examTerm.orEmpty()
-    val s = if (online && selected.isNotBlank()) mobile?.examReports?.get(selected) else data.optJSONObject(key)
-    val all = s?.optJSONArray("items").objects()
-    var filter by rememberSaveable { mutableStateOf("all") }
-    var selectedCourse by rememberSaveable { mutableStateOf("") }
-    val courseNames = remember(all, ucloud?.courses) {
-        val fromUcloud = ucloud?.courses.orEmpty().map { it.name }.filter { it.isNotBlank() }
-        val fromItems = all.map { it.text("course") }.filter { it.isNotBlank() }
-        (fromUcloud + fromItems).distinct()
-    }
-    val rows = if (route == "assignments") {
-        all.filter { row ->
-            AcademicLogic.assignmentMatches(row.text("status"), filter) &&
-                (selectedCourse.isBlank() || row.text("course") == selectedCourse)
-        }
-    } else all
-    Page {
-        item {
-            Heading(BusinessNavigation.titles.getValue(route))
-            if (online && mobile != null && repo != null) {
-                AcademicTermPicker(mobile.terms, selected, mobile.busy) { repo.query(MobileQuery.EXAMS, it, campus) }
-                AcademicRefreshStatus(mobile, MobileQuery.EXAMS) { repo.query(MobileQuery.EXAMS, selected, campus) }
-            }
-            if (route == "assignments" && ucloud != null) {
-                val dark = LocalCampusDark.current
-                Spacer(Modifier.height(8.dp))
-                Panel {
-                    Text(
-                        if (ucloud.configured) "北邮教学云 · 课程与关联作业" else "北邮教学云作业",
-                        fontWeight = FontWeight.SemiBold, fontSize = 15.sp
-                    )
-                    Text(
-                        when {
-                            ucloud.busy -> "正在同步当前学期课程与作业…"
-                            ucloud.configured && ucloud.fetchedAt.isNotBlank() ->
-                                "已同步 ${ucloud.courses.size} 门课程 · ${ucloud.assignments.size} 项作业"
-                            ucloud.configured && ucloud.status.isNotBlank() -> ucloud.status
-                            ucloud.configured -> "点击右侧按钮同步教学云课程与作业"
-                            else -> "可直接免密前往北邮教学云查看完整作业与附件"
-                        },
-                        fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (onOpenUcloudWeb != null) {
-                            Box(
-                                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                                    .background(CampusPalette.accent(dark))
-                                    .campusClickable(role = Role.Button, onClick = onOpenUcloudWeb)
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("免密查看教学云作业", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
-                            }
-                        }
-                        if (ucloud.configured) {
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape).background(CampusPalette.control(dark))
-                                    .campusClickable(enabled = !ucloud.busy, role = Role.Button, onClick = onSyncUcloud),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (ucloud.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                else Icon(Icons.Default.Refresh, "刷新教学云作业", modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
-                }
-            } else {
-                CacheNotice(s, route, open)
-            }
-        }
-        if (route == "assignments" && courseNames.isNotEmpty()) item {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampusPillChip(selected = selectedCourse.isBlank(), label = "全部课程") { selectedCourse = "" }
-                courseNames.forEach { name ->
-                    CampusPillChip(selected = selectedCourse == name, label = name) { selectedCourse = name }
-                }
-            }
-        }
-        if (route == "assignments" && (all.isNotEmpty() || ucloud == null)) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "全部", "pending" to "未完成", "done" to "已完成").forEach { (id, label) ->
-                    CampusPillChip(selected = filter == id, label = label) { filter = id }
-                }
-            }
-        }
-        if (s != null && rows.isEmpty()) item { Text("当前筛选没有记录", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(rows) { c ->
-            Panel {
-                if (route == "exams") {
-                    Text(c.text("name"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(c.text("time"), fontSize = 14.sp)
-                    val placeTeacher = listOf(c.text("place"), c.text("teacher")).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (placeTeacher.isNotBlank()) Text(placeTeacher, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    val dark = LocalCampusDark.current
-                    val itemId = c.text("id")
-                    val statusCode = c.text("status")
-                    val statusLabel = mapOf("99" to "未提交", "0" to "已提交", "1" to "已批改", "2" to "已驳回")[statusCode] ?: "状态未提供"
-                    val statusColor = when (statusCode) {
-                        "99", "2" -> CampusDanger
-                        "0", "1" -> if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
-                        else -> CampusPalette.muted(dark)
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.text("course"), Modifier.weight(1f), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50)).background(statusColor.copy(alpha = if (dark) .18f else .12f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(statusLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = statusColor)
-                        }
-                    }
-                    Text(c.text("title"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("截止：${c.text("due").ifBlank { "未公布" }}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    var show by remember(itemId) { mutableStateOf(false) }
-                    val liveDetail = if (itemId.isNotBlank()) ucloud?.details?.get(itemId) else null
-                    val loadingDetail = itemId.isNotBlank() && ucloud?.loadingDetailIds?.contains(itemId) == true
-                    Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(CampusPalette.control(dark))
-                            .campusClickable(role = Role.Button) {
-                                show = !show
-                                if (show && itemId.isNotBlank() && ucloud != null) onLoadDetail(itemId)
-                            }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(if (show) "收起详情" else "查看详情", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        if (loadingDetail) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.8.dp)
-                    }
-                    AnimatedVisibility(show) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val bodyText = liveDetail?.content?.takeIf { it.isNotBlank() }
-                                ?: c.text("content").ifBlank { if (ucloud != null) "暂无文字详情，可点击上方免密打开教学云查看原页" else "备份中未提供文字详情" }
-                            SelectionContainer {
-                                Text(bodyText, fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            val resources = liveDetail?.resources?.takeIf { it.isNotEmpty() }
-                                ?: c.optJSONArray("resources")?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { str -> str.isNotBlank() } } }.orEmpty()
-                            if (resources.isNotEmpty()) {
-                                Text("附件：" + resources.joinToString("、"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (!liveDetail?.score.isNullOrBlank()) {
-                                Text("得分：${liveDetail?.score}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            }
-                            if (!liveDetail?.comment.isNullOrBlank()) {
-                                Text("评语：${liveDetail?.comment}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable internal fun Rooms(
-    data: JSONObject,
-    campus: String,
-    open: (String) -> Unit,
-    mobile: MobileAcademicState? = null,
-    repo: MobileAcademicRepository? = null
-) {
-    val s = data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == campus }
-    val online = mobile != null && repo != null && mobile.connected && mobile.account != null
-    var query by rememberSaveable { mutableStateOf("") }
-    val periods = s?.optJSONArray("periods").objects()
-    Page {
-        item {
-            Heading("空闲教室", campusName(campus))
-            if (online) {
-                AcademicRefreshStatus(mobile, MobileQuery.ROOMS) { repo.query(MobileQuery.ROOMS, "", campus) }
-                if (MobileQuery.ROOMS in mobile.failedQueries && mobile.status.isNotBlank() && mobile.status != "刷新中") {
-                    Text(mobile.status, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            CacheNotice(s, "rooms", open)
-            s?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "查询日期 " + it.text("date") + if (it.optBoolean("mobileLive") && it.text("date") == today().toString()) " · 今日查询" else " · 历史参考",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("搜索教室") },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CampusPalette.card(LocalCampusDark.current),
-                    unfocusedContainerColor = CampusPalette.card(LocalCampusDark.current),
-                    focusedBorderColor = CampusPalette.outlineStrong(LocalCampusDark.current),
-                    unfocusedBorderColor = CampusPalette.outline(LocalCampusDark.current)
-                )
-            )
-        }
-        periods.forEach { p ->
-            val a = p.optJSONArray("rooms")
-            val names = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.contains(query, true) }
-            if (names.isNotEmpty()) {
-                item {
-                    Panel {
-                        Text("${p.text("name")} ${p.text("time")}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        names.forEachIndexed { idx, room ->
-                            if (idx > 0) PanelDivider()
-                            Text(room, fontSize = 15.sp, modifier = Modifier.padding(vertical = 4.dp))
-                        }
-                    }
                 }
             }
         }

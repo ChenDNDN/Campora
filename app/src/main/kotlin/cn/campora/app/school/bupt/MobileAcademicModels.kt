@@ -128,18 +128,48 @@ internal object MobileAcademicModels {
     }
     fun rooms(value:Any,campus:String):JSONObject {
         require(campus in setOf("shahe","xitucheng"))
-        val periods=sortedMapOf<Int,MutableSet<String>>()
-        rows(value).forEach { row ->
-            val node=Regex("[0-9]+").find(field(row,"nodeName","NODENAME","nodename"))?.value?.toIntOrNull()
-                ?: error("未识别空闲教室节次")
-            require(node in 1..14)
+        val list=rows(value)
+        require(list.size<=32) { "学校教室列表数量超出限制" }
+        data class PeriodBucket(val order:Int,val name:String,val time:String,val rooms:LinkedHashSet<String>)
+        val buckets=linkedMapOf<String,PeriodBucket>()
+        val splitRegex=Regex("[,，、\\r\\n]+")
+        list.forEach { row ->
+            val rawNode=field(row,"nodeName","NODENAME","nodename")
+            val nodeNum=Regex("[0-9]+").find(rawNode)?.value?.toIntOrNull()
+            val displayName=when {
+                nodeNum!=null -> "第 $nodeNum 节"
+                rawNode.isNotBlank() -> rawNode.take(100)
+                else -> error("未识别空闲教室节次")
+            }
+            val rawTime=field(row,"nodeTime","NODETIME","nodetime")
+            val displayTime=rawTime.ifBlank {
+                if(nodeNum!=null && nodeNum in 1..slots.size) "${slots[nodeNum-1].first}–${slots[nodeNum-1].second}" else ""
+            }.take(80)
             val key=listOf("classrooms","CLASSROOMS","Classrooms").firstOrNull { row.has(it) } ?: error("未识别教室列表")
-            val names=periods.getOrPut(node){linkedSetOf()}
-            row.text(key).split(',','，').map { it.trim() }.filter { it.isNotBlank() }.forEach { names.add(it) }
-            require(names.size<=3000)
+            val bucket=buckets.getOrPut(displayName) {
+                PeriodBucket(nodeNum ?: Int.MAX_VALUE,displayName,displayTime,linkedSetOf())
+            }
+            when(val rawRooms=row.opt(key)) {
+                is String -> rawRooms.split(splitRegex).map { it.trim() }.filter { it.isNotBlank() }.forEach {
+                    require(it.length<=120)
+                    bucket.rooms.add(it)
+                }
+                is JSONArray -> for(i in 0 until rawRooms.length()) {
+                    val item=rawRooms.optString(i,"").trim()
+                    if(item.isNotBlank()) {
+                        require(item.length<=120)
+                        bucket.rooms.add(item)
+                    }
+                }
+                is JSONObject,null,JSONObject.NULL -> Unit
+                else -> Unit
+            }
+            require(bucket.rooms.size<=3000)
         }
+        val ordered=buckets.values.sortedBy { it.order }
         return meta().put("source","bupt-mobile-classrooms").put("kind","rooms").put("campus",campus).put("date",LocalDate.now(zone).toString())
-            .put("periods",JSONArray(periods.map { (node,names)->JSONObject().put("name","第 "+node+" 节")
-                .put("time",slots[node-1].first+"–"+slots[node-1].second).put("rooms",JSONArray(names.toList())) }))
+            .put("periods",JSONArray(ordered.map { b ->
+                JSONObject().put("name",b.name).put("time",b.time).put("rooms",JSONArray(b.rooms.toList()))
+            }))
     }
 }
