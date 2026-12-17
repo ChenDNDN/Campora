@@ -30,11 +30,11 @@ class CampusPaletteTest {
         assertEquals(CampusPalette.lightSelected,CampusPalette.selected(CampusPalette.lightBackground))
     }
 
-    @Test fun onlyGlassBottomNavigationUsesBlue() {
+    @Test fun glassLensLabelsAndIconsUseClassicInkWithoutChangingOutsideContent() {
         val light = glassBarColors(false)
         val dark = glassBarColors(true)
-        assertEquals(Color(0xFF007AFF), light.accent)
-        assertEquals(Color(0xFF0A84FF), dark.accent)
+        assertEquals(CampusPalette.ink(false), light.accent)
+        assertEquals(CampusPalette.ink(true), dark.accent)
         assertEquals(Color.Black, light.content)
         assertEquals(Color.White, dark.content)
         assertFalse(light.isDark)

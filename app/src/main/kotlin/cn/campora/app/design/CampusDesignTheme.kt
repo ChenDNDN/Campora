@@ -70,7 +70,7 @@ internal val glassBarAppearance = GlassAppearance(
 )
 
 internal fun glassBarColors(dark: Boolean) =
-    defaultGlassColors(isDark = dark, accent = CampusPalette.glassNavigationAccent(dark))
+    defaultGlassColors(isDark = dark, accent = CampusPalette.ink(dark))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusGlasmioBottomBar(route:String,onBounds:(Rect)->Unit,onSelect:(String)->Unit) {
@@ -103,7 +103,7 @@ internal fun glassBarColors(dark: Boolean) =
         BottomGlyph(
             route = item.key as String,
             selected = true,
-            color = CampusPalette.ink(dark),
+            color = navigationColors.accent,
             cutout = CampusPalette.selected(CampusPalette.background(dark)),
             modifier = slot
         )
