@@ -1,3 +1,13 @@
+# Campora 1.3.15 / 109
+
+`fix/bupt-shahe-rooms-campus-id` 基于 `b73dec9`（`main` / `1.3.14`）。经企业微信抓包与移动教务实测确认：学校 `todayClassrooms` 接口沙河校区 `campusId` 实为 `"04"`（原 `"02"` 会返回服务端内部错误）。
+
+- **修复内容**：`MobileAcademic.kt` 新增 `mobileCampusId()`（`xitucheng -> "01"`、`shahe -> "04"`）；`MobileAcademicRepository.kt` 透传安全的解析/接口失败原因；`AcademicPages.kt` 为 `Rooms()` 补齐 `AcademicRefreshStatus` 刷新栏与报错显示，同步更新 `MainActivity.kt` 两处调用；`MobileAcademicModelsTest.kt` 补充 `mobileCampusId` 与沙河响应单测。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 158 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）与 `:app:assembleDebug`；PowerShell 直连学校 `/bjyddx/todayClassrooms?campusId=04` 已实测返回沙河「教学实验综合楼-N103...」。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机沙河空闲教室页面显示、刷新按钮交互与 `1.3.15` 覆盖安装均**未验证**，待 CI 签名版发布后验收。
+
+---
+
 # Campora 1.3.14 / 108
 
 `refactor/split-large-files-and-r8` 基于 `2a2aab2`（`main` / `1.3.13`）。完成审阅跟进可选项 `#7` 大文件按领域拆分与 `#8` 全量 R8 优化混淆、`mapping.txt` CI 归档（`NativeSettings.kt` 经评估维持 1092 行不拆分）。

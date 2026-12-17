@@ -35,6 +35,22 @@ class MobileAcademicModelsTest {
         val rooms=MobileAcademicModels.rooms(JSONArray("""[{"NODENAME":"4","CLASSROOMS":"示例-101(90),示例-102(80)"}]"""),"shahe")
         assertEquals(2,rooms.getJSONArray("periods").getJSONObject(0).getJSONArray("rooms").length())
     }
+    @Test fun campusIdAndShaheClassroomPayloadMatchSchoolApi() {
+        assertEquals("01", mobileCampusId("xitucheng"))
+        assertEquals("04", mobileCampusId("shahe"))
+        val shaheRaw = JSONArray(
+            """[{"CLASSROOMS":"教学实验综合楼-N103(230),教学实验综合楼-S103(230),智慧教学楼-114(65)","NODETIME":"08:00-08:45","NODENAME":"1"}]"""
+        )
+        val parsed = MobileAcademicModels.rooms(shaheRaw, "shahe")
+        assertEquals("shahe", parsed.text("campus"))
+        val period = parsed.getJSONArray("periods").getJSONObject(0)
+        assertEquals("第 1 节", period.text("name"))
+        assertEquals(3, period.getJSONArray("rooms").length())
+        assertEquals("教学实验综合楼-N103(230)", period.getJSONArray("rooms").getString(0))
+        assertThrows(IllegalStateException::class.java) {
+            MobileAcademicModels.rooms(JSONArray("""[{"CLASSROOMS":{"array":false}}]"""), "shahe")
+        }
+    }
     @Test fun liveProjectionIsAccountScopedAndDoesNotChangeBackup() {
         val backup=JSONObject().put("nickname","同学")
         val identity=SchoolIdentity("123456","测试",1,"bupt")

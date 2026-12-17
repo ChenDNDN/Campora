@@ -122,10 +122,18 @@ internal class MobileAcademicRepository(context:Context,private val scope:Corout
                     _state.value=_state.value.copy(connected=false,status=if(cleared) "教务会话已失效，请重新连接" else "会话失效且本机清除失败，请断开连接重试")
                 }
             }
-            catch(_:Exception) { if(g==generation) _state.value=_state.value.copy(status="刷新失败，请检查网络或登录状态") }
+            catch(e:Exception) { if(g==generation) _state.value=_state.value.copy(status=mobileErrorStatus(e)) }
             finally {
                 if(g==generation) _state.value=_state.value.copy(busy=false,connected=api.connected,activeQueries=emptySet())
             }
+        }
+    }
+    private fun mobileErrorStatus(error:Throwable):String {
+        val msg=error.message?.trim().orEmpty()
+        return if((error is IllegalStateException || error is IllegalArgumentException) && msg.isNotEmpty() && msg.length<=48) {
+            "刷新失败：$msg"
+        } else {
+            "刷新失败，请检查网络或登录状态"
         }
     }
     private suspend fun loginSaved() {
