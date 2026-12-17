@@ -1,7 +1,7 @@
 package cn.campora.app.feature.academic
 
-import cn.campora.app.CampusPillChip
-import cn.campora.app.Page
+import cn.campora.app.feature.home.CampusPillChip
+import cn.campora.app.feature.home.Page
 
 import cn.campora.app.school.bupt.MobileAcademicRepository
 import cn.campora.app.school.bupt.MobileAcademicState

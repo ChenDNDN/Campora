@@ -1,3 +1,21 @@
+# 1.3.14 / 108（大文件按领域职责拆分与全量 R8 混淆优化）
+
+- **工程结构按领域拆分（#7）**：
+  - 保持单 `:app` 主模块与 `cn.campora.app` 根包入口组件（`MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`）不变以保障覆盖安装兼容，将原超大文件中的独立职责按领域拆分为 6 个文件并清理原文件冗余导入：
+    - `MainActivity.kt`（1767 → 760 行）：拆出 `feature/home/CampusPagePrimitives.kt`（167 行，公共 `Page` / `Heading` / `Panel` / `CampusPillChip` / `Local*` 作用域等）、`feature/home/CampusHubPages.kt`（662 行，地图 / 班车 / 我的 / 功能路由 / 通知 / 天气 / 个人记录）与 `feature/academic/AcademicPages.kt`（559 行，课表 / 成绩 / 作业概览 / 空教室与 `visibleCourses`）；
+    - `Data.kt`（841 → 480 行）：拆出 `data/CampusBackupRepository.kt`（441 行，`GlassSettingsMigration`、`BackupCodec`、`CampusBackupBuilder` 与 `CampusRepository`）；
+    - `QqAccountRepository.kt`（1383 → 1084 行）：拆出 `data/QqSessionStore.kt`（314 行，QQ 常量/合规摘要、账户状态模型及 AES-GCM 本地持久化存储）；
+    - `CampusAppAccountPage.kt`（1315 → 869 行）：拆出 `feature/account/CampusAccountDialogs.kt`（494 行，改密/绑定邮箱/改昵称/QQ 隐私弹窗与表单组件）；
+    - `NativeSettings.kt`（1092 行）经评估状态耦合度高，维持现状不做无收益拆分。
+- **全量 R8 优化混淆与映射产物归档（#8）**：
+  - 更新 `app/proguard-rules.pro`：移除 `-dontobfuscate`、`-dontoptimize` 与 `-keep class cn.campora.app.** { *; }`，启用 `-renamesourcefileattribute SourceFile`、`-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations`，保留 QQ Open SDK（`com.tencent.**` 与 `com.tencent.tauth.IUiListener` 实现类）及 `third_party/glasmio` / `AndroidManifest.xml` 自动保护规则；
+  - 更新 `.github/workflows/build-apk.yml`：仅在 `main` 签名 Release 构建成功后额外上传 `app/build/outputs/mapping/release/mapping.txt` 至 GitHub Actions Artifact（`Campora-mapping-<version>`，`if-no-files-found: error`），不随公开 Release 页面发布。
+- **验证与构建状态**：
+  - 本地已通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 157 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）、`:app:scanRuntimeLicenses`、`:app:assembleDebug`（91.73 MB / 96,186,537 bytes）、`:app:assembleRelease`（全量 R8 无签名校准包 14.84 MB / 15,558,427 bytes，较 `1.3.13` 同口径 `22,426,901` bytes 缩减约 6.55 MiB / 30.6%；生成 63.43 MB `mapping.txt`，0 条 `missing_rules`）与 Debug/Release APK SFCompose 校验（均 120 规范符号 / 141 别名 / 125 载荷）；
+  - iQOO 13（Android 16 / OriginOS）真机覆盖安装、QQ 授权登录回调及完整 R8 Release 运行待 CI 签名版发布后实测（未验证）。
+
+---
+
 # 1.3.13 / 107（账户并发安全与状态机、备份实时导出、提醒解耦、教学云互斥刷新与法务在线同步）
 
 - **账户并发安全、会话状态机与加密 I/O（#1、#5、#6）**：

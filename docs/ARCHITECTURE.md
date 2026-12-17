@@ -13,9 +13,9 @@
 - **设置、法务与系统能力**：`NativeSettings`（独立全屏设置覆盖层、IME 联动搜索与顶部溢出菜单）、`LegalWebPage`（内置法务文档原生 Compose 阅读器）、`AppIcon`（`.LauncherDark` / `.LauncherLight` 桌面图标别名延迟切换）、`CampusScanner`（原生相机 + 相册选图 ZXing 扫码）。
 - **云端账户与多高校业务**：
   - `CamporaCloudApi`：对接 `https://api.campora.cn` 的统一 Campora ID（邮箱/密码 + QQ 登录、资料与头像同步、设备会话管理、版本检查与首页公告）。
-  - `QqAccountRepository`：QQ Connect SDK 3.5.20 集成、合规勾选门控与 AndroidKeyStore AES-GCM 本地加密会话。
+  - `QqAccountRepository` / `QqSessionStore`：QQ Connect SDK 3.5.20 集成、合规勾选门控与 AndroidKeyStore AES-GCM 本地加密会话。
   - `CampusSchool`、`SchoolAuth`、`SchoolLoginPanel`、`school/bupt/`、`school/tust/`：多高校抽象与按学校英文缩写隔离的专属业务（BUPT 认证/移动教务/教学云作业/免密校内网页查看器/班车；TUST 认证与校区管理）。
-- **本地数据、备份与提醒**：`Data`（DataStore 偏好与严格校验 `app = "cn.campora.app"` / `schemaVersion = 1` 的 `BackupCodec`）、`AcademicLogic`、`ReminderEngine` / `ReminderPlan` / `ReminderSettings` / `VivoReminder`（课程动态通知、OriginOS SuperX 适配与考试/作业/班车本地调度）。
+- **本地数据、备份与提醒**：`Data` / `CampusBackupRepository`（DataStore 偏好与严格校验 `app = "cn.campora.app"` / `schemaVersion = 1` 的 `BackupCodec`）、`AcademicLogic`、`ReminderEngine` / `ReminderPlan` / `ReminderSettings` / `VivoReminder`（课程动态通知、OriginOS SuperX 适配与考试/作业/班车本地调度）。
 
 ## 本地提醒机制
 
@@ -29,11 +29,11 @@
 - `cn.campora.app.design` — 主题、色板、阴影、顶栏、底栏、图标与触觉
 - `cn.campora.app.motion` — 转场控制器、矢量形变、抽屉、搜索动效与滚动记忆
 - `cn.campora.app.navigation` — 主标签与业务/个人管理导航
-- `cn.campora.app.data` — DataStore、本机备份编解码、Campora Cloud API 与 QQ 账户仓库
+- `cn.campora.app.data` — DataStore、本机备份编解码（`CampusBackupRepository`）、Campora Cloud API、QQ 会话加密存储（`QqSessionStore`）与 QQ 账户仓库
 - `cn.campora.app.school` — 多高校抽象、通用认证/登录/诊断面板，以及 `school.bupt`、`school.tust` 各高校专属实现
-- `cn.campora.app.feature.academic` — 课程表、考试、课程详情抽屉与教务逻辑
-- `cn.campora.app.feature.home` — 首页仪表盘、日常频道页、校园服务与地图灯箱
-- `cn.campora.app.feature.account` — Campora ID 账户与资料编辑页
+- `cn.campora.app.feature.academic` — 课程表（`AcademicPages`）、考试（`AcademicExamsPage`）、课程详情抽屉与教务逻辑
+- `cn.campora.app.feature.home` — 首页仪表盘、日常频道页、通用页面原语（`CampusPagePrimitives`）、校园服务枢纽（`CampusHubPages`）与地图灯箱
+- `cn.campora.app.feature.account` — Campora ID 账户页（`CampusAppAccountPage`）、资料编辑页与账户弹窗组件（`CampusAccountDialogs`）
 - `cn.campora.app.feature.settings` — 独立全屏设置页与原生法务阅读器
 - `cn.campora.app.feature.scanner` — 相机/相册扫码与码制解析
 - `cn.campora.app.reminder` — 本地通知、日程计划与 OriginOS SuperX 适配

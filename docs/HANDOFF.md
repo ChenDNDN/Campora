@@ -1,3 +1,14 @@
+# Campora 1.3.14 / 108
+
+`refactor/split-large-files-and-r8` 基于 `2a2aab2`（`main` / `1.3.13`）。完成审阅跟进可选项 `#7` 大文件按领域拆分与 `#8` 全量 R8 优化混淆、`mapping.txt` CI 归档（`NativeSettings.kt` 经评估维持 1092 行不拆分）。
+
+- **工程拆分（#7）**：新增 `CampusPagePrimitives.kt`（167 行）、`CampusHubPages.kt`（662 行）、`AcademicPages.kt`（559 行）、`CampusBackupRepository.kt`（441 行）、`QqSessionStore.kt`（314 行）、`CampusAccountDialogs.kt`（494 行）；`MainActivity.kt`（1767 → 760）、`Data.kt`（841 → 480）、`QqAccountRepository.kt`（1383 → 1084）、`CampusAppAccountPage.kt`（1315 → 869）完成瘦身并保留根包 `MainActivity`、`ReminderReceiver`、`SchoolAuthCallbackActivity`。
+- **全量 R8 与 CI 归档（#8）**：`app/proguard-rules.pro` 启用完整 R8 优化与混淆（`-renamesourcefileattribute SourceFile` + 行号属性 + `com.tencent.**` / `IUiListener` Keep）；`.github/workflows/build-apk.yml` 新增 `Upload R8 mapping artifact`（`Campora-mapping-${{ env.VERSION_NAME }}`），仅上传 Actions Artifact，不附带至公开 GitHub Release。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 157 tests 全通过，0 failed / 0 skipped）、`:app:lintDebug`（0 error / 0 warning）、`:app:scanRuntimeLicenses`、`:app:assembleDebug`（91.73 MB）、`:app:assembleRelease`（无签名全量 R8 包 14.84 MB / 15,558,427 bytes，较 `1.3.13` 同口径 `22,426,901` bytes 减少 6.55 MiB / 30.6%；生成 `mapping.txt` 63.43 MB，验证 `MainActivity`/`ReminderReceiver`/`SchoolAuthCallbackActivity`/`LiquidMenuNativeField`/`QqAccountRepository$listener$1` 原样保留、内部类正常混淆，0 `missing_rules`）与 Debug/Release SFCompose 校验（均 120 规范符号 / 141 别名 / 125 载荷）。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机覆盖安装升级、全量 R8 混淆下的 QQ 登录/回调、学校教务/教学云、备份与系统通知等端到端运行行为均**未验证**，需待 CI 签名版发布后实机验收；若发现崩溃堆栈，可从对应 `main` Actions Run 下载 `Campora-mapping-<version>` 使用 `retrace` 还原。
+
+---
+
 # Campora 1.3.13 / 107
 
 `fix/account-backup-reminder-legal-sync` 基于 `518dbda`（`main` / `1.3.12`）。已完成账户并发与设备状态机修复（#1、#5、#6）、本机备份实时导出与学校/账号隔离（#2）、教学云会话互斥同步（#4）、作业/班车提醒来源解耦（#3）及原生法务阅读器缓存优先与在线静默同步，并补充 5 组行为单元测试。
