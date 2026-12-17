@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +35,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -43,9 +50,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -54,6 +64,7 @@ import java.time.format.DateTimeFormatter
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 import cn.campora.app.feature.academic.*
+import cn.campora.app.motion.rememberCampusListState
 
 private val campusZone=ZoneId.of("Asia/Shanghai")
 private val homeWeekdays=listOf("一","二","三","四","五","六","日")
@@ -119,6 +130,41 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     }
 }
 
+private fun formatNoticeDate(publishedAtSec: Long): String {
+    if (publishedAtSec <= 0L) return ""
+    return runCatching {
+        val dt = Instant.ofEpochSecond(publishedAtSec).atZone(campusZone).toLocalDate()
+        "${dt.monthValue}月${dt.dayOfMonth}日"
+    }.getOrDefault("")
+}
+
+@Composable private fun NoticePinGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(12.dp)) {
+        val s = size.minDimension
+        val head = Path().apply {
+            moveTo(s * 0.42f, s * 0.14f)
+            lineTo(s * 0.86f, s * 0.58f)
+            lineTo(s * 0.69f, s * 0.66f)
+            lineTo(s * 0.52f, s * 0.83f)
+            lineTo(s * 0.17f, s * 0.48f)
+            lineTo(s * 0.34f, s * 0.31f)
+            close()
+        }
+        drawPath(
+            path = head,
+            color = tint,
+            style = Stroke(width = s * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(s * 0.34f, s * 0.66f),
+            end = Offset(s * 0.13f, s * 0.87f),
+            strokeWidth = s * 0.14f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
 @Composable private fun HomeNoticeBanner(
     notice: CamporaCloudNotice,
     bottomGap: Dp,
@@ -137,21 +183,21 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
         }
     }
 
-    val (dotBg, dotInk, dotGlyph) = when (notice.level.lowercase()) {
+    val (accent, pinnedLabel, normalLabel) = when (notice.level.lowercase()) {
         "warn" -> Triple(
-            if (dark) Color(0x2BF5B041) else Color(0x1CD99B26),
-            if (dark) Color(0xFFF7C96B) else Color(0xFFB7790A),
-            "!"
+            if (dark) Color(0xFFF6C667) else Color(0xFFB7790A),
+            "置顶提醒",
+            "提醒"
         )
         "error" -> Triple(
-            if (dark) Color(0x2BEB5757) else Color(0x1CD94235),
             if (dark) Color(0xFFFF8379) else Color(0xFFC93428),
-            "!"
+            "紧急置顶",
+            "重要"
         )
         else -> Triple(
-            if (dark) Color(0x2684A4DF) else Color(0x175271A8),
-            if (dark) Color(0xFFA7C1F0) else Color(0xFF436194),
-            "i"
+            if (dark) Color(0xFF34D399) else Color(0xFF0E6B58),
+            "置顶公告",
+            "公告"
         )
     }
 
@@ -168,56 +214,138 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 shrinkTowards = Alignment.Top
             )
     ) {
-        val shape = RoundedCornerShape(22.dp)
-        val border = CampusPalette.cardBorder(dark)
         Box(Modifier.fillMaxWidth().padding(bottom = bottomGap)) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (!dark) Modifier.campusShadow(CampusElevation.Content, 22.dp, strength = .42f)
-                        else Modifier
+            if (notice.pinned) {
+                val shape = RoundedCornerShape(24.dp)
+                val baseColor = CampusPalette.card(dark)
+                val wash = Brush.verticalGradient(
+                    colors = listOf(
+                        accent.copy(alpha = if (dark) 0.13f else 0.075f),
+                        accent.copy(alpha = if (dark) 0.025f else 0.012f)
                     )
-                    .then(
-                        if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
-                        else Modifier
-                    ),
-                shape = shape,
-                color = CampusPalette.card(dark),
-                border = if (border.alpha > 0f) androidx.compose.foundation.BorderStroke(0.5.dp, border) else null,
-                tonalElevation = 0.dp
-            ) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .padding(start = 14.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
-                    verticalAlignment = Alignment.Top
+                )
+                val borderColor = accent.copy(alpha = if (dark) 0.28f else 0.18f)
+                val dateLabel = remember(notice.publishedAtSec) { formatNoticeDate(notice.publishedAtSec) }
+
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (!dark) Modifier.campusShadow(CampusElevation.Content, 24.dp, strength = .46f)
+                            else Modifier
+                        )
+                        .clip(shape)
+                        .background(baseColor)
+                        .background(wash)
+                        .border(0.75.dp, borderColor, shape)
+                        .then(
+                            if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
+                            else Modifier
+                        )
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
                 ) {
-                    Box(
-                        Modifier
-                            .padding(top = 2.dp, bottom = 2.dp)
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(50))
-                            .background(dotInk.copy(alpha = if (dark) 0.85f else 0.78f))
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape).background(dotBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(dotGlyph, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = dotInk)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(accent.copy(alpha = if (dark) 0.18f else 0.10f))
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                NoticePinGlyph(accent)
+                                Text(
+                                    pinnedLabel,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.2.sp,
+                                    color = accent
+                                )
+                            }
+                            if (dateLabel.isNotBlank()) {
+                                Text(
+                                    dateLabel,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = muted.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                        if (notice.title.isNotBlank()) {
+                            Text(
+                                notice.title,
+                                fontSize = 16.5.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                                color = scheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (notice.content.isNotBlank()) {
+                            Text(
+                                notice.content,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                color = if (dark) scheme.onSurface.copy(alpha = 0.78f) else muted,
+                                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                                overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { res ->
+                                    if (!expanded) hasOverflow = res.hasVisualOverflow
+                                }
+                            )
+                            if (hasOverflow) {
+                                Text(
+                                    if (expanded) "收起" else "展开全文",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = accent
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                val shape = RoundedCornerShape(22.dp)
+                val border = CampusPalette.cardBorder(dark)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (!dark) Modifier.campusShadow(CampusElevation.Content, 22.dp, strength = .40f)
+                            else Modifier
+                        )
+                        .then(
+                            if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
+                            else Modifier
+                        ),
+                    shape = shape,
+                    color = CampusPalette.card(dark),
+                    border = if (border.alpha > 0f) androidx.compose.foundation.BorderStroke(0.5.dp, border) else null,
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 13.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
                             if (notice.title.isNotBlank()) {
                                 Text(
                                     notice.title,
-                                    Modifier.weight(1f, fill = false),
+                                    Modifier.weight(1f),
                                     fontSize = 15.sp,
                                     lineHeight = 20.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -225,20 +353,28 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            } else {
+                                Text(
+                                    normalLabel,
+                                    Modifier.weight(1f),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent
+                                )
                             }
-                            if (notice.pinned) {
-                                Box(
-                                    Modifier.clip(RoundedCornerShape(6.dp))
-                                        .background(dotBg)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text("置顶", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = dotInk)
-                                }
+                            Box(
+                                Modifier.size(26.dp).clip(CircleShape)
+                                    .background(CampusPalette.control(dark))
+                                    .campusClickable(role = Role.Button) { visibleState.targetState = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(13.dp))
                             }
                         }
                         if (notice.content.isNotBlank()) {
                             Text(
                                 notice.content,
+                                Modifier.padding(end = 6.dp),
                                 fontSize = 13.5.sp,
                                 lineHeight = 19.5.sp,
                                 color = muted,
@@ -253,20 +389,9 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                                     if (expanded) "收起" else "展开全文",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = dotInk
+                                    color = accent
                                 )
                             }
-                        }
-                    }
-                    if (!notice.pinned) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            Modifier.size(26.dp).clip(CircleShape)
-                                .background(CampusPalette.control(dark))
-                                .campusClickable(role = Role.Button) { visibleState.targetState = false },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(13.dp))
                         }
                     }
                 }
@@ -276,13 +401,37 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
 }
 
 @Composable internal fun CampusHome(
-    data:JSONObject,reference:JSONObject,context:CampusBusinessContext,archive:Boolean,go:(String)->Unit,
-    cloudNotices:List<CamporaCloudNotice> = emptyList(),onDismissNotice:(String)->Unit = {}
+    data:JSONObject,
+    reference:JSONObject,
+    context:CampusBusinessContext,
+    archive:Boolean,
+    go:(String)->Unit,
+    cloudNotices:List<CamporaCloudNotice> = emptyList(),
+    onDismissNotice:(String)->Unit = {},
+    onRefreshNotices:()->Unit = {}
 ) {
     val school=context.school
     if(!context.ready) {
         Page { item { Text("正在恢复学校信息",fontSize=20.sp,fontWeight=FontWeight.Medium) } }
         return
+    }
+    val listState = rememberCampusListState()
+    LaunchedEffect(Unit) { onRefreshNotices() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshNotices() }
+    val noticeSignature = remember(cloudNotices) {
+        cloudNotices.map { Triple(it.id, it.pinned, it.publishedAtSec) }
+    }
+    var previousNoticeSignature by remember { mutableStateOf(noticeSignature) }
+    LaunchedEffect(noticeSignature) {
+        val changed = noticeSignature != previousNoticeSignature
+        previousNoticeSignature = noticeSignature
+        if (changed && cloudNotices.isNotEmpty()) {
+            val nearTop = listState.firstVisibleItemIndex == 0 ||
+                (listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset == 0)
+            if (nearTop) {
+                listState.scrollToItem(0, 0)
+            }
+        }
     }
     val now by produceState(ZonedDateTime.now(campusZone)) {
         while(true) { value=ZonedDateTime.now(campusZone); delay(15_000L) }
@@ -307,10 +456,24 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     }.filter { (d,_) -> !d.isBefore(date) && d.isBefore(date.plusDays(14)) }.sortedBy { it.first }
     val undated=examRows.count { HomeDashboardLogic.examDate(it.text("time"))==null }
     fun openLesson(lesson:HomeLesson) { if(lesson.id.isNotBlank()) go("course/"+Uri.encode(lesson.id)) else go("schedule") }
-    Page {
-        if (cloudNotices.isNotEmpty()) {
-            item(key = "home-cloud-notices") {
-                Column(Modifier.fillMaxWidth()) {
+    val placementSpec = spring<androidx.compose.ui.unit.IntOffset>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+    Page(state = listState, verticalSpacing = 0.dp) {
+        item(key = "home-cloud-notices") {
+            AnimatedVisibility(
+                visible = cloudNotices.isNotEmpty(),
+                enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + expandVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                    expandFrom = Alignment.Top
+                ),
+                exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                    shrinkTowards = Alignment.Top
+                )
+            ) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                     cloudNotices.forEachIndexed { idx, notice ->
                         key(notice.id) {
                             HomeNoticeBanner(
@@ -324,9 +487,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             }
         }
         if(archive) item(key="home-archive") {
-            Box(Modifier.fillMaxWidth().animateItem(
-                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            )) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 12.dp).animateItem(placementSpec = placementSpec)) {
                 HomeSurface(onClick={go("archive/exit")}) {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         HomeCardTitle("正在浏览备份",SettingsGlyphs.database)
@@ -360,9 +521,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 !context.provider.supportsMobileAcademic -> "学校管理"
                 else -> "连接教务"
             }
-            HomeSurface(Modifier.animateItem(
-                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            ),onClick={go(target)}) {
+            HomeSurface(Modifier.padding(bottom = 12.dp).animateItem(placementSpec = placementSpec),onClick={go(target)}) {
                 Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         HomeGlyph(if(context.stage!=CampusStage.NO_SCHOOL) SettingsGlyphs.shield else SettingsGlyphs.campus)
@@ -371,7 +530,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                     CampusHintNote(description,fontSize=14.sp,lineHeight=21.sp)
                     Box(Modifier.fillMaxWidth().background(CampusPalette.accent(dark),RoundedCornerShape(50))
                         .heightIn(min=48.dp).padding(horizontal=14.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
-                        Text(action,color=CampusPalette.onAccent(dark),fontSize=16.sp,fontWeight=FontWeight.Medium)
+                        CampusCenteredButtonText(action,fontSize=16.sp,color=CampusPalette.onAccent(dark))
                     }
                 }
             }
@@ -382,9 +541,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
                 archive || !schedule.optBoolean("mobileLive") -> "备份课表"
                 else -> "最近同步"
             }
-            val itemMod=Modifier.animateItem(
-                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            )
+            val itemMod=Modifier.padding(bottom = 12.dp).animateItem(placementSpec = placementSpec)
             if(feature!=null) {
                 HomeSurface(itemMod,onClick={openLesson(feature)}) {
                     HomeLessonCard(feature,now,source)
@@ -415,9 +572,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             }
         }
         if(showDashboard) item(key="home-counts") {
-            BoxWithConstraints(Modifier.fillMaxWidth().animateItem(
-                placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-            )) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp).animateItem(placementSpec = placementSpec)) {
                 // Each heading needs 5 glyphs plus 78dp for the icon, chevron, spacing and insets.
                 val stacked=maxWidth < 168.dp + with(LocalDensity.current) { 14.sp.toDp()*10 }
                 @Composable fun Metrics(modifier:Modifier) {
@@ -441,7 +596,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             }
         }
         if(context.provider.capabilities.isNotEmpty()) item(key="home-services") {
-            Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(bottom = 12.dp).animateItem(placementSpec = placementSpec), verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 HomeSection("校园服务","全部服务",{go("services")})
                 HomeSurface {
                     if(bupt) {
@@ -465,7 +620,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             }
         }
         if(context.provider.capabilities["notices"]==ServiceKind.PUBLIC && reference.optJSONArray("notices").objects().isNotEmpty()) item(key="home-notices") {
-            Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.animateItem(placementSpec = placementSpec), verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 HomeSection("校园通知","查看全部",{go("notices")})
                 HomeSurface(onClick={go("notices")}) {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

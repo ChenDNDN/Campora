@@ -429,9 +429,16 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Text("请先选择学校",color=muted,fontSize=15.sp)
-                            Button(interactionSource=rememberCampusPressSource(),onClick={openSchoolPicker()},enabled=!schoolBusy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
-                                Text("选择学校",fontSize=SchoolAuthButtonTextSize)
+                            Button(
+                                interactionSource=rememberCampusPressSource(),
+                                onClick={openSchoolPicker()},
+                                enabled=!schoolBusy,
+                                modifier=Modifier.schoolAuthButtonSize(),
+                                shape=RoundedCornerShape(50),
+                                contentPadding=SchoolAuthButtonContentPadding,
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)
+                            ) {
+                                CampusCenteredButtonText("选择学校")
                             }
                         }
                     } else if(!verifiedForSchool || schoolLoginSucceeded) {
@@ -669,10 +676,15 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             if(hasSchool) SchoolIdentityHeader(selectedSchool,panel,ink,schoolBusy,invisible=sharedSchoolHeader)
                             Text("请先完成统一身份认证",color=muted)
-                            Button(interactionSource=rememberCampusPressSource(),onClick=auth,modifier=Modifier.schoolAuthButtonSize(),
+                            Button(
+                                interactionSource=rememberCampusPressSource(),
+                                onClick=auth,
+                                modifier=Modifier.schoolAuthButtonSize(),
                                 shape=RoundedCornerShape(50),
-                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)) {
-                                Text("前往统一身份认证",fontSize=SchoolAuthButtonTextSize)
+                                contentPadding=SchoolAuthButtonContentPadding,
+                                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)
+                            ) {
+                                CampusCenteredButtonText("前往统一身份认证")
                             }
                         }
                     } else key(verified.studentId) {

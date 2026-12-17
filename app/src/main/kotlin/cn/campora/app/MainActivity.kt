@@ -547,7 +547,18 @@ class MainActivity : ComponentActivity() {
                                 }
                                 CompositionLocalProvider(LocalScrollScope provides "$tab/$scopeGeneration",LocalPageFrame provides frame) {
                                     CampusRouteHost(tab,controller,motion) {
-                    campusPage("home") { CampusHome(data,reference,business,archive,{ goLatest(it) },cloudMeta.visibleNotices,vm.cloud::dismissNotice) }
+                    campusPage("home") {
+                        CampusHome(
+                            data = data,
+                            reference = reference,
+                            context = business,
+                            archive = archive,
+                            go = { goLatest(it) },
+                            cloudNotices = cloudMeta.visibleNotices,
+                            onDismissNotice = vm.cloud::dismissNotice,
+                            onRefreshNotices = vm.cloud::refreshNoticesIfStale
+                        )
+                    }
                     campusPage("schedule") {
                         key(dailyVisit,dailyChannelKey) {
                             DailyPager(dailyPager,dailyChannels) { dailyRoute ->

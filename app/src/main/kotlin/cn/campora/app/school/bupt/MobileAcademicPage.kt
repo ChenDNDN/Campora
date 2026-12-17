@@ -83,7 +83,14 @@ import cn.campora.app.school.*
                 onClick=connect
             )
             if(state.savedPassword && state.account==account) {
-                OutlinedButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) { Text("使用已保存密码重试") }
+                OutlinedButton(
+                    interactionSource=rememberCampusPressSource(),
+                    enabled=ready,
+                    onClick={repo.refresh(campus)},
+                    modifier=Modifier.schoolAuthButtonSize(),
+                    shape=RoundedCornerShape(50),
+                    contentPadding=SchoolAuthButtonContentPadding
+                ) { CampusCenteredButtonText("使用已保存密码重试") }
                 TextButton(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={confirmAction="forget_password"}) { Text("删除已保存密码") }
             }
         } else {
@@ -106,9 +113,15 @@ import cn.campora.app.school.*
                     }
                 }
             }
-            Button(interactionSource=rememberCampusPressSource(),enabled=ready,onClick={repo.refresh(campus)},
-                modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50),
-                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)) { Text(if(state.busy) "刷新中" else "刷新全部",fontSize=SchoolAuthButtonTextSize) }
+            Button(
+                interactionSource=rememberCampusPressSource(),
+                enabled=ready,
+                onClick={repo.refresh(campus)},
+                modifier=Modifier.schoolAuthButtonSize(),
+                shape=RoundedCornerShape(50),
+                contentPadding=SchoolAuthButtonContentPadding,
+                colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)
+            ) { CampusCenteredButtonText(if(state.busy) "刷新中" else "刷新全部") }
             AcademicToggle("保存教务密码",state.savedPassword,ready,panel,outline,ink) {
                 if(it) { savedInput="";passwordDialog=true } else confirmAction="forget_password"
             }

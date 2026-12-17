@@ -1,3 +1,15 @@
+# Campora 1.3.17 / 111
+
+`fix/auth-button-pinned-notice-scroll` 基于 `7b91d87`（`main` / `1.3.16`）。完成 3 项界面与交互精准优化：
+
+- **认证按钮居中**：`SettingsCapsule.kt` 新增 `CampusCenteredButtonText`（`includeFontPadding = false` + `LineHeightStyle.Center` + `SchoolAuthButtonContentPadding`）；`SchoolLoginPanel.kt` 移除 `AnimatedContent` 的 `height(26.dp)` 约束并为三个状态各自包居中容器，同步更新全宽认证与刷新按钮。
+- **置顶公告重设计**：`CampusHome.kt` 重写 `HomeNoticeBanner`，置顶公告采用自绘矢量图钉眉标、发布日期、语义柔光渐变与细亮边卡片，普通公告保持纯净卡片与小圆点标识，不再使用左侧竖条与圆圈字母。
+- **首页公告刷新下推锁定顶部**：`CamporaCloudApi.kt` 新增 `refreshNoticesIfStale(30_000L)`；`CampusPagePrimitives.kt` 支持可传入 `LazyListState` 与 `verticalSpacing`；`CampusHome.kt` 将 `home-cloud-notices` 永久锚定在索引 0（空时 0 高度零间距），有公告到达且页面位于顶部附近时向下平滑推开卡片并锁定 `(0, 0)`。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 161 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机认证按钮文字居中、置顶公告新样式、刷新公告下推并停留在顶部效果及 `1.3.17` 覆盖安装均**未验证**，待 CI 签名版发布后验收。
+
+---
+
 # Campora 1.3.16 / 110
 
 `fix/ui-login-legal-bus-notices` 基于 `5129d3c`（`main` / `1.3.15`）。完成 6 项客户端体验与后端联动修复：

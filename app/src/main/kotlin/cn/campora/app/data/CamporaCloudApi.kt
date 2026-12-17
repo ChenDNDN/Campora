@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -576,7 +577,8 @@ internal class CamporaCloudClient(
 internal class CamporaCloudRepository(
     private val scope: CoroutineScope,
     private val client: CamporaCloudGateway = CamporaCloudClient(),
-    context: Context? = null
+    context: Context? = null,
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     private val appContext = context?.applicationContext
     private val prefs by lazy {
@@ -584,6 +586,8 @@ internal class CamporaCloudRepository(
     }
     private val _state = MutableStateFlow(CamporaCloudMetaState())
     val state = _state.asStateFlow()
+    @Volatile private var lastNoticesFetchMs = 0L
+    private var noticesJob: Job? = null
 
     init {
         if (appContext != null) {
@@ -602,8 +606,16 @@ internal class CamporaCloudRepository(
                 _state.value = _state.value.copy(versionInfo = info, versionError = "")
             }
         }
-        scope.launch {
+        refreshNoticesIfStale(minIntervalMs = 0L)
+    }
+
+    fun refreshNoticesIfStale(minIntervalMs: Long = 30_000L) {
+        if (noticesJob?.isActive == true) return
+        val now = clockMs()
+        if (minIntervalMs > 0L && lastNoticesFetchMs > 0L && now - lastNoticesFetchMs < minIntervalMs) return
+        noticesJob = scope.launch {
             client.fetchNotices().onSuccess { items ->
+                lastNoticesFetchMs = clockMs()
                 _state.value = _state.value.copy(notices = items)
             }
         }

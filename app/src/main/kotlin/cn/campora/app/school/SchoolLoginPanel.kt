@@ -107,8 +107,15 @@ internal class SchoolLoginDraft {
                 keyboardOptions=KeyboardOptions(keyboardType=if(otp) KeyboardType.Number else KeyboardType.Text,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
             if(tustMethod?.channel!=null) {
-                OutlinedButton(interactionSource=rememberCampusPressSource(),onClick={vm.sendTustSms()},enabled=!busy,modifier=Modifier.schoolAuthButtonSize(),shape=RoundedCornerShape(50)) {
-                    Text("获取验证码",fontSize=SchoolAuthButtonTextSize)
+                OutlinedButton(
+                    interactionSource=rememberCampusPressSource(),
+                    onClick={vm.sendTustSms()},
+                    enabled=!busy,
+                    modifier=Modifier.schoolAuthButtonSize(),
+                    shape=RoundedCornerShape(50),
+                    contentPadding=SchoolAuthButtonContentPadding
+                ) {
+                    CampusCenteredButtonText("获取验证码")
                 }
             }
             if(status.startsWith("验证码已发送")) Text(status,color=muted,fontSize=13.sp)
@@ -184,6 +191,7 @@ internal class SchoolLoginDraft {
         enabled=enabled,
         shape=RoundedCornerShape(50),
         modifier=modifier.schoolAuthButtonSize(),
+        contentPadding=SchoolAuthButtonContentPadding,
         colors=ButtonDefaults.buttonColors(
             containerColor=containerColor,
             contentColor=contentColor,
@@ -191,91 +199,105 @@ internal class SchoolLoginDraft {
             disabledContentColor=if(busy || succeeded) contentColor else contentColor.copy(alpha=.65f)
         )
     ) {
-        AnimatedContent(
-            targetState=if(succeeded) 2 else if(busy) 1 else 0,
-            modifier=Modifier.height(26.dp),
-            transitionSpec={
-                ((fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110)))
-                    .using(SizeTransform(clip=false))
-            },
-            contentAlignment=Alignment.Center,
-            label="campus action spinner"
-        ) { state ->
-            when(state) {
-                1 -> {
-                    val transition=rememberInfiniteTransition(label="ringSpin")
-                    val angle by transition.animateFloat(
-                        initialValue=0f,targetValue=360f,
-                        animationSpec=infiniteRepeatable(tween(860,easing=LinearEasing)),
-                        label="ringAngle"
-                    )
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Canvas(Modifier.requiredSize(20.dp)) {
-                            val strokeW=2.2.dp.toPx()
-                            val inset=strokeW/2f
-                            val arcSize=Size(size.width-strokeW,size.height-strokeW)
-                            drawCircle(contentColor.copy(alpha=.18f),radius=size.minDimension/2f-inset,style=Stroke(strokeW))
-                            rotate(angle) {
-                                drawArc(
-                                    brush=Brush.sweepGradient(
-                                        0f to contentColor.copy(alpha=0f),
-                                        0.25f to contentColor.copy(alpha=.35f),
-                                        0.85f to contentColor,
-                                        1f to contentColor
-                                    ),
-                                    startAngle=0f,
-                                    sweepAngle=275f,
-                                    useCenter=false,
-                                    topLeft=Offset(inset,inset),
-                                    size=arcSize,
-                                    style=Stroke(strokeW,cap=StrokeCap.Round)
-                                )
-                            }
-                        }
-                        Text(busyLabel,fontSize=16.sp,fontWeight=FontWeight.Medium,color=contentColor)
-                    }
-                }
-                2 -> {
-                    val progress=remember { Animatable(0f) }
-                    LaunchedEffect(Unit) {
-                        progress.animateTo(1f,tween(360,easing=FastOutSlowInEasing))
-                    }
-                    Canvas(Modifier.requiredSize(24.dp).semantics { contentDescription="操作成功" }) {
-                        val w=2.2.dp.toPx()
-                        val p=progress.value
-                        val circleP=(p/0.55f).coerceIn(0f,1f)
-                        val tickP=((p-0.45f)/0.55f).coerceIn(0f,1f)
-                        drawArc(
-                            color=contentColor,
-                            startAngle=-90f,
-                            sweepAngle=360f*circleP,
-                            useCenter=false,
-                            topLeft=Offset(w/2f,w/2f),
-                            size=Size(size.width-w,size.height-w),
-                            style=Stroke(w,cap=StrokeCap.Round)
+        Box(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight=SettingsCapsule.smallHeight),
+            contentAlignment=Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState=if(succeeded) 2 else if(busy) 1 else 0,
+                modifier=Modifier.fillMaxWidth(),
+                transitionSpec={
+                    ((fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110)))
+                        .using(SizeTransform(clip=false))
+                },
+                contentAlignment=Alignment.Center,
+                label="campus action spinner"
+            ) { state ->
+                when(state) {
+                    1 -> {
+                        val transition=rememberInfiniteTransition(label="ringSpin")
+                        val angle by transition.animateFloat(
+                            initialValue=0f,targetValue=360f,
+                            animationSpec=infiniteRepeatable(tween(860,easing=LinearEasing)),
+                            label="ringAngle"
                         )
-                        if(tickP>0f) {
-                            val p1=Offset(size.width*.28f,size.height*.52f)
-                            val p2=Offset(size.width*.44f,size.height*.67f)
-                            val p3=Offset(size.width*.73f,size.height*.36f)
-                            val leg1=(tickP/0.45f).coerceIn(0f,1f)
-                            val leg2=((tickP-0.45f)/0.55f).coerceIn(0f,1f)
-                            drawLine(
-                                contentColor,p1,
-                                Offset(p1.x+(p2.x-p1.x)*leg1,p1.y+(p2.y-p1.y)*leg1),
-                                w,StrokeCap.Round
-                            )
-                            if(leg2>0f) {
-                                drawLine(
-                                    contentColor,p2,
-                                    Offset(p2.x+(p3.x-p2.x)*leg2,p2.y+(p3.y-p2.y)*leg2),
-                                    w,StrokeCap.Round
-                                )
+                        Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                            Row(
+                                verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(10.dp)
+                            ) {
+                                Canvas(Modifier.requiredSize(20.dp)) {
+                                    val strokeW=2.2.dp.toPx()
+                                    val inset=strokeW/2f
+                                    val arcSize=Size(size.width-strokeW,size.height-strokeW)
+                                    drawCircle(contentColor.copy(alpha=.18f),radius=size.minDimension/2f-inset,style=Stroke(strokeW))
+                                    rotate(angle) {
+                                        drawArc(
+                                            brush=Brush.sweepGradient(
+                                                0f to contentColor.copy(alpha=0f),
+                                                0.25f to contentColor.copy(alpha=.35f),
+                                                0.85f to contentColor,
+                                                1f to contentColor
+                                            ),
+                                            startAngle=0f,
+                                            sweepAngle=275f,
+                                            useCenter=false,
+                                            topLeft=Offset(inset,inset),
+                                            size=arcSize,
+                                            style=Stroke(strokeW,cap=StrokeCap.Round)
+                                        )
+                                    }
+                                }
+                                CampusCenteredButtonText(busyLabel,fontSize=16.sp,color=contentColor)
                             }
                         }
                     }
+                    2 -> {
+                        val progress=remember { Animatable(0f) }
+                        LaunchedEffect(Unit) {
+                            progress.animateTo(1f,tween(360,easing=FastOutSlowInEasing))
+                        }
+                        Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                            Canvas(Modifier.requiredSize(24.dp).semantics { contentDescription="操作成功" }) {
+                                val w=2.2.dp.toPx()
+                                val p=progress.value
+                                val circleP=(p/0.55f).coerceIn(0f,1f)
+                                val tickP=((p-0.45f)/0.55f).coerceIn(0f,1f)
+                                drawArc(
+                                    color=contentColor,
+                                    startAngle=-90f,
+                                    sweepAngle=360f*circleP,
+                                    useCenter=false,
+                                    topLeft=Offset(w/2f,w/2f),
+                                    size=Size(size.width-w,size.height-w),
+                                    style=Stroke(w,cap=StrokeCap.Round)
+                                )
+                                if(tickP>0f) {
+                                    val p1=Offset(size.width*.28f,size.height*.52f)
+                                    val p2=Offset(size.width*.44f,size.height*.67f)
+                                    val p3=Offset(size.width*.73f,size.height*.36f)
+                                    val leg1=(tickP/0.45f).coerceIn(0f,1f)
+                                    val leg2=((tickP-0.45f)/0.55f).coerceIn(0f,1f)
+                                    drawLine(
+                                        contentColor,p1,
+                                        Offset(p1.x+(p2.x-p1.x)*leg1,p1.y+(p2.y-p1.y)*leg1),
+                                        w,StrokeCap.Round
+                                    )
+                                    if(leg2>0f) {
+                                        drawLine(
+                                            contentColor,p2,
+                                            Offset(p2.x+(p3.x-p2.x)*leg2,p2.y+(p3.y-p2.y)*leg2),
+                                            w,StrokeCap.Round
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        CampusCenteredButtonText(idleLabel)
+                    }
                 }
-                else -> Text(idleLabel,fontSize=SchoolAuthButtonTextSize,fontWeight=FontWeight.Medium)
             }
         }
     }
