@@ -4,7 +4,6 @@ import cn.campora.app.feature.academic.visibleCourses
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -121,6 +121,7 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
 
 @Composable private fun HomeNoticeBanner(
     notice: CamporaCloudNotice,
+    bottomGap: Dp,
     onDismiss: () -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -130,26 +131,26 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     var expanded by remember(notice.id) { mutableStateOf(false) }
     var hasOverflow by remember(notice.id) { mutableStateOf(false) }
 
-    LaunchedEffect(visibleState.currentState, visibleState.isIdle) {
-        if (!visibleState.currentState && visibleState.isIdle) {
+    LaunchedEffect(visibleState.currentState, visibleState.isIdle, notice.pinned) {
+        if (!notice.pinned && !visibleState.currentState && visibleState.isIdle) {
             onDismiss()
         }
     }
 
     val (dotBg, dotInk, dotGlyph) = when (notice.level.lowercase()) {
         "warn" -> Triple(
-            if (dark) Color(0x2EF5B041) else Color(0x1FD99B26),
+            if (dark) Color(0x2BF5B041) else Color(0x1CD99B26),
             if (dark) Color(0xFFF7C96B) else Color(0xFFB7790A),
             "!"
         )
         "error" -> Triple(
-            if (dark) Color(0x2EEB5757) else Color(0x1FD94235),
+            if (dark) Color(0x2BEB5757) else Color(0x1CD94235),
             if (dark) Color(0xFFFF8379) else Color(0xFFC93428),
             "!"
         )
         else -> Triple(
-            if (dark) Color(0x2884A4DF) else Color(0x1A5271A8),
-            if (dark) Color(0xFFA7C1F0) else Color(0xFF476496),
+            if (dark) Color(0x2684A4DF) else Color(0x175271A8),
+            if (dark) Color(0xFFA7C1F0) else Color(0xFF436194),
             "i"
         )
     }
@@ -160,96 +161,114 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
             animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
             expandFrom = Alignment.Top
         ),
-        exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) +
-            scaleOut(targetScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+        exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+            scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing)) +
             shrinkVertically(
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = tween(250, easing = FastOutSlowInEasing),
                 shrinkTowards = Alignment.Top
             )
     ) {
         val shape = RoundedCornerShape(22.dp)
         val border = CampusPalette.cardBorder(dark)
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(tween(200))
-                .then(
-                    if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
-                    else Modifier
-                ),
-            shape = shape,
-            color = CampusPalette.card(dark),
-            border = if (border.alpha > 0f) androidx.compose.foundation.BorderStroke(0.5.dp, border) else null,
-            tonalElevation = 0.dp
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
-                verticalAlignment = Alignment.Top
+        Box(Modifier.fillMaxWidth().padding(bottom = bottomGap)) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (!dark) Modifier.campusShadow(CampusElevation.Content, 22.dp, strength = .42f)
+                        else Modifier
+                    )
+                    .then(
+                        if (hasOverflow || expanded) Modifier.campusClickable(role = Role.Button) { expanded = !expanded }
+                        else Modifier
+                    ),
+                shape = shape,
+                color = CampusPalette.card(dark),
+                border = if (border.alpha > 0f) androidx.compose.foundation.BorderStroke(0.5.dp, border) else null,
+                tonalElevation = 0.dp
             ) {
-                Box(
-                    Modifier.padding(top = 1.dp).size(26.dp).clip(CircleShape).background(dotBg),
-                    contentAlignment = Alignment.Center
+                Row(
+                    Modifier.fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(start = 14.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Text(dotGlyph, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = dotInk)
-                }
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Box(
+                        Modifier
+                            .padding(top = 2.dp, bottom = 2.dp)
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(dotInk.copy(alpha = if (dark) 0.85f else 0.78f))
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape).background(dotBg),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (notice.title.isNotBlank()) {
-                            Text(
-                                notice.title,
-                                Modifier.weight(1f, fill = false),
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = scheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Text(dotGlyph, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = dotInk)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (notice.title.isNotBlank()) {
+                                Text(
+                                    notice.title,
+                                    Modifier.weight(1f, fill = false),
+                                    fontSize = 15.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (notice.pinned) {
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(6.dp))
+                                        .background(dotBg)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("置顶", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = dotInk)
+                                }
+                            }
                         }
-                        if (notice.pinned) {
-                            Box(
-                                Modifier.clip(RoundedCornerShape(6.dp))
-                                    .background(CampusPalette.control(dark))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text("置顶", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = muted)
+                        if (notice.content.isNotBlank()) {
+                            Text(
+                                notice.content,
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.5.sp,
+                                color = muted,
+                                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { res ->
+                                    if (!expanded) hasOverflow = res.hasVisualOverflow
+                                }
+                            )
+                            if (hasOverflow) {
+                                Text(
+                                    if (expanded) "收起" else "展开全文",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = dotInk
+                                )
                             }
                         }
                     }
-                    if (notice.content.isNotBlank()) {
-                        Text(
-                            notice.content,
-                            fontSize = 13.5.sp,
-                            lineHeight = 19.5.sp,
-                            color = muted,
-                            maxLines = if (expanded) Int.MAX_VALUE else 3,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { res ->
-                                if (!expanded) hasOverflow = res.hasVisualOverflow
-                            }
-                        )
-                        if (hasOverflow) {
-                            Text(
-                                if (expanded) "收起" else "展开全文",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = dotInk
-                            )
+                    if (!notice.pinned) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(CampusPalette.control(dark))
+                                .campusClickable(role = Role.Button) { visibleState.targetState = false },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(13.dp))
                         }
                     }
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.size(28.dp).clip(CircleShape)
-                        .background(CampusPalette.control(dark))
-                        .campusClickable(role = Role.Button) { visibleState.targetState = false },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Close, "关闭公告", tint = muted, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -289,12 +308,18 @@ private fun dashboardLessons(data:JSONObject,snapshot:JSONObject?,date:LocalDate
     val undated=examRows.count { HomeDashboardLogic.examDate(it.text("time"))==null }
     fun openLesson(lesson:HomeLesson) { if(lesson.id.isNotBlank()) go("course/"+Uri.encode(lesson.id)) else go("schedule") }
     Page {
-        cloudNotices.forEach { notice ->
-            item(key = "home-cloud-notice-${notice.id}") {
-                Box(Modifier.fillMaxWidth().animateItem(
-                    placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                )) {
-                    HomeNoticeBanner(notice = notice, onDismiss = { onDismissNotice(notice.id) })
+        if (cloudNotices.isNotEmpty()) {
+            item(key = "home-cloud-notices") {
+                Column(Modifier.fillMaxWidth()) {
+                    cloudNotices.forEachIndexed { idx, notice ->
+                        key(notice.id) {
+                            HomeNoticeBanner(
+                                notice = notice,
+                                bottomGap = if (idx < cloudNotices.lastIndex) 12.dp else 0.dp,
+                                onDismiss = { onDismissNotice(notice.id) }
+                            )
+                        }
+                    }
                 }
             }
         }

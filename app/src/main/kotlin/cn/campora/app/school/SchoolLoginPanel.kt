@@ -193,7 +193,7 @@ internal class SchoolLoginDraft {
     ) {
         AnimatedContent(
             targetState=if(succeeded) 2 else if(busy) 1 else 0,
-            modifier=Modifier.fillMaxWidth(),
+            modifier=Modifier.height(26.dp),
             transitionSpec={
                 ((fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110)))
                     .using(SizeTransform(clip=false))
@@ -210,7 +210,7 @@ internal class SchoolLoginDraft {
                         label="ringAngle"
                     )
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Canvas(Modifier.size(20.dp)) {
+                        Canvas(Modifier.requiredSize(20.dp)) {
                             val strokeW=2.2.dp.toPx()
                             val inset=strokeW/2f
                             val arcSize=Size(size.width-strokeW,size.height-strokeW)
@@ -240,7 +240,7 @@ internal class SchoolLoginDraft {
                     LaunchedEffect(Unit) {
                         progress.animateTo(1f,tween(360,easing=FastOutSlowInEasing))
                     }
-                    Canvas(Modifier.size(24.dp).semantics { contentDescription="操作成功" }) {
+                    Canvas(Modifier.requiredSize(24.dp).semantics { contentDescription="操作成功" }) {
                         val w=2.2.dp.toPx()
                         val p=progress.value
                         val circleP=(p/0.55f).coerceIn(0f,1f)

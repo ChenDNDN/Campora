@@ -1,3 +1,14 @@
+# Campora 1.3.16 / 110
+
+`fix/ui-login-legal-bus-notices` 基于 `5129d3c`（`main` / `1.3.15`）。完成 6 项客户端体验与后端联动修复：
+
+- **客户端修复**：`SchoolLoginPanel.kt` 修复认证按钮转圈左偏与对勾拉伸；`LegalWebPage.kt` 强制 `FORCE_NETWORK` 并统一替换法务适用版本为 `BuildConfig.VERSION_NAME`；`CampusAppAccountPage.kt` / `CampusAccountDialogs.kt` 精简为单屏登录、移除登录前后隐私/撤回 QQ 授权胶囊并支持协议文本自动换行；`Data.kt` / `CampusHubPages.kt` 并发加载参考数据并增加班车兜底；`CamporaCloudApi.kt` / `CampusHome.kt` 持久化非置顶关闭记录、优化公告卡片与退出动画、隐藏置顶公告关闭按钮。
+- **后端与官网联动（`Campora-Cloud` `3084ada`）**：已完成并推送 `main`，包含 `notices.pin_order`、单条置顶/排序接口、`admin.html` 双端置顶与 `↑ / ↓` 排序控件，以及官网三份法务页实时拉取 `/v1/app/version`。ECS 需执行 `ssh root@你的服务器IP "bash /srv/campora/repo/server/deploy.sh"` 上线。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 160 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`。
+- **未验证项（真机待测）**：iQOO 13（Android 16 / OriginOS）真机认证按钮动画、登录页一屏适配、班车页稳定性、置顶公告不可关闭及 `1.3.16` 覆盖安装均**未验证**，待 CI 签名版发布后验收。
+
+---
+
 # Campora 1.3.15 / 109
 
 `fix/bupt-shahe-rooms-campus-id` 基于 `b73dec9`（`main` / `1.3.14`）。经企业微信抓包与移动教务实测确认：学校 `todayClassrooms` 接口沙河校区 `campusId` 实为 `"04"`（原 `"02"` 会返回服务端内部错误）。

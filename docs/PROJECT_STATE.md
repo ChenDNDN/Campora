@@ -1,3 +1,14 @@
+## 1.3.16 / 110
+
+基于 main `5129d3c`（`fix/ui-login-legal-bus-notices`）。修复认证按钮动画、法务版本号同步、班车偶发空白、登录页单屏排版与置顶公告控制：
+
+- **认证按钮与登录页精简**：`SchoolLoginPanel.kt` 修复 `CampusActionSpinnerButton` 内层 `AnimatedContent` 尺寸与对勾变形；`CampusAppAccountPage.kt` / `CampusAccountDialogs.kt` 紧凑化单屏布局、移除登录前后「隐私政策」与「撤回 QQ 授权」胶囊及确认弹窗，并用可换行 `AnnotatedString` + `LinkAnnotation.Clickable` 完整显示三份协议。
+- **法务与班车稳定性**：`LegalWebPage.kt` 强制网络直连拉取并用 `normalizeVersion()` 对齐当前应用版本；`Data.kt` 与 `CampusHubPages.kt` 并发加载参考数据并增加 `Bus()` 资源兜底与稳定 `remember` 键，消除班车内容偶发消失。
+- **首页公告与控制台联动**：`CamporaCloudApi.kt` 持久化非置顶关闭记录并保护置顶公告不可关闭；`CampusHome.kt` 优化语义色条样式与关闭退场动画；`Campora-Cloud`（`3084ada`）同步补齐 `pin_order`、单条置顶/取消置顶与双端排序控件。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 160 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13 真机交互与覆盖安装尚未实测（未验证）。
+
+---
+
 ## 1.3.15 / 109
 
 基于 main `b73dec9`（`fix/bupt-shahe-rooms-campus-id`）。修复北邮沙河校区空闲教室查询失败问题并补齐页面刷新体验：

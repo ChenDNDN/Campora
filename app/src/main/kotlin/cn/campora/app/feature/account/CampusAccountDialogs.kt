@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -124,7 +125,7 @@ internal val CampusDanger = Color(0xFFDF3232)
             Text("修改密码后将自动退出其他设备上的登录会话。", fontSize = 13.sp, lineHeight = 19.sp, color = muted)
             AccountInputField(currentPw, { currentPw = it; error = "" }, "当前密码", "请输入当前密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
             AccountInputField(newPw, { newPw = it; error = "" }, "新密码（至少 8 位）", "请输入新密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
-            AccountInputField(confirmPw, { confirmPw = it; error = "" }, "确认新密码", "请再次输入新密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted, ::submit)
+            AccountInputField(confirmPw, { confirmPw = it; error = "" }, "确认新密码", "请再次输入新密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted) { submit() }
             if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
@@ -254,7 +255,7 @@ internal val CampusDanger = Color(0xFFDF3232)
             Text("绑定后可使用「邮箱或 Campora ID + 密码」登录当前账户。", fontSize = 13.sp, lineHeight = 19.sp, color = muted)
             AccountInputField(email, { email = it; error = "" }, "邮箱地址", "name@example.com", !busy, false, KeyboardType.Email, ImeAction.Next, fill, outline, ink, muted) {}
             AccountInputField(password, { password = it; error = "" }, "设置密码（至少 8 位）", "请输入密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
-            AccountInputField(confirm, { confirm = it; error = "" }, "确认密码", "请再次输入密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted, ::submit)
+            AccountInputField(confirm, { confirm = it; error = "" }, "确认密码", "请再次输入密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted) { submit() }
             if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
@@ -318,7 +319,7 @@ internal val CampusDanger = Color(0xFFDF3232)
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("修改昵称", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
-            AccountInputField(nickname, { nickname = it; error = "" }, "新昵称", "请输入昵称", !busy, false, KeyboardType.Text, ImeAction.Done, fill, outline, ink, muted, ::submit)
+            AccountInputField(nickname, { nickname = it; error = "" }, "新昵称", "请输入昵称", !busy, false, KeyboardType.Text, ImeAction.Done, fill, outline, ink, muted) { submit() }
             if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
@@ -354,19 +355,28 @@ internal val CampusDanger = Color(0xFFDF3232)
     outline: Color,
     ink: Color,
     muted: Color,
+    compact: Boolean = false,
     onAction: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = muted, modifier = Modifier.padding(start = 6.dp))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp)) {
+        if (!compact) {
+            Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = muted, modifier = Modifier.padding(start = 6.dp))
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
             enabled = enabled,
-            placeholder = { Text(placeholder, fontSize = 15.sp, color = muted.copy(alpha = .7f)) },
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = LocalTextStyle.current.copy(fontSize = 15.5.sp),
-            shape = RoundedCornerShape(18.dp),
+            placeholder = {
+                Text(
+                    if (compact) "$label · $placeholder" else placeholder,
+                    fontSize = if (compact) 14.sp else 15.sp,
+                    color = muted.copy(alpha = .7f)
+                )
+            },
+            modifier = Modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(min = 46.dp) else Modifier),
+            textStyle = LocalTextStyle.current.copy(fontSize = if (compact) 14.5.sp else 15.5.sp),
+            shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = fill,
                 unfocusedContainerColor = fill,
