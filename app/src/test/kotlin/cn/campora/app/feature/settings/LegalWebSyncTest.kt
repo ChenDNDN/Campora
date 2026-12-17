@@ -115,4 +115,16 @@ class LegalWebSyncTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun normalizeVersionUpdatesHardcodedAndSpanVersions() {
+        val rawSpan = """<p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：<span id="legal-app-version">1.3.13</span></p>"""
+        val outSpan = LegalDocumentStore.normalizeVersion(rawSpan, "1.3.16")
+        assertTrue(outSpan.contains(">1.3.16</span>"))
+
+        val rawPlain = """<p class="meta">适用版本：1.3.12 · 占位 {{VERSION}}</p>"""
+        val outPlain = LegalDocumentStore.normalizeVersion(rawPlain, "1.3.16")
+        assertTrue(outPlain.contains("适用版本：1.3.16"))
+        assertTrue(outPlain.contains("占位 1.3.16"))
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -221,10 +222,19 @@ internal object LegalDocumentStore {
         }.getOrDefault(false)
     }
 
+    private val versionPattern = Regex("""(适用版本：\s*(?:<span[^>]*>)?)\d+(?:\.\d+)*((?:</span>)?)""")
+
+    internal fun normalizeVersion(html: String, appVersion: String = BuildConfig.VERSION_NAME): String {
+        val replaced = html.replace("{{VERSION}}", appVersion)
+        return versionPattern.replace(replaced) { m -> "${m.groupValues[1]}$appVersion${m.groupValues[2]}" }
+    }
+
     fun fetchHttpsText(url: String): String {
         require(url.startsWith("https://"))
         val req = Request.Builder()
             .url(url)
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .header("Cache-Control", "no-cache")
             .header("Accept", "text/html,application/xhtml+xml")
             .get()
             .build()
@@ -327,22 +337,23 @@ private fun buildRichText(
     val latestOpenDoc by rememberUpdatedState(onOpenDoc)
     val cacheDir = remember(context) { File(context.applicationContext.filesDir, "legal_cache") }
     var blocks by remember(asset) {
-        val raw = context.assets.open("legal/$asset").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            .replace("{{VERSION}}", BuildConfig.VERSION_NAME)
+        val raw = LegalDocumentStore.normalizeVersion(
+            context.assets.open("legal/$asset").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        )
         mutableStateOf(LegalHtmlParser.parse(raw))
     }
     LaunchedEffect(asset) {
         val cached = withContext(Dispatchers.IO) { LegalDocumentStore.readCachedHtml(cacheDir, asset) }
         if (cached != null) {
             val cachedBlocks = withContext(Dispatchers.Default) {
-                LegalHtmlParser.parse(cached.replace("{{VERSION}}", BuildConfig.VERSION_NAME), requireMainElement = true)
+                LegalHtmlParser.parse(LegalDocumentStore.normalizeVersion(cached), requireMainElement = true)
             }
             if (cachedBlocks.isNotEmpty()) blocks = cachedBlocks
         }
         val remote = withContext(Dispatchers.IO) { LegalDocumentStore.syncRemote(cacheDir, asset) }
         if (remote != null) {
             val remoteBlocks = withContext(Dispatchers.Default) {
-                LegalHtmlParser.parse(remote.replace("{{VERSION}}", BuildConfig.VERSION_NAME), requireMainElement = true)
+                LegalHtmlParser.parse(LegalDocumentStore.normalizeVersion(remote), requireMainElement = true)
             }
             if (remoteBlocks.isNotEmpty() && remoteBlocks != blocks) blocks = remoteBlocks
         }

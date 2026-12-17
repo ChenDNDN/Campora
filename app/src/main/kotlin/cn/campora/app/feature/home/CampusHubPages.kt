@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,7 +55,9 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.size.Size
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -110,7 +113,19 @@ import cn.campora.app.school.bupt.parseBusMinutes
 
 @Composable internal fun Bus(ref: JSONObject, campus: String, open: (String) -> Unit) {
     var from by rememberSaveable(campus) { mutableStateOf(if (campus == "shahe") "shahe" else "xitucheng") }
-    val schedule = ref.optJSONObject("busSchedule")
+    val appContext = LocalContext.current.applicationContext
+    val fallbackSchedule by produceState<JSONObject?>(initialValue = null, ref) {
+        if (ref.optJSONObject("busSchedule") == null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.assets.open("school/bupt/campus_reference.json").bufferedReader().use {
+                        JSONObject(it.readText()).optJSONObject("busSchedule")
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+    val schedule = ref.optJSONObject("busSchedule") ?: fallbackSchedule
     val dark = LocalCampusDark.current
     val ink = CampusPalette.ink(dark)
     val muted = CampusPalette.muted(dark)
@@ -129,11 +144,12 @@ import cn.campora.app.school.bupt.parseBusMinutes
     val todayDow = nowBeijing.dayOfWeek.value
     val nowMinutes = nowBeijing.hour * 60 + nowBeijing.minute
     val fromArray = schedule?.optJSONArray(from)
-    val trips = remember(fromArray) { noticeRows(fromArray) }
-    val todayTrips = remember(fromArray, todayDow) { busTrips(fromArray, todayDow) }
-    val nextBus = remember(fromArray, todayDow, nowMinutes) { nextBusTrip(fromArray, todayDow, nowMinutes) }
+    val arrayLen = fromArray?.length() ?: -1
+    val trips = remember(from, arrayLen, schedule != null) { noticeRows(fromArray) }
+    val todayTrips = remember(from, arrayLen, todayDow, schedule != null) { busTrips(fromArray, todayDow) }
+    val nextBus = remember(from, arrayLen, todayDow, nowMinutes, schedule != null) { nextBusTrip(fromArray, todayDow, nowMinutes) }
     val tomorrowDow = if (todayDow == 7) 1 else todayDow + 1
-    val tomorrowFirst = remember(fromArray, tomorrowDow) { busTrips(fromArray, tomorrowDow).firstOrNull() }
+    val tomorrowFirst = remember(from, arrayLen, tomorrowDow, schedule != null) { busTrips(fromArray, tomorrowDow).firstOrNull() }
     val boardingPoint = if (from == "shahe") "学生活动中心南侧" else "教三楼西侧"
 
     Page {

@@ -21,7 +21,7 @@ import cn.campora.app.school.*
 class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val repo = CampusRepository(app)
     internal val reminders=ReminderCoordinator(app,viewModelScope)
-    internal val cloud=CamporaCloudRepository(viewModelScope)
+    internal val cloud=CamporaCloudRepository(viewModelScope, context = app)
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
     internal val buptUcloud=BuptUcloudRepository(app,viewModelScope)
@@ -437,7 +437,10 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
     private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()
-    init { run { repo.load(); _reference.value = repo.reference() } }
+    init {
+        run { _reference.value = repo.reference() }
+        run { repo.load() }
+    }
     private fun run(action:suspend () -> Unit) { viewModelScope.launch { try { action() } catch(e:kotlinx.coroutines.CancellationException) { throw e } catch(e:Exception) { _message.value = "操作失败：${e.message ?: "数据无效"}" } } }
     fun theme(value:String) = run { repo.setTheme(value) }
     fun campus(value:String) = run {

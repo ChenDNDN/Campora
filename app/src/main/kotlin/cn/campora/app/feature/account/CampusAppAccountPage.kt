@@ -28,12 +28,16 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +72,6 @@ import cn.campora.app.school.*
     var nickname by rememberSaveable { mutableStateOf("") }
     var localError by remember { mutableStateOf("") }
     var agreedConsent by rememberSaveable { mutableStateOf(false) }
-    var confirmWithdraw by remember { mutableStateOf(false) }
     val busy = state.busy || state.cloudBusy
 
     LaunchedEffect(state.profile) {
@@ -119,20 +122,20 @@ import cn.campora.app.school.*
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Segmented capsule switch: Login / Register
         Row(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .background(CampusPalette.control(dark))
-                .padding(4.dp),
+                .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(false to "邮箱登录", true to "邮箱注册").forEach { (isReg, title) ->
                 val selected = registerMode == isReg
                 Box(
                     Modifier.weight(1f)
-                        .height(40.dp)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (selected) CampusPalette.card(dark) else Color.Transparent)
                         .campusClickable(enabled = !busy, role = Role.Tab) {
@@ -146,7 +149,7 @@ import cn.campora.app.school.*
                 ) {
                     Text(
                         title,
-                        fontSize = 14.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (selected) ink else muted
                     )
@@ -158,14 +161,14 @@ import cn.campora.app.school.*
         Column(
             Modifier.fillMaxWidth()
                 .settingsCapsule(panel, outline)
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             AccountInputField(
                 value = identifier,
                 onChange = { identifier = it; localError = "" },
                 label = if (registerMode) "邮箱地址" else "邮箱或 Campora ID",
-                placeholder = if (registerMode) "name@example.com" else "邮箱或 8 位 Campora ID",
+                placeholder = if (registerMode) "name@example.com" else "8 位 ID",
                 enabled = !busy,
                 password = false,
                 keyboardType = if (registerMode) KeyboardType.Email else KeyboardType.Ascii,
@@ -174,13 +177,14 @@ import cn.campora.app.school.*
                 outline = outline,
                 ink = ink,
                 muted = muted,
-                onAction = { focus.moveFocus(FocusDirection.Down) }
+                onAction = { focus.moveFocus(FocusDirection.Down) },
+                compact = true
             )
             AccountInputField(
                 value = password,
                 onChange = { password = it; localError = "" },
-                label = if (registerMode) "设置密码（至少 8 位）" else "登录密码",
-                placeholder = if (registerMode) "请输入 8 位以上密码" else "请输入密码",
+                label = if (registerMode) "设置密码" else "密码",
+                placeholder = if (registerMode) "至少 8 位" else "输入密码",
                 enabled = !busy,
                 password = true,
                 keyboardType = KeyboardType.Password,
@@ -191,14 +195,15 @@ import cn.campora.app.school.*
                 muted = muted,
                 onAction = {
                     if (registerMode) focus.moveFocus(FocusDirection.Down) else submitEmail()
-                }
+                },
+                compact = true
             )
             if (registerMode) {
                 AccountInputField(
                     value = confirmPassword,
                     onChange = { confirmPassword = it; localError = "" },
                     label = "确认密码",
-                    placeholder = "请再次输入密码",
+                    placeholder = "再次输入密码",
                     enabled = !busy,
                     password = true,
                     keyboardType = KeyboardType.Password,
@@ -207,13 +212,14 @@ import cn.campora.app.school.*
                     outline = outline,
                     ink = ink,
                     muted = muted,
-                    onAction = { focus.moveFocus(FocusDirection.Down) }
+                    onAction = { focus.moveFocus(FocusDirection.Down) },
+                    compact = true
                 )
                 AccountInputField(
                     value = nickname,
                     onChange = { nickname = it; localError = "" },
-                    label = "昵称（可选）",
-                    placeholder = "留空将默认使用邮箱前缀",
+                    label = "昵称",
+                    placeholder = "选填，默认使用邮箱前缀",
                     enabled = !busy,
                     password = false,
                     keyboardType = KeyboardType.Text,
@@ -222,7 +228,8 @@ import cn.campora.app.school.*
                     outline = outline,
                     ink = ink,
                     muted = muted,
-                    onAction = ::submitEmail
+                    onAction = ::submitEmail,
+                    compact = true
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -240,8 +247,8 @@ import cn.campora.app.school.*
             if (feedback.isNotBlank()) {
                 Text(
                     feedback,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
                     color = if (localError.isNotBlank()) CampusDanger else muted,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
@@ -255,7 +262,7 @@ import cn.campora.app.school.*
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             HorizontalDivider(Modifier.weight(1f), thickness = .5.dp, color = divider)
-            Text("或", fontSize = 12.5.sp, color = muted)
+            Text("或", fontSize = 12.sp, color = muted)
             HorizontalDivider(Modifier.weight(1f), thickness = .5.dp, color = divider)
         }
 
@@ -265,15 +272,15 @@ import cn.campora.app.school.*
             onClick = ::launchQq
         )
 
-        // Strict compliance consent checkbox (unchecked by default)
+        // Wrapping compliance consent checkbox (never ellipsizes)
         Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                Modifier.size(22.dp)
+                Modifier.padding(top = 1.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
                     .background(if (agreedConsent) CampusPalette.accent(dark) else Color.Transparent)
                     .border(
@@ -292,65 +299,32 @@ import cn.campora.app.school.*
                         Icons.Default.Check,
                         contentDescription = "已同意",
                         tint = CampusPalette.onAccent(dark),
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                val linkColor = CampusPalette.glassNavigationAccent(dark)
-                Text("已阅读并同意", fontSize = 12.5.sp, color = muted)
-                Text(
-                    "《隐私政策》",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = linkColor,
-                    modifier = Modifier.campusClickable(role = Role.Button) {
+            val linkColor = CampusPalette.glassNavigationAccent(dark)
+            val linkStyles = TextLinkStyles(style = SpanStyle(color = linkColor, fontWeight = FontWeight.Medium))
+            val consentText = remember(linkColor, openPrivacy) {
+                buildAnnotatedString {
+                    append("已阅读并同意 ")
+                    withLink(LinkAnnotation.Clickable("privacy", linkStyles) {
                         if (openPrivacy != null) openPrivacy() else open("https://campora.cn/privacy.html")
-                    }
-                )
-                Text("及", fontSize = 12.5.sp, color = muted)
-                Text(
-                    "《QQ互联SDK声明》",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = linkColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.campusClickable(role = Role.Button) { open(QQ_PRIVACY_URL) }
-                )
-            }
-        }
-
-        if (openPrivacy != null && state.consent) {
-            AccountCard(panel, outline) {
-                AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
-                HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                AccountActionRow("撤回 QQ 授权", ink, muted, enabled = !busy) {
-                    confirmWithdraw = true
+                    }) { append("《隐私政策》") }
+                    append(" 及 ")
+                    withLink(LinkAnnotation.Clickable("qq_privacy", linkStyles) {
+                        open(QQ_PRIVACY_URL)
+                    }) { append("《QQ互联SDK隐私保护声明》") }
                 }
             }
+            Text(
+                consentText,
+                modifier = Modifier.weight(1f),
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                color = muted
+            )
         }
-    }
-
-    if (confirmWithdraw) {
-        SchoolConfirmationCard(
-            title = "撤回 QQ 授权？",
-            message = "撤回后将停止调用 QQ 登录服务，后续使用 QQ 登录时需重新勾选同意。",
-            confirmLabel = "确认撤回",
-            panel = panel,
-            ink = ink,
-            muted = muted,
-            confirmInk = CampusDanger,
-            onDismiss = { confirmWithdraw = false },
-            onConfirm = {
-                confirmWithdraw = false
-                repo.logout(withdraw = true)
-            }
-        )
     }
 }
 
@@ -378,40 +352,39 @@ import cn.campora.app.school.*
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = 64.dp, bottom = 28.dp),
+                .padding(top = 48.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(
                 Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Image(
                     painter = painterResource(appIcon.artworkRes),
                     contentDescription = "Campora 应用图标",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(76.dp)
-                        .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 20.dp, strength = .85f) else Modifier)
-                        .clip(RoundedCornerShape(20.dp))
-                        .border(.5.dp, outline, RoundedCornerShape(20.dp))
+                    modifier = Modifier.size(56.dp)
+                        .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 16.dp, strength = .75f) else Modifier)
+                        .clip(RoundedCornerShape(15.dp))
+                        .border(.5.dp, outline, RoundedCornerShape(15.dp))
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     "欢迎使用 Campora",
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 27.sp,
                     fontWeight = FontWeight.Bold,
                     color = ink,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    "使用邮箱或 QQ 注册即可生成专属 Campora ID，随时支持双向绑定与管理。",
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    "使用邮箱或 QQ 注册即可生成专属 Campora ID，支持随时双向绑定。",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                     color = muted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }
 
@@ -428,10 +401,10 @@ import cn.campora.app.school.*
 
             CampusHintNote(
                 "Campora 账户与学校统一身份认证相互独立，跳过登录不影响本地课表与校园服务。",
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
                 color = muted,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
 
@@ -715,12 +688,6 @@ import cn.campora.app.school.*
                         onClick = { confirmation = "revoke_others" }
                     )
                     HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                    AccountActionRow("隐私政策", ink, muted, onClick = openPrivacy)
-                    if (state.consent) {
-                        HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
-                        AccountActionRow("撤回 QQ 授权", ink, muted, enabled = !actionBusy) { confirmation = "withdraw" }
-                    }
-                    HorizontalDivider(Modifier.padding(horizontal = SettingsCapsule.horizontal), thickness = .5.dp, color = divider)
                     Box(
                         Modifier.fillMaxWidth()
                             .settingsRowHeight()
@@ -828,7 +795,6 @@ import cn.campora.app.school.*
                 "unbind_email" -> "解绑邮箱登录？"
                 "unbind_qq" -> "解绑 QQ 账户？"
                 "revoke_others" -> "退出其他所有设备？"
-                "withdraw" -> "撤回 QQ 授权？"
                 "delete_cloud" -> "注销 Campora 账户？"
                 else -> "退出当前账户？"
             },
@@ -836,7 +802,6 @@ import cn.campora.app.school.*
                 "unbind_email" -> "解绑后将无法使用邮箱和密码登录，但你的 Campora ID 与 QQ 登录会完整保留。"
                 "unbind_qq" -> "解绑后将无法使用该 QQ 登录，但你的 Campora ID 与邮箱密码登录会完整保留。"
                 "revoke_others" -> "其他设备上的登录将立即失效，需要重新登录才能继续使用。"
-                "withdraw" -> "将退出登录、清理本机登录资料并停止调用 QQ 登录服务。"
                 "delete_cloud" -> "注销后你的 Campora 账户、头像和资料将被永久删除且无法恢复，学校认证与本地课表不受影响。"
                 else -> "退出后需要重新登录 Campora 账户，学校认证与本地课表不受影响。"
             },
@@ -844,7 +809,6 @@ import cn.campora.app.school.*
                 "unbind_email" -> "确认解绑"
                 "unbind_qq" -> "确认解绑"
                 "revoke_others" -> "退出其他设备"
-                "withdraw" -> "撤回授权"
                 "delete_cloud" -> "确认注销"
                 else -> "退出登录"
             },
@@ -860,7 +824,7 @@ import cn.campora.app.school.*
                     "unbind_qq" -> repo.unbindQq()
                     "revoke_others" -> repo.revokeOtherSessions()
                     "delete_cloud" -> repo.deleteCloudAccount()
-                    else -> repo.logout(withdraw = action == "withdraw")
+                    else -> repo.logout(withdraw = false)
                 }
             }
         )

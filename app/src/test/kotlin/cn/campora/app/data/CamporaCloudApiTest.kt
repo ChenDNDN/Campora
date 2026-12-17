@@ -111,4 +111,15 @@ class CamporaCloudApiTest {
         assertNull(CamporaCloudCodec.safeHttpsUrl("https://user:pass@api.campora.cn"))
         assertNull(CamporaCloudCodec.safeHttpsUrl("javascript:alert(1)"))
     }
+
+    @Test
+    fun pinnedNoticesCannotBeDismissedWhileNormalStayHidden() {
+        val pinned = CamporaCloudNotice(id = "pin-1", title = "置顶公告", content = "正文", pinned = true)
+        val normal = CamporaCloudNotice(id = "norm-1", title = "普通公告", content = "正文", pinned = false)
+        val state = CamporaCloudMetaState(
+            notices = listOf(pinned, normal),
+            dismissedNoticeIds = setOf("pin-1", "norm-1")
+        )
+        assertEquals(listOf("pin-1"), state.visibleNotices.map { it.id })
+    }
 }

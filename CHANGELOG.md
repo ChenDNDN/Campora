@@ -1,3 +1,24 @@
+# 1.3.16 / 110（修复认证按钮动画、法务版本号同步、班车页面闪失、登录单屏精简与置顶公告控制）
+
+- **认证按钮动画与对齐修复（`SchoolLoginPanel.kt`）**：
+  - 移除 `CampusActionSpinnerButton` 内层 `AnimatedContent` 的 `fillMaxWidth()`，并改用 `requiredSize(20.dp)` / `requiredSize(24.dp)` 固定加载转圈与完成对勾画布尺寸，修复加载转圈与「正在认证…」左偏及对勾横向拉伸变形问题。
+- **法务文档版本号实时同步（`LegalWebPage.kt` & 官网 `Campora-Cloud`）**：
+  - `LegalDocumentStore.loadOrFetch()` 强制使用 `CacheControl.FORCE_NETWORK` 拉取官网法务页，并通过 `LegalDocumentStore.normalizeVersion()` 将 `适用版本` / `{{VERSION}}` 统一对齐为当前 `BuildConfig.VERSION_NAME`；同步更新官网 `privacy.html`、`terms.html`、`licenses.html` 从 `https://api.campora.cn/v1/app/version` 实时读取最新版本。
+- **登录页单屏重设计与精简（`CampusAppAccountPage.kt` / `CampusAccountDialogs.kt`）**：
+  - 收紧登录/引导页顶部品牌区、表单间距（`AccountInputField(compact = true)`）与 `46.dp` 操作按钮，标准手机无需滑动即可一屏完整展示；
+  - 删除登录前后「隐私政策」与「撤回 QQ 授权」胶囊入口及撤回确认弹窗；
+  - 使用支持换行的 `AnnotatedString` + `LinkAnnotation.Clickable` 渲染「已阅读并同意《用户协议》《隐私政策》《QQ互联SDK声明》」，窄屏自动换行不再尾部省略。
+- **班车时刻表稳定加载（`Data.kt` / `CampusHubPages.kt`）**：
+  - `CampusViewModel.init` 改为与 `repo.load()` 并发加载 `_reference`，`Bus()` 增加 `produceState` 兜底读取内置 `bus_schedule.json` 资源，并将 `remember` 键从 `JSONArray` 引用改为 `(from, arrayLen, schedule != null)`，修复切换校区或重进页面时班车内容偶发消失问题。
+- **首页公告样式、丝滑关闭与置顶不可关闭（`CampusHome.kt` / `CamporaCloudApi.kt` & 控制台）**：
+  - 非置顶公告关闭后持久化记录至 `SharedPreferences("campora_cloud_meta")`，不再重启回弹；合并公告列表为单个 `LazyColumn` item 并将间距纳入 `AnimatedVisibility` 内，消除关闭后列表跳动；新增左侧语义色条与等级徽标；
+  - 置顶公告（`notice.pinned`）在 App 中隐藏关闭按钮且不可被关闭；同步在 `Campora-Cloud` 服务端与双端控制台新增单条置顶/取消置顶与置顶排序（`↑` / `↓`）控制（`3084ada`，待服务器执行 `deploy.sh` 上线）。
+- **测试与验证**：
+  - 新增 `LegalWebSyncTest.normalizeVersionUpdatesHardcodedAndSpanVersions` 与 `CamporaCloudApiTest.pinnedNoticesCannotBeDismissedWhileNormalStayHidden`；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（44 suites / 160 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0，0 阻断错误）与 `:app:assembleDebug`；iQOO 13（Android 16 / OriginOS）真机各页面动画、单屏适配与覆盖安装待 CI 签名版发布后验收（未验证）。
+
+---
+
 # 1.3.15 / 109（修复北邮沙河空闲教室 campusId、补齐空闲教室页刷新栏与错误透传）
 
 - **沙河校区空闲教室修复（`MobileAcademic.kt`）**：

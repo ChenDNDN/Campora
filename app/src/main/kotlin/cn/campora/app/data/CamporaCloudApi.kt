@@ -1,5 +1,6 @@
 package cn.campora.app.data
 
+import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,7 @@ internal data class CamporaCloudMetaState(
     val dismissedNoticeIds: Set<String> = emptySet()
 ) {
     val visibleNotices: List<CamporaCloudNotice>
-        get() = notices.filterNot { it.id in dismissedNoticeIds }
+        get() = notices.filter { it.pinned || it.id !in dismissedNoticeIds }
 }
 
 internal object CamporaCloudCodec {
@@ -574,10 +575,26 @@ internal class CamporaCloudClient(
 
 internal class CamporaCloudRepository(
     private val scope: CoroutineScope,
-    private val client: CamporaCloudGateway = CamporaCloudClient()
+    private val client: CamporaCloudGateway = CamporaCloudClient(),
+    context: Context? = null
 ) {
+    private val appContext = context?.applicationContext
+    private val prefs by lazy {
+        appContext?.getSharedPreferences("campora_cloud_meta", Context.MODE_PRIVATE)
+    }
     private val _state = MutableStateFlow(CamporaCloudMetaState())
     val state = _state.asStateFlow()
+
+    init {
+        if (appContext != null) {
+            scope.launch(Dispatchers.IO) {
+                val saved = prefs?.getStringSet("dismissed_notice_ids", emptySet()).orEmpty().toSet()
+                if (saved.isNotEmpty()) {
+                    _state.value = _state.value.copy(dismissedNoticeIds = _state.value.dismissedNoticeIds + saved)
+                }
+            }
+        }
+    }
 
     fun refreshStartup() {
         scope.launch {
@@ -615,6 +632,13 @@ internal class CamporaCloudRepository(
 
     fun dismissNotice(id: String) {
         if (id.isBlank()) return
-        _state.value = _state.value.copy(dismissedNoticeIds = _state.value.dismissedNoticeIds + id)
+        if (_state.value.notices.any { it.id == id && it.pinned }) return
+        val next = _state.value.dismissedNoticeIds + id
+        _state.value = _state.value.copy(dismissedNoticeIds = next)
+        if (appContext != null) {
+            scope.launch(Dispatchers.IO) {
+                prefs?.edit()?.putStringSet("dismissed_notice_ids", next)?.apply()
+            }
+        }
     }
 }
