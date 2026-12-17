@@ -770,7 +770,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             SettingsCapsuleDivider()
                             AboutMenuRow("官方网站",ink,muted,external=true) { open("https://campora.cn") }
                             SettingsCapsuleDivider()
-                            AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/Campora/blob/main/README.md") }
+                            AboutMenuRow("帮助中心",ink,muted,external=true) { open("https://github.com/ChenDNDN/Campora-Android/blob/main/README.md") }
                             SettingsCapsuleDivider()
                             AboutMenuRow("使用条款",ink,muted) { openSection("使用条款") }
                             SettingsCapsuleDivider()
