@@ -45,4 +45,11 @@ class PreviewStabilityTest {
         assertFalse(gate.observe(0,3000,true))
         assertTrue(gate.observe(0,4500,true))
     }
+
+    @Test fun fastScannerRevealsAfterThreeRapidFrames() {
+        val gate=PreviewReveal.fastScanner()
+        assertFalse(gate.observe(1L,0L,true))
+        assertFalse(gate.observe(2L,33L,true))
+        assertTrue(gate.observe(3L,66L,true))
+    }
 }

@@ -1,3 +1,20 @@
+# 1.3.26 / 120（品牌纯色欢迎页、固定顶栏图标形变及扫一扫结果页与快启优化）
+
+- **欢迎页品牌纯色统一（`CampusAccountOnboarding.kt`）**：
+  - 舍弃其余三种轮播配色，全欢迎页统一为 Campora 官方品牌视觉色板（浅色暖纸白 `#F6F4EF` + `#0E4F43` / `#299D7C`；深色 `#101917` + `#2EC492` / `#F4F1E8`），同步调整品牌绿手账方格与底部操作卡边框色阶，使页面整体协调统一。
+- **登录流顶栏模糊与固定按钮（`CampusAccountOnboarding.kt` / `CampusFixedHeader.kt` / `MainActivity.kt`）**：
+  - 表单页在 `.spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)` 上叠加与设置页完全一致的 `CampusPageHeaderBackdrop(78.dp)` 渐变遮罩；
+  - 未登录点击「账户与安全」进入登录流时由根层 `CampusFixedHeader` 接管顶部左上角 `48.dp` 圆形按钮（按钮始终固定在原位不随页面滑动，也不消失，并由 `HeaderMorphIcon` 同步实现 `≡` ↔ `←` 矢量形变或保持 `←` 不动）。
+- **扫一扫结果页、上下帘幕过渡与快启加速（`CampusScanner.kt` / `PreviewStability.kt` / `PreviewStabilityTest.kt`）**：
+  - 扫码成功后保留底层暂停相机画面，结果页通过 `VerticalCurtainShape` 从上到下平滑展开（`300ms`），点击「重新扫描」从下到上平滑收起（`260ms`），未覆盖区域直接露出相机页面；
+  - 结果页重设计为 `27.dp` 圆角 `settingsCapsule` 结果卡（含结果类型徽章、多码切换与已复制反馈）、`54.dp` 全圆角操作胶囊与顶部 `spatialBlur` + `CampusPageHeaderBackdrop(78.dp)`；
+  - 新增 `PreviewReveal.fastScanner()`（`3 帧 / 55ms` 快启门槛）并将黑幕渐隐缩短至 `80ms`，显著缩短启动到相机平稳的过渡等待时间。
+- **测试与验证**：
+  - `PreviewStabilityTest` 补充 `fastScannerRevealsAfterThreeRapidFrames` 单测；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（46 files / 178 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；iQOO 13 真机交互与相机冷启耗时尚未实测（未验证）。
+
+---
+
 # 1.3.25 / 119（扫一扫）
 
 - 新增 Micro QR、矩形 rMQR、MicroPDF417 与端正单码图的 MaxiCode 识别。相机和相册均在设备上处理，微信小程序菊花码、抖音圆码等专有码暂不支持。

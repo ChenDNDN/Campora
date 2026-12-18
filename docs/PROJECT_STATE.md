@@ -1,3 +1,13 @@
+## 1.3.26 / 120
+
+基于 `main`（`1.3.25` / `5c94397`），分支 `feat/brand-welcome-and-scanner-curtain-1.3.26`。完成欢迎页品牌纯色化、登录流固定顶栏与模糊对齐、扫一扫结果页重设计与上下帘幕展开/收起及相机快启优化：
+
+- **欢迎页与登录流（`CampusAccountOnboarding.kt` / `CampusFixedHeader.kt` / `MainActivity.kt`）**：欢迎页只保留 Campora 官方品牌配色（`#F6F4EF` / `#0E4F43` 与 `#101917` / `#2EC492`）实现全屏协调色调；表单页叠加 `CampusPageHeaderBackdrop(78.dp)` + `.spatialBlur` 对齐设置页顶部模糊；`authOverlayOpen` 由根层 `CampusFixedHeader` 统一接管顶部 `48.dp` 按钮（固定原地不动、`≡` ↔ `←` 矢量形变、切页不消失）。
+- **扫一扫（`CampusScanner.kt` / `PreviewStability.kt` / `PreviewStabilityTest.kt`）**：扫码成功保留底层暂停相机并用 `VerticalCurtainShape` 实现从上到下展开（`300ms`）与重新扫描从下到上收起（`260ms`）；结果页重构为 `27.dp` `settingsCapsule` 结果卡 + `54.dp` 操作胶囊 + 顶部模糊栏；新增 `PreviewReveal.fastScanner()`（`3 帧 / 55ms`）+ `80ms` 黑幕揭开加速启动。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（46 files / 178 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机交互与耗时尚未实测（未验证）。
+
+---
+
 ## 1.3.25 / 119
 
 扫一扫接入 ZXing-C++ Android 3.1.1，保留 ZXing Java 回退。相机连续对焦、同帧多码按距中心排序，普通帧与增强帧轮换。相册直接读取不透明 ARGB_8888 图片，透明图片合成白底灰度图。新增 Micro QR、rMQR、MicroPDF417 等格式，MaxiCode 仅适合端正单码图。未接入平台专有码。真机性能与识别率未量化。

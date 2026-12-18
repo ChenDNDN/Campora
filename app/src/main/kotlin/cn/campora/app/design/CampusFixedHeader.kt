@@ -164,7 +164,7 @@ internal object CampusHeaderGeometry {
  * Drawer translation is deliberately retained for the separate push gesture. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusFixedHeader(scene:CampusHeaderScene,motion:CampusMotionController,settings:SettingsHeaderBinding?,
-    cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,onLeft:()->Unit,onGo:(String)->Unit) {
+    cameraVisible:Boolean,drawerProgress:()->Float,drawerVisible:Boolean,authOverlayProgress:()->Float={ 0f },onLeft:()->Unit,onGo:(String)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val dark=LocalCampusDark.current
     fun fillFor(s:CampusHeaderScene)=when {
@@ -179,13 +179,26 @@ internal object CampusHeaderGeometry {
     fun inkFor(s:CampusHeaderScene)=if(s==CampusHeaderScene.Scanner && cameraVisible) Color.White else scheme.onSurface
     val source=motion.from.header
     val destination=motion.to.header
-    val fill=androidx.compose.ui.graphics.lerp(fillFor(source),fillFor(destination),motion.fraction)
-    val discBorder=androidx.compose.ui.graphics.lerp(borderFor(source),borderFor(destination),motion.fraction)
-    val discElevated=!dark && !(scene==CampusHeaderScene.Scanner && cameraVisible)
-    val ink=androidx.compose.ui.graphics.lerp(inkFor(source),inkFor(destination),motion.fraction)
+    val authFrac=authOverlayProgress().coerceIn(0f,1f)
+    val fill=androidx.compose.ui.graphics.lerp(
+        androidx.compose.ui.graphics.lerp(fillFor(source),fillFor(destination),motion.fraction),
+        if(dark) CampusPalette.darkCard else CampusPalette.lightCard,
+        authFrac
+    )
+    val discBorder=androidx.compose.ui.graphics.lerp(
+        androidx.compose.ui.graphics.lerp(borderFor(source),borderFor(destination),motion.fraction),
+        CampusPalette.cardBorder(dark),
+        authFrac
+    )
+    val discElevated=!dark && (!(scene==CampusHeaderScene.Scanner && cameraVisible) || authFrac>0.5f)
+    val ink=androidx.compose.ui.graphics.lerp(
+        androidx.compose.ui.graphics.lerp(inkFor(source),inkFor(destination),motion.fraction),
+        scheme.onSurface,
+        authFrac
+    )
     val right=scene.right
     val showRight=source.right!=null || destination.right!=null
-    fun rightOpacity()=motion.value { if(it.header.right!=null) 1f else 0f }
+    fun rightOpacity()=motion.value { if(it.header.right!=null) 1f else 0f } * (1f-authFrac)
     fun infoProgress():Float {
         // An appearing/disappearing slot fades its own glyph without morphing to an unrelated one.
         val a=source.right ?: destination.right
@@ -210,9 +223,9 @@ internal object CampusHeaderGeometry {
         translationX=if(drawerVisible) size.width*PushDrawerMotion.fraction*drawerProgress() else 0f
     }.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).height(68.dp)
         .padding(horizontal=16.dp,vertical=10.dp)) {
-        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back) "返回" else "打开导航",onLeft,
+        FixedHeaderDisc(fill,discBorder,discElevated,!drawerVisible && !motion.gesturing && !menuClosing,if(scene.back || authFrac>0.5f) "返回" else "打开导航",onLeft,
             Modifier.align(Alignment.TopStart)) {
-            HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{motion.value { if(it.header.back) 1f else 0f }},ink)
+            HeaderMorphIcon(HeaderGlyph.Menu,HeaderGlyph.Close,HeaderGlyph.Back,drawerProgress,{ maxOf(motion.value { if(it.header.back) 1f else 0f },authOverlayProgress().coerceIn(0f,1f)) },ink)
         }
         if(showRight) Box(Modifier.align(Alignment.TopEnd)) {
             val label=when(right) {
@@ -221,7 +234,7 @@ internal object CampusHeaderGeometry {
                 HeaderRight.AuthInfo -> "认证错误码说明"
                 null -> ""
             }
-            FixedHeaderDisc(fill,discBorder,discElevated,right!=null && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
+            FixedHeaderDisc(fill,discBorder,discElevated,right!=null && authFrac<0.05f && !motion.busy && rightOpacity()>.90f && !drawerVisible && !menuClosing &&
                 (right==HeaderRight.Plus || settings!=null),label,{
                     when(right) {
                         HeaderRight.Plus -> quickMenu.state.targetState=!quickMenu.state.targetState
