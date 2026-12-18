@@ -55,7 +55,8 @@ import cn.campora.app.school.*
     ink: Color,
     muted: Color,
     open: (String) -> Unit,
-    openPrivacy: () -> Unit
+    openPrivacy: () -> Unit,
+    onLoggedOut: () -> Unit = {}
 ) {
     val state by repo.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -72,6 +73,15 @@ import cn.campora.app.school.*
     var copiedUid by remember { mutableStateOf(false) }
     val profile = state.profile
     val sessionsState = state.sessionsState
+    var hadProfile by remember { mutableStateOf(profile != null) }
+    LaunchedEffect(profile) {
+        if (profile != null) {
+            hadProfile = true
+        } else if (hadProfile) {
+            hadProfile = false
+            onLoggedOut()
+        }
+    }
     LaunchedEffect(profile?.accountUid, state.cloudSynced) {
         if (profile != null) {
             if (!state.cloudSynced && !state.cloudBusy) {
@@ -94,53 +104,7 @@ import cn.campora.app.school.*
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        if (profile == null) {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    Modifier.size(76.dp)
-                        .clip(CircleShape)
-                        .background(badgeBg)
-                        .border(.5.dp, divider, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(SettingsGlyphs.account, null, tint = muted, modifier = Modifier.size(36.dp))
-                }
-                Text(
-                    "Campora 账户",
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink,
-                    textAlign = TextAlign.Center
-                )
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(badgeBg)
-                        .padding(horizontal = 12.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        "未登录 · 本机访客",
-                        fontSize = 12.5.sp,
-                        color = muted,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            CampusAccountAuthPanel(
-                repo = repo,
-                panel = panel,
-                outline = outline,
-                ink = ink,
-                muted = muted,
-                open = open,
-                openPrivacy = openPrivacy
-            )
-        } else {
+        if (profile != null) {
             val actionBusy = state.busy || state.cloudBusy
             val canUnbindEmail = state.email.isNotBlank() && state.qqBound
             val canUnbindQq = state.qqBound && state.email.isNotBlank() && state.hasPassword

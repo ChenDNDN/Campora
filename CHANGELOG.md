@@ -1,3 +1,19 @@
+# 1.3.23 / 117（欢迎页视觉、QQ 蓝栏、无透底转场及账户安全统一流）
+
+- **首屏欢迎页视觉与交互打磨（`CampusAccountOnboarding.kt` / `MainActivity.kt`）**：
+  - 保留第 1 组 Campora 品牌绿，其余 3 组轮播主题切换为莫兰迪海盐蓝、暮色紫与赤陶暖杏；第 4 句主标题精简为「作业日程不错过」；
+  - 欢迎标题加入 `Modifier.weight(1f, fill = false)`，右侧跳动圆点使用 `Modifier.requiredSize(...)`，避免长句挤压圆点变形；背景增加 `24.dp` 极细手账本方格；
+  - 所有欢迎页按钮对齐 `48.dp` 胶囊规范，「使用 QQ 账户继续」改为 QQ 蓝 (`#12B7F5`) 胶囊栏 + 白底红围巾 QQ 企鹅图标；在 `WELCOME` 步骤拦截系统返回手势，需完成登录或点击「跳过」才可进入主页。
+- **表单排版、无透底淡入淡出与错误提示（`CampusAccountOnboarding.kt`）**：
+  - 步骤切换采用不透明新页 `220ms` 淡入覆盖后撤出旧页，无需额外画布背景且消除切页漏出主页帧的问题；顶部左上角 `48.dp` 返回按钮同步淡入淡出；
+  - 表单主体在顶栏与底部之间垂直居中，`使用条款 · 隐私政策` 固定于底部安全区上方；错误与状态提示移至输入框正下方并配带圈小 `i` 图标（`AuthStatusHint`）。
+- **「账户与安全」与退出跳转统一（`CampusAppAccountPage.kt` / `NativeSettings.kt` / `MainActivity.kt`）**：
+  - 删除旧版未登录内嵌认证面板；未登录时点击「账户与安全」直接进入与注册/登录一致的全屏认证流；已登录用户退出或注销账户后自动关闭设置并返回「我的」页面。
+- **测试与验证**：
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机视觉与手势交互尚未实测（未验证）。
+
+---
+
 # 1.3.22 / 116（全新多步骤账户引导与认证流、法务重设计及 Glasmio 0.1.7 · 本地未提交）
 
 - **全新首屏欢迎与多步骤邮箱 / QQ 认证（`CampusAccountOnboarding.kt` / `CampusAppAccountPage.kt` / `CampusAccountDialogs.kt` / `CamporaCloudApi.kt` / `QqAccountRepository.kt` / `CampusHaptics.kt`）**：

@@ -1,3 +1,12 @@
+# Campora 1.3.23 / 117
+
+基于 `main`（`a3e7c6a` / `1.3.22`），分支 `feat/onboarding-polish-1.3.23`。
+
+- **客户端修改**：`CampusAccountOnboarding.kt` 更换莫兰迪 3 组轮播色、第 4 句改「作业日程不错过」并修复圆点防挤压、背景加 `24.dp` 手账方格、QQ 蓝胶囊栏 + 红围巾企鹅图标、欢迎页禁系统返回、无透底 `220ms` 淡入淡出转场、表单居中 + 条款置底、输入框下方带圈小 `i` 错误提示；`CampusAppAccountPage.kt`、`NativeSettings.kt`、`MainActivity.kt` 统一未登录直入全屏认证流及退出自动返回「我的」页面；版本递增至 `1.3.23 / 117`。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；iQOO 13 真机交互与视觉**未验证**。
+
+---
+
 # Campora 1.3.22 / 116
 
 基于 `cf33b5a`（`main` / `1.3.21`），所有改动按要求保存在本地工作区（`Campora-Android` 与 `Campora-Cloud` 均未提交/未推送）：

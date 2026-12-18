@@ -1,3 +1,13 @@
+## 1.3.23 / 117
+
+基于 `main`（`1.3.22` / `a3e7c6a`），分支 `feat/onboarding-polish-1.3.23`。完成首屏欢迎页与登录/注册流打磨及账户与安全统一跳转：
+
+- **欢迎页与表单打磨（`CampusAccountOnboarding.kt` / `MainActivity.kt`）**：更换莫兰迪 3 组轮播色、第 4 句改「作业日程不错过」、修复长句挤压跳动圆点、背景加 `24.dp` 手账方格、按钮对齐 `48.dp` 规范、「使用 QQ 账户继续」改 QQ 蓝胶囊栏 + 红围巾企鹅图标、欢迎页禁用系统返回手势、改用不透明覆盖淡入淡出彻底防漏主页、表单居中 + 条款置底、输入框下方新增带圈小 `i` 错误提示。
+- **账户与安全统一（`CampusAppAccountPage.kt` / `NativeSettings.kt` / `MainActivity.kt`）**：移除旧版未登录内嵌面板，未登录点击「账户与安全」直入全屏认证流，已登录退出/注销后自动返回「我的」页面。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机视觉与手势交互尚未实测（未验证）。
+
+---
+
 ## 1.3.22 / 116
 
 基于 main `cf33b5a`（本地工作区，按要求暂未提交/推送）。完成全新首屏欢迎与多步骤邮箱 / QQ 认证流程、三份法务页面内容对齐与 Apple 风格重设计及 `Glasmio v0.1.7` 升级：
