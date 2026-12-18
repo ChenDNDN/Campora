@@ -1,3 +1,18 @@
+# 1.3.24 / 118（欢迎页与登录流组件、模糊顶栏及页面转场全站对齐）
+
+- **QQ 官方企鹅图标与按钮 / 输入框 / 卡片统一（`brand_qq_symbol.png` / `CampusAccountOnboarding.kt` / `CampusAppAccountPage.kt`）**：
+  - 将官方视觉素材 `03_qq_symbol.psd` 裁剪导出为 `res/brand/drawable-nodpi/brand_qq_symbol.png`（`108×128`），在 `54.dp` QQ 蓝 (`#12B7F5`) 胶囊栏直接展示（无白色圆托底），移除旧手绘 `QqPenguinGlyph` 与无用导入；
+  - 欢迎页与登录/注册流所有按钮（含欢迎页「跳过」大胶囊）统一使用 `Modifier.schoolAuthButtonSize()`（`54.dp` 高）与 `CampusCenteredButtonText`（`17.sp` `Medium`）；表单输入框改为与 `SchoolCredentialField` 一致的 `54.dp` 全圆角胶囊输入框（`AuthCapsuleField`），密码规则卡片改为 `Modifier.settingsCapsule(...)`（`27.dp` 圆角）。
+- **返回按钮、顶部模糊、无固定白边滚动与欢迎页退出（`CampusFixedHeader.kt` / `CampusAccountOnboarding.kt`）**：
+  - 抽出 `CampusHeaderBackDisc`，登录流左上角返回按钮复用全站统一的 `48.dp` 圆盘与 `HeaderMorphIcon` 自绘 `26.dp` 矢量返回箭头；
+  - 表单页取消外部固定顶/底区域，接入与 `NativeSettings` 一致的 `.spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)` 顶部模糊，并将 `AuthLegalFooter` 放进可滚动容器末尾（平时居底、弹键盘不粘白边）；欢迎页按下系统返回手势调用 `activity?.finish()` 直接退出应用。
+- **全站转场动画统一（`CampusAccountOnboarding.kt` / `MainActivity.kt`）**：
+  - 新增 `AuthStepMotionLayers`，邮箱 ↔ 验证码 ↔ 设置密码/输入密码步骤切换采用与主界面/设置页一致的 `PageMotion` 5% 横向侧滑 + 50/50 淡入淡出弹簧曲线（带 `bg` 实底防漏主页）；唯一例外是欢迎页（`WELCOME` ↔ `EMAIL` 及跳过退出欢迎页）保持原地不动仅淡入淡出；同步为 `authOverlayOpen` 补齐 5% 侧滑 + 淡入淡出动画。
+- **测试与验证**：
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机交互与视觉效果尚未实测（未验证）。
+
+---
+
 # 1.3.23 / 117（欢迎页视觉、QQ 蓝栏、无透底转场及账户安全统一流）
 
 - **首屏欢迎页视觉与交互打磨（`CampusAccountOnboarding.kt` / `MainActivity.kt`）**：

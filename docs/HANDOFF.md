@@ -1,3 +1,12 @@
+# Campora 1.3.24 / 118
+
+基于 `main`（`7620ce7` / `1.3.23`），分支 `feat/onboarding-consistency-1.3.24`。
+
+- **客户端修改**：新增 `res/brand/drawable-nodpi/brand_qq_symbol.png`（来自官方 `03_qq_symbol.psd`）；`CampusFixedHeader.kt` 抽出 `CampusHeaderBackDisc` 统一登录流左返回箭头；`CampusAccountOnboarding.kt` 对齐全站 `54.dp` / `17.sp` 按钮与胶囊输入框、移除手绘企鹅、开启 `spatialBlur` 顶部模糊并取消固定顶/底白边、欢迎页按返回手势直接退出应用，并新增 `AuthStepMotionLayers` 统一 `PageMotion` 5% 侧滑淡入淡出（欢迎页原地仅淡入淡出）；`MainActivity.kt` 为 `authOverlayOpen` / `showOnboarding` 补齐对应转场；`CampusAppAccountPage.kt` 清理无用导入；版本递增至 `1.3.24 / 118`。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；iQOO 13 真机交互与视觉**未验证**。
+
+---
+
 # Campora 1.3.23 / 117
 
 基于 `main`（`a3e7c6a` / `1.3.22`），分支 `feat/onboarding-polish-1.3.23`。

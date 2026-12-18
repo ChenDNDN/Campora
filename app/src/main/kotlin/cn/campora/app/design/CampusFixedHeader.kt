@@ -128,6 +128,38 @@ internal object CampusHeaderGeometry {
         contentAlignment=Alignment.Center) { content() }
 }
 
+/** Standalone top-left back disc matching CampusFixedHeader's exact 48dp geometry and 26dp vector Back glyph. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun CampusHeaderBackDisc(dark:Boolean,ink:Color,onClick:()->Unit) {
+    val fill=if(dark) CampusPalette.darkCard else CampusPalette.lightCard
+    val border=CampusPalette.cardBorder(dark)
+    Box(
+        Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .height(68.dp)
+            .padding(horizontal=16.dp,vertical=10.dp)
+    ) {
+        FixedHeaderDisc(
+            fill=fill,
+            borderColor=border,
+            elevated=!dark,
+            enabled=true,
+            label="返回",
+            onClick=onClick,
+            modifier=Modifier.align(Alignment.TopStart)
+        ) {
+            HeaderMorphIcon(
+                base=HeaderGlyph.Back,
+                alternate=HeaderGlyph.Back,
+                target=HeaderGlyph.Back,
+                alternateProgress={ 0f },
+                targetProgress={ 0f },
+                ink=ink
+            )
+        }
+    }
+}
+
 /** One shared screen-space layer; no NavHost/AnimatedContent/page alpha ancestor.
  * Drawer translation is deliberately retained for the separate push gesture. */
 @OptIn(ExperimentalLayoutApi::class)

@@ -5,6 +5,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -13,6 +15,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import cn.campora.app.motion.PageMotion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material3.*
@@ -35,9 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import cn.campora.app.R
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 import cn.campora.app.school.SchoolConfirmationCard
@@ -120,39 +124,70 @@ private val welcomePhrases = listOf(
 private val QqBrandBlue = Color(0xFF12B7F5)
 
 @Composable
-private fun QqPenguinGlyph(modifier: Modifier = Modifier) {
-    Canvas(modifier.size(20.dp)) {
-        val w = size.width
-        val h = size.height
-        val darkInk = Color(0xFF14181F)
-        // Head & torso
-        drawOval(color = darkInk, topLeft = Offset(w * 0.22f, h * 0.08f), size = Size(w * 0.56f, h * 0.44f))
-        drawOval(color = darkInk, topLeft = Offset(w * 0.14f, h * 0.36f), size = Size(w * 0.72f, h * 0.52f))
-        // Left & right flippers
-        drawOval(color = darkInk, topLeft = Offset(w * 0.08f, h * 0.44f), size = Size(w * 0.18f, h * 0.30f))
-        drawOval(color = darkInk, topLeft = Offset(w * 0.74f, h * 0.44f), size = Size(w * 0.18f, h * 0.30f))
-        // Eyes
-        drawOval(color = Color.White, topLeft = Offset(w * 0.33f, h * 0.19f), size = Size(w * 0.14f, h * 0.18f))
-        drawOval(color = Color.White, topLeft = Offset(w * 0.53f, h * 0.19f), size = Size(w * 0.14f, h * 0.18f))
-        drawCircle(color = darkInk, radius = w * 0.036f, center = Offset(w * 0.41f, h * 0.28f))
-        drawCircle(color = darkInk, radius = w * 0.036f, center = Offset(w * 0.59f, h * 0.28f))
-        // Beak
-        drawOval(color = Color(0xFFFFA726), topLeft = Offset(w * 0.37f, h * 0.33f), size = Size(w * 0.26f, h * 0.10f))
-        // White belly
-        drawOval(color = Color.White, topLeft = Offset(w * 0.27f, h * 0.49f), size = Size(w * 0.46f, h * 0.34f))
-        // Classic red scarf + tail
-        val scarf = Path().apply {
-            moveTo(w * 0.22f, h * 0.42f)
-            lineTo(w * 0.78f, h * 0.42f)
-            lineTo(w * 0.74f, h * 0.51f)
-            lineTo(w * 0.26f, h * 0.51f)
-            close()
-        }
-        drawPath(scarf, Color(0xFFE53935))
-        drawRect(color = Color(0xFFE53935), topLeft = Offset(w * 0.27f, h * 0.50f), size = Size(w * 0.12f, h * 0.17f))
-        // Feet
-        drawOval(color = Color(0xFFFFA726), topLeft = Offset(w * 0.24f, h * 0.84f), size = Size(w * 0.20f, h * 0.09f))
-        drawOval(color = Color(0xFFFFA726), topLeft = Offset(w * 0.56f, h * 0.84f), size = Size(w * 0.20f, h * 0.09f))
+private fun QqSymbolGlyph(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.brand_qq_symbol),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(22.dp)
+    )
+}
+
+@Composable
+private fun AuthCapsuleField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    placeholder: String = "",
+    enabled: Boolean,
+    isError: Boolean,
+    dark: Boolean,
+    outline: Color,
+    ink: Color,
+    muted: Color,
+    keyboardType: KeyboardType,
+    imeAction: ImeAction,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    onAction: () -> Unit
+) {
+    val fill = if (dark) CampusPalette.darkControl else Color.White
+    val borderColor = when {
+        isError -> CampusDanger
+        else -> outline
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.padding(start = 20.dp), fontSize = 16.sp, color = muted)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            enabled = enabled,
+            isError = isError,
+            placeholder = if (placeholder.isNotEmpty()) ({ Text(placeholder, fontSize = 16.sp, color = muted.copy(alpha = 0.65f)) }) else null,
+            trailingIcon = trailingIcon,
+            modifier = Modifier.fillMaxWidth().settingsRowHeight().semantics { contentDescription = label },
+            textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
+            shape = RoundedCornerShape(50),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = fill,
+                unfocusedContainerColor = fill,
+                disabledContainerColor = fill,
+                errorContainerColor = fill,
+                focusedBorderColor = muted,
+                unfocusedBorderColor = borderColor,
+                disabledBorderColor = outline,
+                errorBorderColor = CampusDanger,
+                focusedTextColor = ink,
+                unfocusedTextColor = ink,
+                disabledTextColor = muted,
+                errorTextColor = ink,
+                cursorColor = ink
+            ),
+            visualTransformation = visualTransformation,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            keyboardActions = KeyboardActions(onDone = { onAction() }, onNext = { onAction() })
+        )
     }
 }
 
@@ -160,7 +195,7 @@ private fun QqPenguinGlyph(modifier: Modifier = Modifier) {
 private fun AuthStatusHint(message: String, isError: Boolean, accent: Color) {
     val color = if (isError) CampusDanger else accent
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
@@ -195,8 +230,7 @@ private fun AuthQqBarButton(
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.fillMaxWidth()
-            .height(48.dp)
+        Modifier.schoolAuthButtonSize()
             .clip(RoundedCornerShape(50))
             .background(if (enabled) QqBrandBlue else QqBrandBlue.copy(alpha = 0.55f))
             .campusClickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
@@ -204,64 +238,20 @@ private fun AuthQqBarButton(
         contentAlignment = Alignment.Center
     ) {
         if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    Modifier.size(26.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center
-                ) {
-                    QqPenguinGlyph()
-                }
-                Text(
+                QqSymbolGlyph()
+                CampusCenteredButtonText(
                     "使用 QQ 账户继续",
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = 1
+                    fontSize = SchoolAuthButtonTextSize,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White
                 )
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AuthTopLeftBackButton(
-    dark: Boolean,
-    ink: Color,
-    onClick: () -> Unit
-) {
-    val fill = if (dark) CampusPalette.darkCard else CampusPalette.lightCard
-    val border = CampusPalette.cardBorder(dark)
-    Box(
-        Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .height(68.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Box(
-            Modifier.size(CampusHeaderButtonSize)
-                .align(Alignment.TopStart)
-                .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, CampusHeaderButtonSize / 2, strength = .85f) else Modifier)
-                .clip(CircleShape)
-                .background(fill)
-                .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, CircleShape) else Modifier)
-                .campusClickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = "返回" },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
-                tint = ink,
-                modifier = Modifier.size(21.dp)
-            )
         }
     }
 }
@@ -275,18 +265,27 @@ private fun AuthPillButton(
     outline: Color,
     enabled: Boolean = true,
     busy: Boolean = false,
+    ghostOutlined: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val bg = when {
         filled -> ink
+        ghostOutlined -> if (dark) CampusPalette.darkBackground else Color.White
         else -> CampusPalette.control(dark)
     }
-    val fg = if (filled) CampusPalette.onAccent(dark) else ink
-    val borderColor = if (filled) Color.Transparent else CampusPalette.cardBorder(dark)
+    val fg = when {
+        filled -> CampusPalette.onAccent(dark)
+        ghostOutlined -> CampusPalette.muted(dark)
+        else -> ink
+    }
+    val borderColor = when {
+        filled -> Color.Transparent
+        ghostOutlined -> outline
+        else -> CampusPalette.cardBorder(dark)
+    }
     Box(
-        Modifier.fillMaxWidth()
-            .height(48.dp)
+        Modifier.schoolAuthButtonSize()
             .clip(RoundedCornerShape(50))
             .background(if (enabled) bg else bg.copy(alpha = 0.55f))
             .then(if (borderColor.alpha > 0f) Modifier.border(.5.dp, borderColor, RoundedCornerShape(50)) else Modifier)
@@ -302,7 +301,12 @@ private fun AuthPillButton(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 leadingIcon?.invoke()
-                CampusCenteredButtonText(text, color = if (enabled) fg else fg.copy(alpha = 0.55f))
+                CampusCenteredButtonText(
+                    text,
+                    fontSize = SchoolAuthButtonTextSize,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) fg else fg.copy(alpha = 0.55f)
+                )
             }
         }
     }
@@ -542,8 +546,8 @@ private fun CampusAuthFlowHost(
     fun handleBack() {
         localError = ""
         when (step) {
-            // Welcome screen blocks system back gesture: user must authenticate or tap Skip.
-            AuthFlowStep.WELCOME -> Unit
+            // Back gesture on Welcome screen exits the app.
+            AuthFlowStep.WELCOME -> activity?.finish()
             AuthFlowStep.EMAIL -> if (startAtWelcome) step = AuthFlowStep.WELCOME else onSkip?.invoke()
             AuthFlowStep.VERIFY_CODE, AuthFlowStep.ENTER_PASSWORD -> {
                 password = ""
@@ -558,14 +562,7 @@ private fun CampusAuthFlowHost(
 
     val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    // Incoming opaque screen fades in over outgoing opaque screen, then outgoing clears -> zero home bleed.
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(40, delayMillis = 200))
-                },
-                label = "authStep"
-            ) { currentStep ->
+            AuthStepMotionLayers(targetStep = step, bg = bg) { currentStep ->
                 if (currentStep == AuthFlowStep.WELCOME) {
                     WelcomeAnimatedScreen(
                         appIcon = appIcon,
@@ -580,7 +577,6 @@ private fun CampusAuthFlowHost(
                         onSkip = { onSkip?.invoke() }
                     )
                 } else {
-                    val fieldShape = RoundedCornerShape(14.dp)
                     val statusMessage = localError.ifBlank { state.message }
                     val statusIsError = localError.isNotBlank() || (
                         state.message.isNotBlank() &&
@@ -588,309 +584,338 @@ private fun CampusAuthFlowHost(
                             !state.message.contains("成功") &&
                             !state.message.contains("已发送")
                         )
+                    val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+                    val safeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+                    val topSpace = maxOf(safeTop + 68.dp, MainChromeMetrics.topBlurDp.dp)
+                    val scrollState = rememberScrollState()
 
-                    Column(
-                        Modifier.fillMaxSize()
-                            .background(bg)
-                            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .padding(horizontal = 24.dp)
-                    ) {
-                        Spacer(Modifier.height(68.dp))
-                        Box(
-                            Modifier.weight(1f)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
-                            contentAlignment = Alignment.Center
+                    // Scrollable container with Settings-matched top spatial blur; legal footer scrolls with content (never glued above IME).
+                    Box(Modifier.fillMaxSize().background(bg).imePadding()) {
+                        BoxWithConstraints(
+                            Modifier.fillMaxSize()
+                                .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
+                                .background(bg)
                         ) {
+                            val minContentHeight = (maxHeight - topSpace - safeBottom - 36.dp).coerceAtLeast(0.dp)
                             Column(
-                                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                Modifier.fillMaxSize()
+                                    .verticalScroll(scrollState)
+                                    .padding(
+                                        start = 24.dp,
+                                        end = 24.dp,
+                                        top = topSpace + 12.dp,
+                                        bottom = safeBottom + 24.dp
+                                    )
+                                    .heightIn(min = minContentHeight),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                verticalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Image(
-                                    painter = painterResource(appIcon.artworkRes),
-                                    contentDescription = "Campora 图标",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(50.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .border(.5.dp, outline, RoundedCornerShape(14.dp))
-                                )
-
-                                val headingText = when (currentStep) {
-                                    AuthFlowStep.EMAIL -> "登录或注册"
-                                    AuthFlowStep.VERIFY_CODE -> "查看你的收件箱"
-                                    AuthFlowStep.SET_PASSWORD -> "设置密码"
-                                    AuthFlowStep.ENTER_PASSWORD -> "输入密码"
-                                    AuthFlowStep.WELCOME -> ""
-                                }
-                                val subText = when (currentStep) {
-                                    AuthFlowStep.EMAIL -> "输入电子邮件地址即可登录或生成专属 Campora ID，支持与 QQ 随时绑定。"
-                                    AuthFlowStep.VERIFY_CODE -> "输入我们刚刚向 $email 发送的验证码。"
-                                    AuthFlowStep.SET_PASSWORD -> "为 $email 设置安全密码，保护你的 Campora ID。"
-                                    AuthFlowStep.ENTER_PASSWORD -> "请输入 $email 对应的登录密码。"
-                                    AuthFlowStep.WELCOME -> ""
-                                }
+                                Spacer(Modifier.height(0.dp))
                                 Column(
-                                    Modifier.fillMaxWidth(),
+                                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    Text(
-                                        headingText,
-                                        fontSize = 25.sp,
-                                        lineHeight = 31.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ink,
-                                        textAlign = TextAlign.Center
+                                    Image(
+                                        painter = painterResource(appIcon.artworkRes),
+                                        contentDescription = "Campora 图标",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(50.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .border(.5.dp, outline, RoundedCornerShape(14.dp))
                                     )
-                                    Text(
-                                        subText,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        color = muted,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp)
-                                    )
-                                }
 
-                                when (currentStep) {
-                                    AuthFlowStep.EMAIL -> {
-                                        OutlinedTextField(
-                                            value = email,
-                                            onValueChange = { email = it; localError = "" },
-                                            label = { Text("电子邮件") },
-                                            placeholder = { Text("name@example.com") },
-                                            singleLine = true,
-                                            enabled = !busy,
-                                            isError = statusMessage.isNotBlank() && statusIsError,
-                                            shape = fieldShape,
-                                            keyboardOptions = KeyboardOptions(
+                                    val headingText = when (currentStep) {
+                                        AuthFlowStep.EMAIL -> "登录或注册"
+                                        AuthFlowStep.VERIFY_CODE -> "查看你的收件箱"
+                                        AuthFlowStep.SET_PASSWORD -> "设置密码"
+                                        AuthFlowStep.ENTER_PASSWORD -> "输入密码"
+                                        AuthFlowStep.WELCOME -> ""
+                                    }
+                                    val subText = when (currentStep) {
+                                        AuthFlowStep.EMAIL -> "输入电子邮件地址即可登录或生成专属 Campora ID，支持与 QQ 随时绑定。"
+                                        AuthFlowStep.VERIFY_CODE -> "输入我们刚刚向 $email 发送的验证码。"
+                                        AuthFlowStep.SET_PASSWORD -> "为 $email 设置安全密码，保护你的 Campora ID。"
+                                        AuthFlowStep.ENTER_PASSWORD -> "请输入 $email 对应的登录密码。"
+                                        AuthFlowStep.WELCOME -> ""
+                                    }
+                                    Column(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            headingText,
+                                            fontSize = 25.sp,
+                                            lineHeight = 31.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ink,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            subText,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
+                                            color = muted,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 6.dp)
+                                        )
+                                    }
+
+                                    when (currentStep) {
+                                        AuthFlowStep.EMAIL -> {
+                                            AuthCapsuleField(
+                                                value = email,
+                                                onChange = { email = it; localError = "" },
+                                                label = "电子邮件",
+                                                placeholder = "name@example.com",
+                                                enabled = !busy,
+                                                isError = statusMessage.isNotBlank() && statusIsError,
+                                                dark = dark,
+                                                outline = outline,
+                                                ink = ink,
+                                                muted = muted,
                                                 keyboardType = KeyboardType.Email,
-                                                imeAction = ImeAction.Done
-                                            ),
-                                            keyboardActions = KeyboardActions(onDone = { submitEmailContinue() }),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
-                                        AuthPillButton(
-                                            text = "继续",
-                                            filled = true,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            busy = busy,
-                                            onClick = ::submitEmailContinue
-                                        )
-                                        if (startAtWelcome && onSkip != null) {
-                                            AuthPillButton(
-                                                text = "跳过",
-                                                filled = false,
-                                                dark = dark,
-                                                ink = ink,
-                                                outline = outline,
-                                                enabled = !busy,
-                                                onClick = onSkip
+                                                imeAction = ImeAction.Done,
+                                                onAction = ::submitEmailContinue
                                             )
-                                        }
-                                        AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
-                                    }
-
-                                    AuthFlowStep.VERIFY_CODE -> {
-                                        OutlinedTextField(
-                                            value = code,
-                                            onValueChange = { raw ->
-                                                code = raw.filter { it.isDigit() }.take(8)
-                                                localError = ""
-                                            },
-                                            label = { Text("验证码") },
-                                            singleLine = true,
-                                            enabled = !busy,
-                                            isError = statusMessage.isNotBlank() && statusIsError,
-                                            shape = fieldShape,
-                                            trailingIcon = {
-                                                TextButton(
-                                                    enabled = !busy && resendSeconds == 0,
-                                                    onClick = {
-                                                        repo.startEmailAuth(email, preferCode = verifyForLogin) { res ->
-                                                            resendSeconds = res.cooldownSeconds
-                                                        }
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 12.dp)
-                                                ) {
-                                                    Text(
-                                                        if (resendSeconds > 0) "${resendSeconds}s" else "重新发送",
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = if (resendSeconds > 0) muted else ink
-                                                    )
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(
-                                                keyboardType = KeyboardType.Number,
-                                                imeAction = ImeAction.Done
-                                            ),
-                                            keyboardActions = KeyboardActions(onDone = { submitCodeContinue() }),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
-                                        AuthPillButton(
-                                            text = "继续",
-                                            filled = true,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            busy = busy,
-                                            onClick = ::submitCodeContinue
-                                        )
-                                        if (startAtWelcome && onSkip != null) {
-                                            AuthPillButton(
-                                                text = "跳过",
-                                                filled = false,
-                                                dark = dark,
-                                                ink = ink,
-                                                outline = outline,
-                                                enabled = !busy,
-                                                onClick = onSkip
-                                            )
-                                        }
-                                        AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
-                                    }
-
-                                    AuthFlowStep.SET_PASSWORD -> {
-                                        val policy = CamporaCloudCodec.evaluatePassword(password, email)
-                                        val matches = password.isNotEmpty() && password == confirmPassword
-                                        OutlinedTextField(
-                                            value = password,
-                                            onValueChange = { password = it; localError = "" },
-                                            label = { Text("设置密码") },
-                                            singleLine = true,
-                                            enabled = !busy,
-                                            isError = statusMessage.isNotBlank() && statusIsError,
-                                            shape = fieldShape,
-                                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                            trailingIcon = {
-                                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                                    Text(if (passwordVisible) "隐藏" else "显示", fontSize = 12.5.sp, color = muted)
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        OutlinedTextField(
-                                            value = confirmPassword,
-                                            onValueChange = { confirmPassword = it; localError = "" },
-                                            label = { Text("确认密码") },
-                                            singleLine = true,
-                                            enabled = !busy,
-                                            isError = statusMessage.isNotBlank() && statusIsError,
-                                            shape = fieldShape,
-                                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                                            keyboardActions = KeyboardActions(onDone = { submitSetPassword() }),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
-                                        Column(
-                                            Modifier.fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(panel)
-                                                .border(.5.dp, outline, RoundedCornerShape(14.dp))
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            PasswordRuleLine("8 至 64 位字符", policy.validLength, accent, muted)
-                                            PasswordRuleLine("包含字母、数字、符号中的至少 2 种", policy.hasTwoCategories, accent, muted)
-                                            PasswordRuleLine("非弱密码或与邮箱相同", policy.notWeakOrEmail && password.isNotEmpty(), accent, muted)
-                                            PasswordRuleLine("两次输入密码一致", matches, accent, muted)
-                                        }
-                                        AuthPillButton(
-                                            text = "注册账户",
-                                            filled = true,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            enabled = policy.ok && matches,
-                                            busy = busy,
-                                            onClick = ::submitSetPassword
-                                        )
-                                        AuthOrDivider(outline, muted)
-                                        AuthPillButton(
-                                            text = "稍后设置密码",
-                                            filled = false,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            enabled = !busy,
-                                            onClick = { confirmSkipPassword = true }
-                                        )
-                                    }
-
-                                    AuthFlowStep.ENTER_PASSWORD -> {
-                                        OutlinedTextField(
-                                            value = password,
-                                            onValueChange = { password = it; localError = "" },
-                                            label = { Text("密码") },
-                                            singleLine = true,
-                                            enabled = !busy,
-                                            isError = statusMessage.isNotBlank() && statusIsError,
-                                            shape = fieldShape,
-                                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                            trailingIcon = {
-                                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                                    Text(if (passwordVisible) "隐藏" else "显示", fontSize = 12.5.sp, color = muted)
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                                            keyboardActions = KeyboardActions(onDone = { submitLoginPassword() }),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
-                                        AuthPillButton(
-                                            text = "登录",
-                                            filled = true,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            busy = busy,
-                                            onClick = ::submitLoginPassword
-                                        )
-                                        AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
-                                        AuthPillButton(
-                                            text = "改用邮箱验证码登录",
-                                            filled = false,
-                                            dark = dark,
-                                            ink = ink,
-                                            outline = outline,
-                                            enabled = !busy,
-                                            onClick = {
-                                                repo.startEmailAuth(email, preferCode = true) { res ->
-                                                    code = ""
-                                                    verifyForLogin = true
-                                                    resendSeconds = res.cooldownSeconds
-                                                    step = AuthFlowStep.VERIFY_CODE
-                                                }
+                                            if (statusMessage.isNotBlank()) {
+                                                AuthStatusHint(statusMessage, statusIsError, accent)
                                             }
-                                        )
+                                            AuthPillButton(
+                                                text = "继续",
+                                                filled = true,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                busy = busy,
+                                                onClick = ::submitEmailContinue
+                                            )
+                                            if (startAtWelcome && onSkip != null) {
+                                                AuthPillButton(
+                                                    text = "跳过",
+                                                    filled = false,
+                                                    dark = dark,
+                                                    ink = ink,
+                                                    outline = outline,
+                                                    enabled = !busy,
+                                                    ghostOutlined = true,
+                                                    onClick = onSkip
+                                                )
+                                            }
+                                            AuthOrDivider(outline, muted)
+                                            AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
+                                        }
+
+                                        AuthFlowStep.VERIFY_CODE -> {
+                                            AuthCapsuleField(
+                                                value = code,
+                                                onChange = { raw ->
+                                                    code = raw.filter { it.isDigit() }.take(8)
+                                                    localError = ""
+                                                },
+                                                label = "验证码",
+                                                placeholder = "请输入 6 位验证码",
+                                                enabled = !busy,
+                                                isError = statusMessage.isNotBlank() && statusIsError,
+                                                dark = dark,
+                                                outline = outline,
+                                                ink = ink,
+                                                muted = muted,
+                                                keyboardType = KeyboardType.Number,
+                                                imeAction = ImeAction.Done,
+                                                trailingIcon = {
+                                                    TextButton(
+                                                        enabled = !busy && resendSeconds == 0,
+                                                        onClick = {
+                                                            repo.startEmailAuth(email, preferCode = verifyForLogin) { res ->
+                                                                resendSeconds = res.cooldownSeconds
+                                                            }
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 14.dp)
+                                                    ) {
+                                                        Text(
+                                                            if (resendSeconds > 0) "${resendSeconds}s" else "重新发送",
+                                                            fontSize = 13.5.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = if (resendSeconds > 0) muted else ink
+                                                        )
+                                                    }
+                                                },
+                                                onAction = ::submitCodeContinue
+                                            )
+                                            if (statusMessage.isNotBlank()) {
+                                                AuthStatusHint(statusMessage, statusIsError, accent)
+                                            }
+                                            AuthPillButton(
+                                                text = "继续",
+                                                filled = true,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                busy = busy,
+                                                onClick = ::submitCodeContinue
+                                            )
+                                            if (startAtWelcome && onSkip != null) {
+                                                AuthPillButton(
+                                                    text = "跳过",
+                                                    filled = false,
+                                                    dark = dark,
+                                                    ink = ink,
+                                                    outline = outline,
+                                                    enabled = !busy,
+                                                    ghostOutlined = true,
+                                                    onClick = onSkip
+                                                )
+                                            }
+                                            AuthOrDivider(outline, muted)
+                                            AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
+                                        }
+
+                                        AuthFlowStep.SET_PASSWORD -> {
+                                            val policy = CamporaCloudCodec.evaluatePassword(password, email)
+                                            val matches = password.isNotEmpty() && password == confirmPassword
+                                            AuthCapsuleField(
+                                                value = password,
+                                                onChange = { password = it; localError = "" },
+                                                label = "设置密码",
+                                                placeholder = "8–64 位，包含两类字符",
+                                                enabled = !busy,
+                                                isError = statusMessage.isNotBlank() && statusIsError,
+                                                dark = dark,
+                                                outline = outline,
+                                                ink = ink,
+                                                muted = muted,
+                                                keyboardType = KeyboardType.Password,
+                                                imeAction = ImeAction.Next,
+                                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                                trailingIcon = {
+                                                    TextButton(
+                                                        onClick = { passwordVisible = !passwordVisible },
+                                                        contentPadding = PaddingValues(horizontal = 14.dp)
+                                                    ) {
+                                                        Text(if (passwordVisible) "隐藏" else "显示", fontSize = 13.sp, color = muted)
+                                                    }
+                                                },
+                                                onAction = {}
+                                            )
+                                            AuthCapsuleField(
+                                                value = confirmPassword,
+                                                onChange = { confirmPassword = it; localError = "" },
+                                                label = "确认密码",
+                                                placeholder = "请再次输入密码",
+                                                enabled = !busy,
+                                                isError = statusMessage.isNotBlank() && statusIsError,
+                                                dark = dark,
+                                                outline = outline,
+                                                ink = ink,
+                                                muted = muted,
+                                                keyboardType = KeyboardType.Password,
+                                                imeAction = ImeAction.Done,
+                                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                                onAction = ::submitSetPassword
+                                            )
+                                            if (statusMessage.isNotBlank()) {
+                                                AuthStatusHint(statusMessage, statusIsError, accent)
+                                            }
+                                            Column(
+                                                Modifier.fillMaxWidth()
+                                                    .settingsCapsule(panel, outline)
+                                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                PasswordRuleLine("8 至 64 位字符", policy.validLength, accent, muted)
+                                                PasswordRuleLine("包含字母、数字、符号中的至少 2 种", policy.hasTwoCategories, accent, muted)
+                                                PasswordRuleLine("非弱密码或与邮箱相同", policy.notWeakOrEmail && password.isNotEmpty(), accent, muted)
+                                                PasswordRuleLine("两次输入密码一致", matches, accent, muted)
+                                            }
+                                            AuthPillButton(
+                                                text = "注册账户",
+                                                filled = true,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                enabled = policy.ok && matches,
+                                                busy = busy,
+                                                onClick = ::submitSetPassword
+                                            )
+                                            AuthOrDivider(outline, muted)
+                                            AuthPillButton(
+                                                text = "稍后设置密码",
+                                                filled = false,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                enabled = !busy,
+                                                ghostOutlined = true,
+                                                onClick = { confirmSkipPassword = true }
+                                            )
+                                        }
+
+                                        AuthFlowStep.ENTER_PASSWORD -> {
+                                            AuthCapsuleField(
+                                                value = password,
+                                                onChange = { password = it; localError = "" },
+                                                label = "密码",
+                                                placeholder = "请输入登录密码",
+                                                enabled = !busy,
+                                                isError = statusMessage.isNotBlank() && statusIsError,
+                                                dark = dark,
+                                                outline = outline,
+                                                ink = ink,
+                                                muted = muted,
+                                                keyboardType = KeyboardType.Password,
+                                                imeAction = ImeAction.Done,
+                                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                                trailingIcon = {
+                                                    TextButton(
+                                                        onClick = { passwordVisible = !passwordVisible },
+                                                        contentPadding = PaddingValues(horizontal = 14.dp)
+                                                    ) {
+                                                        Text(if (passwordVisible) "隐藏" else "显示", fontSize = 13.sp, color = muted)
+                                                    }
+                                                },
+                                                onAction = ::submitLoginPassword
+                                            )
+                                            if (statusMessage.isNotBlank()) {
+                                                AuthStatusHint(statusMessage, statusIsError, accent)
+                                            }
+                                            AuthPillButton(
+                                                text = "登录",
+                                                filled = true,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                busy = busy,
+                                                onClick = ::submitLoginPassword
+                                            )
+                                            AuthOrDivider(outline, muted)
+                                            AuthQqBarButton(enabled = !busy, onClick = ::triggerQqClick)
+                                            AuthPillButton(
+                                                text = "改用邮箱验证码登录",
+                                                filled = false,
+                                                dark = dark,
+                                                ink = ink,
+                                                outline = outline,
+                                                enabled = !busy,
+                                                ghostOutlined = true,
+                                                onClick = {
+                                                    repo.startEmailAuth(email, preferCode = true) { res ->
+                                                        code = ""
+                                                        verifyForLogin = true
+                                                        resendSeconds = res.cooldownSeconds
+                                                        step = AuthFlowStep.VERIFY_CODE
+                                                    }
+                                                }
+                                            )
+                                        }
+                                        AuthFlowStep.WELCOME -> Unit
                                     }
-                                    AuthFlowStep.WELCOME -> Unit
+                                }
+                                Box(Modifier.fillMaxWidth().padding(top = 20.dp)) {
+                                    AuthLegalFooter(muted, open)
                                 }
                             }
-                        }
-                        Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 18.dp)) {
-                            AuthLegalFooter(muted, open)
                         }
                     }
                 }
@@ -898,10 +923,10 @@ private fun CampusAuthFlowHost(
 
             AnimatedVisibility(
                 visible = step != AuthFlowStep.WELCOME,
-                enter = fadeIn(tween(220)),
-                exit = fadeOut(tween(180))
+                enter = fadeIn(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
             ) {
-                AuthTopLeftBackButton(dark = dark, ink = ink, onClick = ::handleBack)
+                CampusHeaderBackDisc(dark = dark, ink = ink, onClick = ::handleBack)
             }
         }
     }
@@ -1152,23 +1177,134 @@ private fun WelcomeAnimatedScreen(
                     outline = outline,
                     enabled = !busy,
                     leadingIcon = {
-                        Icon(Icons.Outlined.Email, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Outlined.Email, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
                     },
                     onClick = onEmailClick
                 )
+                AuthPillButton(
+                    text = "跳过",
+                    filled = false,
+                    dark = dark,
+                    ink = ink,
+                    outline = outline,
+                    enabled = !busy,
+                    ghostOutlined = true,
+                    onClick = onSkip
+                )
+            }
+        }
+    }
+}
+
+private fun authStepForward(from: AuthFlowStep, to: AuthFlowStep): Boolean = when {
+    from == AuthFlowStep.WELCOME -> true
+    to == AuthFlowStep.WELCOME -> false
+    from == AuthFlowStep.EMAIL -> true
+    to == AuthFlowStep.EMAIL -> false
+    from == AuthFlowStep.VERIFY_CODE && to == AuthFlowStep.SET_PASSWORD -> true
+    from == AuthFlowStep.SET_PASSWORD && to == AuthFlowStep.VERIFY_CODE -> false
+    from == AuthFlowStep.ENTER_PASSWORD && to == AuthFlowStep.VERIFY_CODE -> true
+    from == AuthFlowStep.VERIFY_CODE && to == AuthFlowStep.ENTER_PASSWORD -> false
+    else -> to.ordinal >= from.ordinal
+}
+
+@Composable
+private fun AuthStepMotionLayers(
+    targetStep: AuthFlowStep,
+    bg: Color,
+    content: @Composable (AuthFlowStep) -> Unit
+) {
+    var settledStep by remember { mutableStateOf(targetStep) }
+    var activeLeg by remember { mutableStateOf<Pair<AuthFlowStep, AuthFlowStep>?>(null) }
+    val progress = remember { Animatable(1f) }
+
+    LaunchedEffect(targetStep) {
+        val from = settledStep
+        if (from == targetStep) {
+            activeLeg = null
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        try {
+            progress.snapTo(0f)
+            activeLeg = from to targetStep
+            val welcomeTransition = from == AuthFlowStep.WELCOME || targetStep == AuthFlowStep.WELCOME
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = if (welcomeTransition) {
+                    tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)
+                } else {
+                    PageMotion.scalar()
+                }
+            )
+        } finally {
+            settledStep = targetStep
+            activeLeg = null
+            progress.snapTo(1f)
+        }
+    }
+
+    val moving = activeLeg != null || settledStep != targetStep
+    val from = activeLeg?.first ?: settledStep
+    val to = activeLeg?.second ?: targetStep
+    val p = if (activeLeg == null && settledStep != targetStep) 0f else progress.value.coerceIn(0f, 1f)
+    val welcomeTransition = moving && (from == AuthFlowStep.WELCOME || to == AuthFlowStep.WELCOME)
+    val forward = authStepForward(from, to)
+
+    // Non-welcome transitions carry an opaque backdrop so 50/50 crossfade never leaks Home frames.
+    val outerMod = Modifier.fillMaxSize().clipToBounds().then(
+        if (!welcomeTransition && from != AuthFlowStep.WELCOME && to != AuthFlowStep.WELCOME) {
+            Modifier.background(bg)
+        } else {
+            Modifier
+        }
+    )
+
+    Box(outerMod) {
+        if (!moving || from == to) {
+            key(settledStep) {
+                Box(Modifier.fillMaxSize()) { content(settledStep) }
+            }
+        } else if (welcomeTransition) {
+            // Welcome exception: Welcome stays completely stationary (offset = 0, alpha = 1) with fade-only overlay.
+            val otherStep = if (to == AuthFlowStep.WELCOME) from else to
+            val otherAlpha = if (to == AuthFlowStep.WELCOME) 1f - p else p
+            key(AuthFlowStep.WELCOME) {
+                Box(Modifier.fillMaxSize().zIndex(0f)) {
+                    content(AuthFlowStep.WELCOME)
+                }
+            }
+            key(otherStep) {
                 Box(
-                    Modifier.fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .campusClickable(enabled = !busy, role = Role.Button, onClick = onSkip),
-                    contentAlignment = Alignment.Center
+                    Modifier.fillMaxSize()
+                        .zIndex(1f)
+                        .graphicsLayer { alpha = otherAlpha }
                 ) {
-                    Text(
-                        "跳过",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = muted
-                    )
+                    content(otherStep)
+                }
+            }
+        } else {
+            // Unified CampusMotion (PageMotion) 5% horizontal slide + 50/50 fade-through.
+            listOf(from, to).forEach { layer ->
+                key(layer) {
+                    val isTo = layer == to
+                    val upper = if (forward) isTo else !isTo
+                    Box(
+                        Modifier.fillMaxSize()
+                            .zIndex(if (upper) 1f else 0f)
+                            .graphicsLayer {
+                                val offsetFraction = if (upper) {
+                                    if (forward) 1f - p else p
+                                } else {
+                                    if (forward) -p else p - 1f
+                                }
+                                translationX = size.width * PageMotion.distance * offsetFraction
+                                alpha = if (isTo) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
+                            }
+                            .background(bg)
+                    ) {
+                        content(layer)
+                    }
                 }
             }
         }

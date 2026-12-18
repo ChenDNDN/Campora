@@ -26,6 +26,8 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import cn.campora.app.motion.PageMotion
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Job
@@ -776,7 +778,11 @@ class MainActivity : ComponentActivity() {
             confirmLabel="确认导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
-        if(showOnboarding) {
+        AnimatedVisibility(
+            visible = showOnboarding,
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
+        ) {
             CampusAccountOnboardingScreen(
                 repo=vm.qqAccount,
                 appIcon=appIcon,
@@ -785,7 +791,18 @@ class MainActivity : ComponentActivity() {
                 onSkip=vm::markAccountOnboardingSeen,
                 onAuthenticated=vm::markAccountOnboardingSeen
             )
-        } else if(authOverlayOpen) {
+        }
+        AnimatedVisibility(
+            visible = !showOnboarding && authOverlayOpen,
+            enter = slideInHorizontally(
+                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                initialOffsetX = { (it * PageMotion.distance).roundToInt() }
+            ) + fadeIn(tween(240, easing = FastOutSlowInEasing)),
+            exit = slideOutHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                targetOffsetX = { (it * PageMotion.distance).roundToInt() }
+            ) + fadeOut(tween(200, easing = FastOutSlowInEasing))
+        ) {
             CampusAccountOnboardingScreen(
                 repo=vm.qqAccount,
                 appIcon=appIcon,
