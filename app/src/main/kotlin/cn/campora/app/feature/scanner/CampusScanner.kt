@@ -17,17 +17,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import android.view.TextureView
-import android.os.SystemClock
-import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
@@ -37,7 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,9 +50,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
+import android.view.TextureView
+import android.os.SystemClock
+import kotlinx.coroutines.flow.first
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -193,13 +202,18 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
     val hasCamera=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
     var choices by remember { mutableStateOf(emptyList<String>()) }
     var result by remember { mutableStateOf<String?>(null) }
+    var displayedResult by remember { mutableStateOf<String?>(null) }
+    var rescanning by remember { mutableStateOf(false) }
+    var scanSession by remember { mutableIntStateOf(0) }
+    val resultReveal = remember { Animatable(0f) }
     var torch by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var copiedNotice by remember { mutableStateOf(false) }
     val hasFlash=remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null && activeNow) {
-            result=null;torch=false;processing=true;error=null
+            result=null;displayedResult=null;rescanning=false;torch=false;processing=true;error=null
             scope.launch {
                 try {
                     val decoded=withContext(Dispatchers.IO) { decodeImageBarcode(context,uri) }
@@ -212,6 +226,30 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                 catch(_:Exception) { if(activeNow) error="无法读取此图片，请重新选择。" }
                 finally { processing=false }
             }
+        }
+    }
+    LaunchedEffect(result, rescanning) {
+        if (rescanning) {
+            resultReveal.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+            result = null
+            displayedResult = null
+            torch = false
+            error = null
+            copiedNotice = false
+            rescanning = false
+            scanSession++
+        } else if (result != null) {
+            displayedResult = result
+            resultReveal.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+        } else {
+            displayedResult = null
+            resultReveal.snapTo(0f)
+        }
+    }
+    LaunchedEffect(copiedNotice) {
+        if (copiedNotice) {
+            delay(1_800L)
+            copiedNotice = false
         }
     }
     // Restore the previous system-bar state after the closing transition completes.
@@ -233,13 +271,15 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
             if(behavior!=null) controller?.systemBarsBehavior=behavior
         }
     }
-    val cameraVisible=hasCamera && granted && result==null && !processing
+    val hasCameraLayer = hasCamera && granted && !processing
+    val cameraVisible = hasCameraLayer && (displayedResult == null || resultReveal.value < 0.15f)
+    val cameraLive = hasCameraLayer && result == null && !rescanning
     SideEffect { if(active) onHeaderCameraVisible(cameraVisible) }
     DisposableEffect(Unit) { onDispose { onHeaderCameraVisible(false) } }
     Surface(Modifier.fillMaxSize().pointerInput(Unit){detectTapGestures { }},
-        color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
+        color=if(cameraVisible) Color.Black else CampusPalette.background(LocalCampusDark.current)) {
         Box(Modifier.fillMaxSize()) {
-            if(cameraVisible) {
+            if(hasCameraLayer) {
                 val view=remember(context) { BarcodeView(context).apply {
                     setUseTextureView(true)
                     cameraSettings.setContinuousFocusEnabled(true)
@@ -249,40 +289,53 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                 var previewReady by remember(view) { mutableStateOf(false) }
                 var earlyResult by remember(view) { mutableStateOf<String?>(null) }
                 var revealFinished by remember(view) { mutableStateOf(false) }
+                var lifecycleResumed by remember(owner) { mutableStateOf(true) }
                 DisposableEffect(view,owner,active) {
                     val observer=LifecycleEventObserver { _,event ->
-                        if(event==Lifecycle.Event.ON_RESUME && active) {
-                            previewReady=false;revealFinished=false;earlyResult=null
-                            // Warm up the decoding worker while the camera is still covered.
-                            view.decodeSingle(object:BarcodeCallback {
-                                override fun barcodeResult(value:BarcodeResult) {
-                                    if(activeNow && earlyResult==null) {
-                                        val batch = value.result.resultMetadata?.get(ResultMetadataType.OTHER) as? ScanCodes.Batch
-                                        choices = batch?.texts ?: listOf(value.text)
-                                        earlyResult=value.text
-                                    }
-                                }
-                                override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
-                            })
-                            resumed=true;view.resume()
-                        }
+                        if(event==Lifecycle.Event.ON_RESUME) lifecycleResumed=true
                         if(event==Lifecycle.Event.ON_PAUSE) {
+                            lifecycleResumed=false
                             resumed=false;previewReady=false;revealFinished=false
                             view.stopDecoding();view.pause()
                         }
                     }
                     owner.lifecycle.addObserver(observer)
-                    if(!active) { resumed=false;view.stopDecoding();view.pause() }
                     onDispose { owner.lifecycle.removeObserver(observer);view.stopDecoding();view.pause() }
                 }
-                LaunchedEffect(view,resumed,active) {
-                    if(resumed && active) {
-                        previewReady=false
-                        // Sample after decoder startup, so any startup stalls keep the cover opaque.
-                        val stability=PreviewReveal()
+                LaunchedEffect(view, cameraLive, scanSession, active, lifecycleResumed) {
+                    if (active && cameraLive && lifecycleResumed) {
+                        earlyResult = null
+                        if (!resumed) {
+                            previewReady = false
+                            revealFinished = false
+                        }
+                        view.decodeSingle(object:BarcodeCallback {
+                            override fun barcodeResult(value:BarcodeResult) {
+                                if(activeNow && earlyResult==null) {
+                                    val batch = value.result.resultMetadata?.get(ResultMetadataType.OTHER) as? ScanCodes.Batch
+                                    choices = batch?.texts ?: listOf(value.text)
+                                    earlyResult=value.text
+                                }
+                            }
+                            override fun possibleResultPoints(points:MutableList<ResultPoint>?) {}
+                        })
+                        resumed = true
+                        view.resume()
+                    } else {
+                        view.stopDecoding()
+                        view.pause()
+                        if (!active) {
+                            resumed = false
+                            previewReady = false
+                            revealFinished = false
+                        }
+                    }
+                }
+                LaunchedEffect(view,resumed,active,cameraLive) {
+                    if(resumed && active && cameraLive && !previewReady) {
+                        // Sample after decoder startup with faster 3-frame threshold.
+                        val stability=PreviewReveal.fastScanner()
                         while(!previewReady) {
-                            // BarcodeView owns its TextureView listener. Observe its actual
-                            // frame timestamps without replacing the library's callbacks.
                             val texture=(0 until view.childCount).asSequence()
                                 .map { view.getChildAt(it) }.filterIsInstance<TextureView>().firstOrNull()
                             val timestamp=texture?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp ?: 0L
@@ -294,10 +347,9 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                 }
                 val blackAlpha by animateFloatAsState(
                     if(previewReady && resumed) 0f else 1f,
-                    animationSpec=tween(if(previewReady) 150 else 0,easing=FastOutSlowInEasing),label="camera reveal")
+                    animationSpec=tween(if(previewReady) 80 else 0,easing=FastOutSlowInEasing),label="camera reveal")
                 LaunchedEffect(view,previewReady,resumed,active) {
                     if(previewReady && resumed && active) {
-                        // Wait for the real animation to settle, not another decoder startup.
                         snapshotFlow { blackAlpha }.first { it<=0.001f }
                         revealFinished=true
                     }
@@ -327,34 +379,236 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                         drawLine(Color.White,Offset(x,y),Offset(x,y+if(y==top) length else -length),3.dp.toPx(),StrokeCap.Round)
                     }
                 }
-                if(hasFlash && active) LaunchedEffect(view,torch) { view.setTorch(torch) }
+                if(hasFlash && active && cameraLive) LaunchedEffect(view,torch) { view.setTorch(torch) }
                 Text("将二维码或条形码放入取景框",color=Color.White,
                     modifier=Modifier.align(Alignment.Center).offset(y=168.dp))
-            } else if(result!=null) {
-                val value=result.orEmpty()
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
-                    .padding(start=22.dp,end=22.dp,top=84.dp,bottom=24.dp),
-                    verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text(ScanCodes.label(value),style=MaterialTheme.typography.titleLarge)
-                    if(choices.size>1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        choices.forEachIndexed { i,item ->
-                            FilterChip(selected=item==value,onClick={result=item},label={Text("码 ${i+1}")})
+            }
+
+            if (displayedResult != null && (result != null || rescanning || resultReveal.value > 0.001f)) {
+                val value = displayedResult.orEmpty()
+                val dark = LocalCampusDark.current
+                val bg = CampusPalette.background(dark)
+                val panel = CampusPalette.panel(dark)
+                val outline = CampusPalette.divider(dark)
+                val ink = CampusPalette.ink(dark)
+                val muted = CampusPalette.muted(dark)
+                val controlBg = CampusPalette.control(dark)
+                val accent = CampusPalette.accent(dark)
+                val onAccent = CampusPalette.onAccent(dark)
+                val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+                val safeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+                val headerHeight = 78.dp
+                val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
+                val uri = Uri.parse(value)
+                val isWebUrl = uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank()
+
+                Box(
+                    Modifier.fillMaxSize()
+                        .zIndex(2f)
+                        .graphicsLayer {
+                            clip = true
+                            shape = VerticalCurtainShape(resultReveal.value)
+                        }
+                        .background(bg)
+                        .pointerInput(Unit) { detectTapGestures { } }
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .spatialBlur(1f, top = true, bottomEnabled = false, topHeight = topSpace)
+                            .background(bg)
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = topSpace + 12.dp,
+                                    bottom = safeBottom + 28.dp
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Main decoded content capsule card
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, SettingsCapsule.corner) else Modifier)
+                                    .settingsCapsule(panel, outline)
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(50))
+                                            .background(controlBg)
+                                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            ScanCodes.label(value),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = muted
+                                        )
+                                    }
+                                    if (copiedNotice) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449),
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                "已复制",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (choices.size > 1) {
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        choices.forEachIndexed { i, item ->
+                                            val selected = item == value
+                                            Box(
+                                                Modifier.height(34.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(if (selected) accent else controlBg)
+                                                    .campusClickable(role = Role.Button) {
+                                                        result = item
+                                                        displayedResult = item
+                                                        copiedNotice = false
+                                                    }
+                                                    .padding(horizontal = 14.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    "码 ${i + 1}",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = if (selected) onAccent else ink
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SelectionContainer(
+                                    Modifier.fillMaxWidth()
+                                        .heightIn(min = 72.dp, max = 260.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    Text(
+                                        value,
+                                        fontSize = 16.sp,
+                                        lineHeight = 24.sp,
+                                        color = ink
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(4.dp))
+
+                            if (isWebUrl) {
+                                Box(
+                                    Modifier.schoolAuthButtonSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(accent)
+                                        .campusClickable(role = Role.Button) { onOpen(value) }
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CampusCenteredButtonText("在浏览器中打开链接", color = onAccent)
+                                }
+                            }
+
+                            Box(
+                                Modifier.schoolAuthButtonSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isWebUrl) controlBg else accent)
+                                    .then(
+                                        if (isWebUrl && CampusPalette.cardBorder(dark).alpha > 0f) {
+                                            Modifier.border(.5.dp, CampusPalette.cardBorder(dark), RoundedCornerShape(50))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .campusClickable(role = Role.Button) {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果", value))
+                                        copiedNotice = true
+                                    }
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CampusCenteredButtonText("复制结果", color = if (isWebUrl) ink else onAccent)
+                            }
+
+                            Box(
+                                Modifier.schoolAuthButtonSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(controlBg)
+                                    .then(
+                                        if (CampusPalette.cardBorder(dark).alpha > 0f) {
+                                            Modifier.border(.5.dp, CampusPalette.cardBorder(dark), RoundedCornerShape(50))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .campusClickable(enabled = !rescanning, role = Role.Button) {
+                                        if (hasCameraLayer) rescanning = true
+                                        else {
+                                            result = null
+                                            displayedResult = null
+                                            torch = false
+                                            error = null
+                                        }
+                                    }
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CampusCenteredButtonText("重新扫描", color = ink)
+                            }
+
+                            Box(
+                                Modifier.schoolAuthButtonSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (dark) CampusPalette.darkBackground else Color.White)
+                                    .border(.5.dp, outline, RoundedCornerShape(50))
+                                    .campusClickable(role = Role.Button) { picker.launch("image/*") }
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CampusCenteredButtonText("选择图片", color = muted)
+                            }
                         }
                     }
-                    SelectionContainer(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) { Text(value) }
-                    OutlinedButton(onClick={
-                        val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果",value))
-                    },interactionSource=rememberCampusPressSource()) { Text("复制结果") }
-                    val uri=Uri.parse(value)
-                    if(uri.scheme?.lowercase() in setOf("http","https") && !uri.host.isNullOrBlank()) {
-                        OutlinedButton(onClick={onOpen(value)},interactionSource=rememberCampusPressSource()) { Text("在浏览器中打开链接") }
+
+                    CampusPageHeaderBackdrop(headerHeight) {
+                        Box(Modifier.height(CampusHeaderButtonSize), contentAlignment = Alignment.Center) {
+                            Text(
+                                "识别结果",
+                                color = ink,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    Button(onClick={result=null;torch=false;error=null},interactionSource=rememberCampusPressSource()) { Text("重新扫描") }
-                    OutlinedButton(onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片") }
                 }
-            } else {
+            }
+            if (!hasCameraLayer && displayedResult == null) {
                 val dark = LocalCampusDark.current
                 val cardBg = CampusPalette.card(dark)
                 val border = CampusPalette.cardBorder(dark)
@@ -455,7 +709,7 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                     maxLines = 1
                 )
             }
-            if (result == null) Column(
+            if (displayedResult == null || rescanning) Column(
                 Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
@@ -546,4 +800,11 @@ internal object ScannerGlyphs {
     val image: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_image)
     val torchOff: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_off)
     val torchOn: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_on)
+}
+
+private class VerticalCurtainShape(private val fraction: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val h = (size.height * fraction.coerceIn(0f, 1f))
+        return Outline.Rectangle(Rect(0f, 0f, size.width, h))
+    }
 }

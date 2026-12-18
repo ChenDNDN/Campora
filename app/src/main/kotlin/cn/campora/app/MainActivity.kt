@@ -21,13 +21,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import cn.campora.app.motion.PageMotion
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.Job
@@ -750,13 +750,51 @@ class MainActivity : ComponentActivity() {
                         onHeaderCameraVisible={scannerCameraVisible=it})
                 }
             }
+            val authOverlayShowing = !showOnboarding && authOverlayOpen
+            val authOverlayAnim = remember { Animatable(if (authOverlayShowing) 1f else 0f) }
+            var authOverlayBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+            LaunchedEffect(authOverlayShowing) {
+                authOverlayAnim.animateTo(
+                    targetValue = if (authOverlayShowing) 1f else 0f,
+                    animationSpec = PageMotion.scalar()
+                )
+            }
+            if(authOverlayShowing || authOverlayAnim.value > 0.001f) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            val p = authOverlayAnim.value.coerceIn(0f, 1f)
+                            translationX = size.width * PageMotion.distance * (1f - p)
+                            alpha = p
+                        }
+                        .background(MaterialTheme.colorScheme.background)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope { while(true) { awaitPointerEvent() } }
+                        }
+                ) {
+                    CampusAccountOnboardingScreen(
+                        repo=vm.qqAccount,
+                        appIcon=appIcon,
+                        open=::open,
+                        startAtWelcome=false,
+                        showTopBackButton=false,
+                        active=authOverlayShowing,
+                        onRegisterBackHandler={ authOverlayBackAction = it },
+                        onSkip={ authOverlayOpen=false },
+                        onAuthenticated={ authOverlayOpen=false }
+                    )
+                }
+            }
             // The real previous page is visible but cannot receive touches during a preview.
             if(motion.busy || motion.settled!=scene) Box(Modifier.fillMaxSize().blockChromeTouches().clearAndSetSemantics { })
             CampusFixedHeader(scene=scene.header,motion=motion,settings=settingsHeader,
                 cameraVisible=scannerCameraVisible,
-                drawerProgress={drawerProgress},drawerVisible=drawerVisible && !settingsOpen && !scannerOpen,
+                drawerProgress={drawerProgress},drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !authOverlayShowing,
+                authOverlayProgress={ authOverlayAnim.value },
                 onLeft={
-                    if(!motion.gesturing) {
+                    if(authOverlayShowing) {
+                        authOverlayBackAction?.invoke()
+                    } else if(!motion.gesturing) {
                         if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
                         else commitBack()
                     }
@@ -788,28 +826,9 @@ class MainActivity : ComponentActivity() {
                 appIcon=appIcon,
                 open=::open,
                 startAtWelcome=true,
+                showTopBackButton=true,
                 onSkip=vm::markAccountOnboardingSeen,
                 onAuthenticated=vm::markAccountOnboardingSeen
-            )
-        }
-        AnimatedVisibility(
-            visible = !showOnboarding && authOverlayOpen,
-            enter = slideInHorizontally(
-                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                initialOffsetX = { (it * PageMotion.distance).roundToInt() }
-            ) + fadeIn(tween(240, easing = FastOutSlowInEasing)),
-            exit = slideOutHorizontally(
-                animationSpec = tween(220, easing = FastOutSlowInEasing),
-                targetOffsetX = { (it * PageMotion.distance).roundToInt() }
-            ) + fadeOut(tween(200, easing = FastOutSlowInEasing))
-        ) {
-            CampusAccountOnboardingScreen(
-                repo=vm.qqAccount,
-                appIcon=appIcon,
-                open=::open,
-                startAtWelcome=false,
-                onSkip={ authOverlayOpen=false },
-                onAuthenticated={ authOverlayOpen=false }
             )
         }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }

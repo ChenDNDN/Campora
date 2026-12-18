@@ -1,3 +1,12 @@
+# Campora 1.3.26 / 120
+
+基于 `main`（`5c94397` / `1.3.25`），分支 `feat/brand-welcome-and-scanner-curtain-1.3.26`。
+
+- **客户端修改**：`CampusAccountOnboarding.kt` 舍弃其余三种配色仅保留 Campora 品牌纯色协调方案、表单页叠加 `CampusPageHeaderBackdrop(78.dp)` 对齐设置页顶部模糊；`CampusFixedHeader.kt` 与 `MainActivity.kt` 为 `authOverlayOpen` 接管固定顶部 `48.dp` 按钮（固定原处不随页面滑动、`HeaderMorphIcon` 无缝形变）；`CampusScanner.kt` 重构 `27.dp` 结果卡片与 `54.dp` 胶囊按钮并实现基于 `VerticalCurtainShape` 的上下帘幕展开/收起过渡（保留底层相机可见），同时通过 `PreviewStability.kt` 新增 `PreviewReveal.fastScanner()`（`3 帧 / 55ms`）及 `80ms` 渐隐缩短启动过渡；`PreviewStabilityTest.kt` 补充对应单测；版本递增至 `1.3.26 / 120`。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（46 files / 178 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；iQOO 13 真机交互与相机启动表现**未验证**。
+
+---
+
 # Campora 1.3.25 / 119
 
 基线 `ce5c5b9`，分支 `feat/scanner-1.3.25`，任务 [#96](https://github.com/ChenDNDN/Campora-Android/issues/96)。保留 JourneyApps 取景与原有转场，由每个解码线程独立持有原生读码器。原生库无法加载时回退 ZXing Java。相册保持长边上限 2560 px。

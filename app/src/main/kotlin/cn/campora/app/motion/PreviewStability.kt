@@ -23,17 +23,20 @@ internal class PreviewStability(
 /** The decoder already runs behind the cover. A slow but updating camera must
  * not restart the fast path forever. A few drivers expose no texture timestamp;
  * in that case defer to the active preview after a bounded warm-up. */
-internal class PreviewReveal {
-    private var fast=PreviewStability(maximumGapMs=110)
-    private var slow=PreviewStability(minimumFrames=6,minimumSpanMs=500,maximumGapMs=500)
+internal class PreviewReveal(
+    private val fastMinimumFrames:Int=6,
+    private val fastMinimumSpanMs:Long=150
+) {
+    private var fast=PreviewStability(minimumFrames=fastMinimumFrames,minimumSpanMs=fastMinimumSpanMs,maximumGapMs=110)
+    private var slow=PreviewStability(minimumFrames=fastMinimumFrames,minimumSpanMs=500,maximumGapMs=500)
     private var activeSince:Long?=null
     private var reportedFrame=false
 
     fun observe(timestamp:Long,nowMs:Long,previewActive:Boolean):Boolean {
         if(!previewActive) {
             if(activeSince!=null) {
-                fast=PreviewStability(maximumGapMs=110)
-                slow=PreviewStability(minimumFrames=6,minimumSpanMs=500,maximumGapMs=500)
+                fast=PreviewStability(minimumFrames=fastMinimumFrames,minimumSpanMs=fastMinimumSpanMs,maximumGapMs=110)
+                slow=PreviewStability(minimumFrames=fastMinimumFrames,minimumSpanMs=500,maximumGapMs=500)
                 activeSince=null
                 reportedFrame=false
             }
@@ -43,5 +46,9 @@ internal class PreviewReveal {
         if(timestamp>0L) reportedFrame=true
         if(!reportedFrame) return nowMs-start>=1500L
         return fast.observe(timestamp,nowMs) || slow.observe(timestamp,nowMs)
+    }
+
+    companion object {
+        fun fastScanner()=PreviewReveal(fastMinimumFrames=3,fastMinimumSpanMs=55)
     }
 }

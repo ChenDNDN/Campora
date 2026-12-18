@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -79,45 +78,25 @@ internal enum class AuthFlowStep {
 
 private data class WelcomePhrase(
     val headline: String,
-    val subtitle: String,
-    val lightBg: Color,
-    val lightAccent: Color,
-    val darkBg: Color,
-    val darkAccent: Color
+    val subtitle: String
 )
 
 private val welcomePhrases = listOf(
     WelcomePhrase(
         headline = "欢迎来到 Campora",
-        subtitle = "原生极简校园助手",
-        lightBg = Color(0xFFF3F7F5),
-        lightAccent = Color(0xFF0E4F43),
-        darkBg = Color(0xFF071310),
-        darkAccent = Color(0xFF2EC492)
+        subtitle = "原生极简校园助手"
     ),
     WelcomePhrase(
         headline = "教务课表一键同步",
-        subtitle = "单屏全显，课前准时提醒",
-        lightBg = Color(0xFFF2F6FA),
-        lightAccent = Color(0xFF2563EB),
-        darkBg = Color(0xFF09111B),
-        darkAccent = Color(0xFF60A5FA)
+        subtitle = "单屏全显，课前准时提醒"
     ),
     WelcomePhrase(
         headline = "空教室与校车随手查",
-        subtitle = "多校区实时可用，出行更省心",
-        lightBg = Color(0xFFF6F3FA),
-        lightAccent = Color(0xFF6D5BD0),
-        darkBg = Color(0xFF110D1B),
-        darkAccent = Color(0xFFA78BFA)
+        subtitle = "多校区实时可用，出行更省心"
     ),
     WelcomePhrase(
         headline = "作业日程不错过",
-        subtitle = "截止提醒、附件查看与本地备份",
-        lightBg = Color(0xFFFAF4F0),
-        lightAccent = Color(0xFFC25E28),
-        darkBg = Color(0xFF18100A),
-        darkAccent = Color(0xFFF59E0B)
+        subtitle = "截止提醒、附件查看与本地备份"
     )
 )
 
@@ -367,6 +346,9 @@ internal fun CampusAccountOnboardingScreen(
     appIcon: AppIconOption,
     open: (String) -> Unit,
     startAtWelcome: Boolean = true,
+    showTopBackButton: Boolean = true,
+    active: Boolean = true,
+    onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
     onSkip: () -> Unit,
     onAuthenticated: () -> Unit
 ) {
@@ -374,6 +356,9 @@ internal fun CampusAccountOnboardingScreen(
         repo = repo,
         appIcon = appIcon,
         startAtWelcome = startAtWelcome,
+        showTopBackButton = showTopBackButton,
+        active = active,
+        onRegisterBackHandler = onRegisterBackHandler,
         open = open,
         onSkip = onSkip,
         onAuthenticated = onAuthenticated
@@ -386,6 +371,9 @@ private fun CampusAuthFlowHost(
     repo: QqAccountRepository,
     appIcon: AppIconOption,
     startAtWelcome: Boolean,
+    showTopBackButton: Boolean,
+    active: Boolean = true,
+    onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
     open: (String) -> Unit,
     openPrivacy: (() -> Unit)? = null,
     onSkip: (() -> Unit)?,
@@ -558,7 +546,8 @@ private fun CampusAuthFlowHost(
         }
     }
 
-    BackHandler(enabled = true) { handleBack() }
+    BackHandler(enabled = active) { handleBack() }
+    SideEffect { onRegisterBackHandler?.invoke(::handleBack) }
 
     val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
@@ -584,12 +573,13 @@ private fun CampusAuthFlowHost(
                             !state.message.contains("成功") &&
                             !state.message.contains("已发送")
                         )
+                    val headerHeight = 78.dp
                     val safeTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
                     val safeBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                    val topSpace = maxOf(safeTop + 68.dp, MainChromeMetrics.topBlurDp.dp)
+                    val topSpace = maxOf(safeTop + headerHeight, MainChromeMetrics.topBlurDp.dp)
                     val scrollState = rememberScrollState()
 
-                    // Scrollable container with Settings-matched top spatial blur; legal footer scrolls with content (never glued above IME).
+                    // Scrollable container matching Settings' exact spatialBlur + CampusPageHeaderBackdrop; legal footer scrolls with content.
                     Box(Modifier.fillMaxSize().background(bg).imePadding()) {
                         BoxWithConstraints(
                             Modifier.fillMaxSize()
@@ -917,16 +907,19 @@ private fun CampusAuthFlowHost(
                                 }
                             }
                         }
+                        CampusPageHeaderBackdrop(headerHeight) {}
                     }
                 }
             }
 
-            AnimatedVisibility(
-                visible = step != AuthFlowStep.WELCOME,
-                enter = fadeIn(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
-            ) {
-                CampusHeaderBackDisc(dark = dark, ink = ink, onClick = ::handleBack)
+            if (showTopBackButton) {
+                AnimatedVisibility(
+                    visible = step != AuthFlowStep.WELCOME,
+                    enter = fadeIn(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
+                ) {
+                    CampusHeaderBackDisc(dark = dark, ink = ink, onClick = ::handleBack)
+                }
             }
         }
     }
@@ -1045,16 +1038,9 @@ private fun WelcomeAnimatedScreen(
         phraseIndex = (phraseIndex + 1) % welcomePhrases.size
     }
 
-    val heroBg by animateColorAsState(
-        targetValue = if (dark) phrase.darkBg else phrase.lightBg,
-        animationSpec = tween(700),
-        label = "welcomeBg"
-    )
-    val heroAccent by animateColorAsState(
-        targetValue = if (dark) phrase.darkAccent else phrase.lightAccent,
-        animationSpec = tween(700),
-        label = "welcomeAccent"
-    )
+    val heroBg = if (dark) Color(0xFF101917) else Color(0xFFF6F4EF)
+    val heroAccent = if (dark) Color(0xFF2EC492) else Color(0xFF0E4F43)
+    val heroSubAccent = if (dark) Color(0xFFF4F1E8).copy(alpha = 0.78f) else Color(0xFF299D7C)
     val dotPulse by rememberInfiniteTransition(label = "dotPulse").animateFloat(
         initialValue = 0.85f,
         targetValue = 1.2f,
@@ -1066,10 +1052,10 @@ private fun WelcomeAnimatedScreen(
         Modifier.fillMaxSize()
             .background(heroBg)
     ) {
-        // Subtle 24dp notebook grid texture
+        // Subtle 24dp notebook grid tinted softly in brand green
         Canvas(Modifier.fillMaxSize()) {
             val stepPx = 24.dp.toPx()
-            val gridColor = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.045f)
+            val gridColor = if (dark) Color(0xFF2EC492).copy(alpha = 0.08f) else Color(0xFF0E4F43).copy(alpha = 0.055f)
             var x = stepPx
             while (x < size.width) {
                 drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
@@ -1105,7 +1091,7 @@ private fun WelcomeAnimatedScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(40.dp)
                             .clip(RoundedCornerShape(11.dp))
-                            .border(.5.dp, outline, RoundedCornerShape(11.dp))
+                            .border(.5.dp, heroAccent.copy(alpha = 0.16f), RoundedCornerShape(11.dp))
                     )
                     Text(
                         "Campora",
@@ -1145,25 +1131,18 @@ private fun WelcomeAnimatedScreen(
                         sub,
                         fontSize = 15.sp,
                         lineHeight = 22.sp,
-                        color = heroAccent.copy(alpha = 0.78f)
+                        color = heroSubAccent
                     )
                 }
             }
 
-            // Bottom rounded action sheet aligned with Campora design system:
-            // Top: QQ Blue Bar | Middle: Email | Bottom: Skip
-            val sheetBorder = CampusPalette.cardBorder(dark)
+            // Bottom rounded action sheet harmonizing with warm paper / deep moss green brand surface
+            val sheetBorder = if (dark) CampusPalette.cardBorder(true) else Color(0xFFE4DFD4)
             Column(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(panel)
-                    .then(
-                        if (sheetBorder.alpha > 0f) {
-                            Modifier.border(.5.dp, sheetBorder, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .border(.5.dp, sheetBorder, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
