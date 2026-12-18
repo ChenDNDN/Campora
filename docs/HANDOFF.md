@@ -1,3 +1,11 @@
+# Campora 1.3.25 / 119
+
+基线 `ce5c5b9`，分支 `feat/scanner-1.3.25`，任务 [#96](https://github.com/ChenDNDN/Campora-Android/issues/96)。保留 JourneyApps 取景与原有转场，由每个解码线程独立持有原生读码器。原生库无法加载时回退 ZXing Java。相册保持长边上限 2560 px。
+
+验证记录见 [PR 与检查](https://github.com/ChenDNDN/Campora-Android/pulls?q=is%3Apr+head%3Afeat%2Fscanner-1.3.25) 及 [Actions](https://github.com/ChenDNDN/Campora-Android/actions/workflows/build-apk.yml)。未在本地执行 Android 构建。iQOO 13 真机、原生解码结果和覆盖安装待测，见 [测试说明](TESTING.md)。
+
+---
+
 # Campora 1.3.24 / 118
 
 基于 `main`（`7620ce7` / `1.3.23`），分支 `feat/onboarding-consistency-1.3.24`。
