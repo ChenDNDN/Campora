@@ -1,3 +1,31 @@
+# 1.3.22 / 116（全新多步骤账户引导与认证流、法务重设计及 Glasmio 0.1.7 · 本地未提交）
+
+- **全新首屏欢迎与多步骤邮箱 / QQ 认证（`CampusAccountOnboarding.kt` / `CampusAppAccountPage.kt` / `CampusAccountDialogs.kt` / `CamporaCloudApi.kt` / `QqAccountRepository.kt` / `CampusHaptics.kt`）**：
+  - 首屏欢迎页参考 ChatGPT 风格打字机渐变画布 + 底部操作卡片，使用适配多高校与未选学校的通用校园轮播文案，打字机逐字输出时触发 `CLOCK_TICK` 轻触震动（退格静默，受设置内「触觉反馈」开关控制），依次提供「使用 QQ 账户继续」「使用电子邮件继续」「跳过」三个带图标胶囊按钮；
+  - 「使用电子邮件继续」进入多步骤极简表单（电子邮箱 → 6 位验证码 → 设置/确认密码，或已设密码用户直接进入密码登录），顶部左上角统一提供与主界面一致的 `48dp` 返回按钮，底部显示可点击的 `使用条款 · 隐私政策`，「或」下方保留「使用 QQ 账户继续」并弹出 `QqConsentDialog`（不同意直接关闭）；
+  - 设置密码阶段支持 8–64 位且包含字母/数字/符号至少两类的强密码策略实时校验、返回时「此时退出不会保存进度」二次确认、以及「稍后设置密码」免密完成注册（后续可在「我的 → 账户与安全」的「设置登录密码」补设）；未登录状态下的「账户与安全」同步复用同一套多步骤认证流程。
+- **服务端邮箱验证码与免密注册支持（`Campora-Cloud/server/main.py` / `tests/test_api.py`，本地未推送）**：
+  - 新增 `/v1/auth/email/start`、`/v1/auth/email/verify`、`/v1/auth/email/complete` 接口、`email_codes` 数据表、`CAMPORA_SMTP_*` 发信逻辑与 `validate_password_policy()`，并支持免密用户首次通过 `/v1/me/password` 补设密码（需在 ECS 配置 `CAMPORA_SMTP_*` 环境变量后方可在真实环境发信，实机与线上邮件发送**未验证**）。
+- **扫一扫界面优化（`CampusScanner.kt`）**：
+  - 顶部「扫一扫」标题容器固定 `48.dp` 高度居中并与左侧返回按钮水平中线严格对齐（`17.sp` SemiBold）；未授权相机与本地解码中状态改为 Campora `24.dp` 圆角卡片 + 胶囊按钮；底部选图与手电筒按钮抬高至导航栏上方 `28.dp` 并居中对齐（未授权相机时居中显示「从相册选图」胶囊按钮）。
+- **原生法务阅读器与排版升级（`LegalWebPage.kt` / `assets/legal/*.html`）**：
+  - `LegalHtmlParser` 新增 `LegalBlock.Highlights` 解析 `<div class="highlights">` 2×2「核心要点速览」卡片矩阵，并升级 `Eyebrow` 胶囊与卡片层级；
+  - `LegalDocumentStore.normalizeVersion()` 同步支持替换页脚 `Campora · Version ...` 版本号。
+- **三份法务正文对齐 `1.3.22` 最新实现**：
+  - 《隐私政策》补充教学云 Cookie 优先（`iClass-token` / `iClass-uuid`、受限 `WebView` + `localStorage` 捕获）、移动教务内存 `CookieJar`、账户安全页统一管理 QQ 解绑及 Android 16 Live Updates / OriginOS SuperX 权限边界；
+  - 《使用条款》对齐沙河/西土城路校区空教室、教学云附件及离线备份隔离边界；
+  - 《开源许可》更新为 `1.3.14+` 全量 R8 优化混淆与资源裁剪说明，并补充 `byrdocs/bupt-auth`、`Yokumii/bupt-api-collected`、`5upernova-heng/ucloud_plus` 社区协议鸣谢与 `ChenDNDN/Campora-Android` 仓库地址。
+- **官网法务页同步与 CSP 修复（`Campora-Cloud/website/*.html`，本地未推送）**：
+  - 修复三份法务页 `<meta http-equiv="Content-Security-Policy">` 补充 `connect-src https://api.campora.cn;`，解除浏览器端实时拉取 `/v1/app/version` 拦截，并让顶部与底部同时随 `.legal-app-version` 同步更新；
+  - 采用 Apple 法务中心风格（2×2 核心要点速览 + 独立圆角分组卡片 + Scroll-Spy 目录高亮）。
+- **Liquid Glass 依赖升级（`third_party/glasmio` `v0.1.7` / `gradle/glasmio-tab-icons.patch`）**：
+  - 将 `third_party/glasmio` 子模块升级至 `v0.1.7`（`43e47b5`），并基于新版 `GlassBottomBar.kt` 重新变基 `gradle/glasmio-tab-icons.patch`，完整保留 `LocalNavigationLensIcon`、胶囊内经典实心图标与外部镂空图标及 Android 12 裁剪回退；`v0.1.7` 引入的新光学着色器/Backdrop 缓存与真机视觉表现待实机验收（未验证）。
+- **测试与验证**：
+  - `LegalWebSyncTest` 补充 `LegalBlock.Highlights` 解析与顶部/底部双版本号正则替换单测；`CamporaCloudApiTest` 与 `QqAccountRepositoryBehaviorTest` 补充密码策略校验与多步骤邮箱免密注册单测；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；`Campora-Cloud` 后端 `python -m py_compile` 通过（本地未安装 `pytest`）；真机交互、线上网页与 SMTP 邮件发送尚未实测（未验证）。
+
+---
+
 # 1.3.21 / 115（空教室稳定性/西土城路校区命名、教学云会话捕获加固与官网预览/法务双端版本号同步）
 
 - **空教室查询与西土城路校区命名修复（`MobileAcademic.kt` / `MobileAcademicModels.kt` / `AcademicRoomsPage.kt`）**：

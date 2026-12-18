@@ -56,6 +56,7 @@ internal sealed interface LegalBlock {
     data class Eyebrow(val text: String) : LegalBlock
     data class Title(val text: String) : LegalBlock
     data class Meta(val text: String) : LegalBlock
+    data class Highlights(val items: List<Pair<String, String>>) : LegalBlock
     data class Intro(val content: List<InlinePart>) : LegalBlock
     data class SectionTitle(val text: String) : LegalBlock
     data class Paragraph(val content: List<InlinePart>) : LegalBlock
@@ -141,6 +142,14 @@ internal object LegalHtmlParser {
                 "div" -> when {
                     el.hasClass("meta") -> el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.Eyebrow(it)) }
                     el.hasClass("intro") -> blocks.add(LegalBlock.Intro(parseInlineParts(el)))
+                    el.hasClass("highlights") -> {
+                        val items = el.select("> .hl-card").mapNotNull { card ->
+                            val title = card.selectFirst("h3, strong")?.text()?.trim().orEmpty()
+                            val desc = card.selectFirst("p")?.text()?.trim().orEmpty()
+                            if (title.isNotEmpty() && desc.isNotEmpty()) title to desc else null
+                        }
+                        if (items.isNotEmpty()) blocks.add(LegalBlock.Highlights(items))
+                    }
                     else -> el.children().forEach(::parseElement)
                 }
                 "h1" -> el.text().trim().takeIf { it.isNotEmpty() }?.let { blocks.add(LegalBlock.Title(it)) }
@@ -223,10 +232,12 @@ internal object LegalDocumentStore {
     }
 
     private val versionPattern = Regex("""(适用版本：\s*(?:<span[^>]*>)?)\d+(?:\.\d+)*((?:</span>)?)""")
+    private val footerVersionPattern = Regex("""(Campora\s*·\s*Version\s*(?:<span[^>]*>)?)\d+(?:\.\d+)*((?:</span>)?)""")
 
     internal fun normalizeVersion(html: String, appVersion: String = BuildConfig.VERSION_NAME): String {
         val replaced = html.replace("{{VERSION}}", appVersion)
-        return versionPattern.replace(replaced) { m -> "${m.groupValues[1]}$appVersion${m.groupValues[2]}" }
+        val withTop = versionPattern.replace(replaced) { m -> "${m.groupValues[1]}$appVersion${m.groupValues[2]}" }
+        return footerVersionPattern.replace(withTop) { m -> "${m.groupValues[1]}$appVersion${m.groupValues[2]}" }
     }
 
     fun fetchHttpsText(url: String): String {
@@ -380,13 +391,19 @@ private fun buildRichText(
     ) {
         itemsIndexed(blocks, key = { index, _ -> "$asset-$index" }) { index, block ->
             when (block) {
-                is LegalBlock.Eyebrow -> Text(
-                    block.text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = muted,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                is LegalBlock.Eyebrow -> Box(
+                    Modifier.padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(linkColor.copy(alpha = if (dark) .16f else .10f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        block.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = linkColor
+                    )
+                }
                 is LegalBlock.Title -> Text(
                     block.text,
                     fontSize = 28.sp,
@@ -401,6 +418,42 @@ private fun buildRichText(
                     color = muted,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
+                is LegalBlock.Highlights -> BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    val columns = if (maxWidth < 340.dp) 1 else 2
+                    val rows = block.items.chunked(columns)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rows.forEach { rowItems ->
+                            Row(
+                                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { (hlTitle, hlDesc) ->
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .fillMaxHeight()
+                                            .settingsCapsule(panel, cardBorder)
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            hlTitle,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ink
+                                        )
+                                        Text(
+                                            hlDesc,
+                                            fontSize = 12.5.sp,
+                                            lineHeight = 18.sp,
+                                            color = muted
+                                        )
+                                    }
+                                }
+                                if (rowItems.size < columns) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
                 is LegalBlock.Intro -> Box(
                     Modifier.fillMaxWidth()
                         .padding(vertical = 4.dp)

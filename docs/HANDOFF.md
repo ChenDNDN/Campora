@@ -1,3 +1,13 @@
+# Campora 1.3.22 / 116
+
+基于 `cf33b5a`（`main` / `1.3.21`），所有改动按要求保存在本地工作区（`Campora-Android` 与 `Campora-Cloud` 均未提交/未推送）：
+
+- **客户端修改**：新增 `CampusAccountOnboarding.kt`（通用校园轮播打字机欢迎页 + `CampusHaptics.kt` 逐字 `CLOCK_TICK` 轻震动 + 多步骤邮箱/验证码/设密/登录与 QQ 授权弹窗），清理 `CampusAppAccountPage.kt` 旧认证面板并支持无密码账户「设置登录密码」，更新 `CampusAccountDialogs.kt`、`CamporaCloudApi.kt`、`QqAccountRepository.kt` 与单测；`CampusScanner.kt` 对齐「扫一扫」顶栏中线、重构未授权相机 `24.dp` 圆角卡片与底部居中操作栏；`third_party/glasmio` 升级至 `v0.1.7`（`43e47b5`）并重做 `gradle/glasmio-tab-icons.patch`；`LegalWebPage.kt`、`assets/legal/*.html` 与 `LegalWebSyncTest.kt` 完成内容与排版升级；版本递增至 `1.3.22 / 116`。
+- **服务端与官网修改（`Campora-Cloud`）**：`server/main.py` 与 `tests/test_api.py` 新增 `/v1/auth/email/start`、`/verify`、`/complete` 邮箱验证码与免密注册接口（需在 ECS 配置 `CAMPORA_SMTP_*` 环境变量）；`website/privacy.html`、`terms.html`、`licenses.html` 修复 CSP `connect-src https://api.campora.cn` 并重设计 Apple 风格卡片。
+- **本地验证（已通过）**：`python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；`Campora-Cloud` 通过 `python -m py_compile`（本地无 `pytest`）；真机交互、线上部署及 SMTP 实际发信**未验证**。
+
+---
+
 # Campora 1.3.21 / 115
 
 `fix/rooms-ucloud-and-campus-name` 基于 `478976a`（`main` / `1.3.20`）。修复空教室稳定性、教学云会话捕获与「西土城路校区」命名，并同步官网法律页版本号与首页手机预览：

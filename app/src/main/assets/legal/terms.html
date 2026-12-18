@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.campora.cn; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <title>使用条款 — Campora</title>
@@ -19,7 +19,7 @@
   <style>
     :root {
       --bg: #F2F2F7; --surface: #FFFFFF; --surface-subtle: #F7F7FA; --ink: #09090B; --muted: #636368;
-      --line: rgba(0, 0, 0, 0.08); --brand: #0E4F43; --brand-2: #299D7C; --brand-soft: rgba(41, 157, 124, 0.11);
+      --line: rgba(0, 0, 0, 0.07); --brand: #0E4F43; --brand-2: #299D7C; --brand-soft: rgba(41, 157, 124, 0.11);
       --icon-bg: #F6F4EF; --icon-left: #0E4F43; --icon-right: #299D7C;
       --glass: rgba(242, 242, 247, 0.82); --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.04);
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -33,45 +33,55 @@
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.8; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.78; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
     a { color: var(--brand); text-decoration: none; }
     a:hover { text-decoration: underline; }
     code { font-family: var(--font-mono); font-size: 13px; background: var(--surface-subtle); padding: 2px 6px; border-radius: 6px; }
     .nav { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: var(--glass); border-bottom: 1px solid var(--line); }
-    .nav-inner { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .nav-inner { max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
     .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15.5px; color: var(--ink); text-decoration: none !important; }
     .brand svg { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); flex-shrink: 0; }
     .nav-right { display: flex; align-items: center; gap: 14px; }
-    .doc-tabs { display: flex; gap: 14px; font-size: 13.5px; color: var(--muted); font-weight: 500; }
-    .doc-tabs a { color: var(--muted); text-decoration: none !important; }
-    .doc-tabs a.active { color: var(--ink); font-weight: 650; }
+    .doc-tabs { display: flex; gap: 4px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 999px; padding: 3px; font-size: 13px; }
+    .doc-tabs a { color: var(--muted); padding: 4px 12px; border-radius: 999px; font-weight: 500; text-decoration: none !important; transition: all 0.15s ease; }
+    .doc-tabs a:hover { color: var(--ink); }
+    .doc-tabs a.active { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: var(--shadow-sm); }
     .theme-seg { display: inline-flex; align-items: center; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
     .theme-seg button { border: 0; background: transparent; color: var(--muted); font: 500 11.5px/1 var(--font-sans); height: 24px; padding: 0 9px; border-radius: 999px; cursor: pointer; }
     .theme-seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
-    .layout { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; align-items: start; }
-    .toc { position: sticky; top: 76px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
-    .toc-title { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px; }
-    .toc a { display: block; padding: 5px 8px; border-radius: 8px; font-size: 13px; color: var(--muted); text-decoration: none !important; }
+    .layout { max-width: 1080px; margin: 0 auto; padding: 34px 20px 72px; display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 36px; align-items: start; }
+    .toc { position: sticky; top: 78px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; }
+    .toc-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 2px 10px 8px; }
+    .toc a { display: block; padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--muted); text-decoration: none !important; transition: all 0.15s ease; }
     .toc a:hover { background: var(--surface-subtle); color: var(--ink); }
-    main { min-width: 0; max-width: 740px; }
-    .eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 600; }
-    h1 { font-size: clamp(28px, 4vw, 34px); line-height: 1.25; letter-spacing: -0.025em; margin: 12px 0 6px; font-weight: 750; }
-    .meta { color: var(--muted); font-size: 13px; margin: 0; }
-    .intro { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; margin: 22px 0; font-size: 15px; }
-    section { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 24px; scroll-margin-top: 78px; }
-    h2 { font-size: 19px; margin: 0 0 12px; line-height: 1.4; letter-spacing: -0.015em; }
-    p { margin: 10px 0; color: var(--ink); }
-    ul { padding-left: 1.3em; margin: 10px 0; }
-    li { margin: 10px 0; }
-    footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 18px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .toc a.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    main { min-width: 0; max-width: 760px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 650; }
+    h1 { font-size: clamp(30px, 4.5vw, 38px); line-height: 1.2; letter-spacing: -0.028em; margin: 12px 0 8px; font-weight: 750; }
+    .meta { color: var(--muted); font-size: 13.5px; margin: 0 0 20px; }
+    .highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+    .hl-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+    .hl-card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--ink); }
+    .hl-card p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+    .intro { padding: 18px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; margin: 0 0 18px; font-size: 15px; }
+    section { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px; margin-top: 14px; scroll-margin-top: 78px; }
+    h2 { font-size: 18.5px; margin: 0 0 12px; line-height: 1.38; letter-spacing: -0.015em; font-weight: 700; }
+    section p { margin: 10px 0; color: var(--ink); }
+    section p:last-child, section ul:last-child { margin-bottom: 0; }
+    ul { padding-left: 1.25em; margin: 10px 0; }
+    li { margin: 9px 0; }
+    footer { margin-top: 28px; padding: 18px 4px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
     @media (max-width: 820px) {
-      .layout { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px 48px; }
-      .toc { position: static; display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px; border-radius: 14px; }
+      .layout { grid-template-columns: 1fr; gap: 16px; padding: 20px 16px 48px; }
+      .toc { position: sticky; top: 61px; z-index: 10; display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px; border-radius: 16px; scrollbar-width: none; }
+      .toc::-webkit-scrollbar { display: none; }
       .toc-title { display: none; }
       .toc a { white-space: nowrap; flex-shrink: 0; }
+      section { padding: 18px 18px; border-radius: 20px; }
     }
     @media (max-width: 600px) {
       .doc-tabs { display: none; }
+      .highlights { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -113,9 +123,28 @@
     </aside>
 
     <main>
-      <span class="eyebrow">Campora · Android 服务条款</span>
+      <span class="eyebrow">Campora · 服务使用条款</span>
       <h1>使用条款</h1>
-      <p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：{{VERSION}}</p>
+      <p class="meta">更新日期：2026 年 12 月 18 日 · 适用版本：{{VERSION}}</p>
+
+      <div class="highlights">
+        <div class="hl-card">
+          <h3>独立开源辅助工具</h3>
+          <p>非任何高校或腾讯官方客户端，源代码基于 Apache-2.0 协议开放审查。</p>
+        </div>
+        <div class="hl-card">
+          <h3>数据与会话严格隔离</h3>
+          <p>Campora ID、学校统一身份与离线备份相互独立，切换高校即清除旧会话。</p>
+        </div>
+        <div class="hl-card">
+          <h3>禁止绕过风控校验</h3>
+          <p>不提供自动破解验证码或绕过权限服务，校方要求二次验证时由本人完成。</p>
+        </div>
+        <div class="hl-card">
+          <h3>官方教务为准</h3>
+          <p>课表、成绩、考试、空教室与作业状态仅供参考，重要安排以学校系统为准。</p>
+        </div>
+      </div>
 
       <div class="intro">
         欢迎使用 Campora。本应用是一款独立开发的 Android 原生校园辅助工具，并非任何高校或腾讯公司的官方客户端。使用对应功能前，请仔细阅读本使用条款、《隐私政策》以及所在高校或第三方服务的独立规则。
@@ -123,15 +152,15 @@
 
       <section id="s1">
         <h2>一、服务范围与能力边界</h2>
-        <p>Campora 提供多高校切换与校区管理、学校统一身份认证、可选的 Campora ID 云端账户（邮箱与 QQ 登录）、课表与教学云作业同步、本地日程与截止提醒、校园地图与校际班车参考、离线备份导入导出、扫一扫，以及深浅外观、Classic / Liquid Glass 导航样式、日常频道排序与深浅桌面图标等个性化功能。</p>
-        <p>不同高校的能力边界取决于真实接入情况：<strong>北京邮电大学（BUPT）</strong>支持实验性统一身份认证、教学云课程与作业同步、实验性移动教务查询、受控校内免密查看器、校区地图与校际班车参考；<strong>天津科技大学（TUST）</strong>当前主要支持实验性统一身份认证（含按校方要求触发的二次验证）与滨海/河西校区选择，教务及生活服务尚未接入。离线地图、班车时刻及校园地点均为参考资料；旧离线备份内容仅在独立归档模式下查看，不代表实时在线服务。</p>
+        <p>Campora 提供多高校切换与校区管理、学校统一身份认证、可选的 Campora ID 云端账户（邮箱与 QQ 登录）、课表与教学云作业同步、空闲教室按校区/节次/有课时段过滤查询、本地日程与截止提醒、校园地图与校际班车参考、离线备份导入导出、扫一扫，以及深浅外观、Classic / Liquid Glass 导航样式、日常 5 频道排序与深浅桌面图标等个性化功能。</p>
+        <p>不同高校的能力边界取决于真实接入情况：<strong>北京邮电大学（BUPT）</strong>支持实验性统一身份认证、Cookie 优先教学云课程/作业同步与附件下载、实验性移动教务查询（含沙河与西土城路校区空闲教室、下拉学期切成绩与考试）、受控校内免密查看器、校区地图与校际班车参考；<strong>天津科技大学（TUST）</strong>当前主要支持实验性统一身份认证（含按校方要求触发的二次验证）与滨海/河西校区选择，教务及生活服务尚未接入。离线地图、班车时刻及校园地点均为参考资料；旧离线备份内容仅在独立归档模式下查看，不代表实时在线服务。</p>
         <p>Campora ID 登录为完全可选功能。在你主动注册或登录后，Campora 云端服务（<code>api.campora.cn</code>）仅用于管理你的基础账户档案（8 位 Campora ID、邮箱、QQ 绑定、昵称、自定义头像与活跃设备会话）以及提供版本检查与公开系统公告；学校认证凭据与教务数据始终仅在本机处理，本服务不提供教务数据云同步或在线交易功能。</p>
       </section>
 
       <section id="s2">
         <h2>二、账户、学校身份与会话隔离</h2>
-        <p>你仅应使用本人合法持有的账号。Campora ID 云端账户、学校统一身份记录与移动教务会话彼此完全隔离：登录 Campora ID 不代表完成学校认证，本机保存的学校身份记录也不等同于校方在线会话仍有效。若校方认证系统要求图形验证码、短信或动态口令，请按校方页面流程完成。</p>
-        <p>你可随时退出 Campora ID、在「账户与安全」吊销其他设备会话、断开移动教务或切换/取消学校选择。切换或取消学校选择会立即清理原学校的本机认证凭据、教学云缓存与移动教务会话，但不影响独立的 Campora ID 账户；本机退出操作不会自动注销你在系统浏览器或其他客户端中的学校或腾讯会话。</p>
+        <p>你仅应使用本人合法持有的账号。Campora ID 云端账户、学校统一身份记录与移动教务会话彼此完全隔离：登录 Campora ID 不代表完成学校认证，本机保存的学校身份记录也不等同于校方在线会话仍有效。若校方认证系统要求图形验证码、短信或动态口令，请按校方页面流程自行完成。</p>
+        <p>你可随时在「账户与安全」退出 Campora ID、解绑 QQ 或吊销其他设备会话，也可随时断开移动教务或切换/取消学校选择。切换或取消学校选择会立即清理原学校的本机认证凭据、教学云缓存、<code>WebView</code> 会话与移动教务令牌，但不影响独立的 Campora ID 账户；本机退出操作不会自动注销你在系统浏览器或其他客户端中的学校或腾讯会话。</p>
       </section>
 
       <section id="s3">
@@ -184,7 +213,30 @@
         if ((localStorage.getItem(THEME_KEY) || "system") === "system") applyTheme("system");
       });
       applyTheme(localStorage.getItem(THEME_KEY) || "system");
+
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
+      var sections = tocLinks.map(function (a) { return document.querySelector(a.getAttribute("href")); }).filter(Boolean);
+      if ("IntersectionObserver" in window && sections.length) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            tocLinks.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + entry.target.id); });
+          });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        sections.forEach(function (s) { obs.observe(s); });
+      }
     })();
+  </script>
+  <script>
+    fetch("https://api.campora.cn/v1/app/version", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !d.latestVersionName) return;
+        document.querySelectorAll(".legal-app-version").forEach((el) => {
+          el.textContent = d.latestVersionName;
+        });
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>

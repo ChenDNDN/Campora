@@ -137,6 +137,9 @@ class CamporaCloudApiTest {
             private fun unused(): Nothing = error("unused")
             override suspend fun registerWithEmail(email: String, password: String, nickname: String) = unused()
             override suspend fun loginWithEmail(identifier: String, password: String) = unused()
+            override suspend fun startEmailAuth(email: String, preferCode: Boolean) = unused()
+            override suspend fun verifyEmailCode(email: String, code: String) = unused()
+            override suspend fun completeEmailSignup(email: String, signupToken: String, password: String) = unused()
             override suspend fun syncQqLogin(accessToken: String) = unused()
             override suspend fun bindEmail(token: String, email: String, password: String) = unused()
             override suspend fun bindQq(token: String, accessToken: String) = unused()
@@ -207,6 +210,9 @@ class CamporaCloudApiTest {
             private fun unused(): Nothing = error("unused in notices test")
             override suspend fun registerWithEmail(email: String, password: String, nickname: String) = unused()
             override suspend fun loginWithEmail(identifier: String, password: String) = unused()
+            override suspend fun startEmailAuth(email: String, preferCode: Boolean) = unused()
+            override suspend fun verifyEmailCode(email: String, code: String) = unused()
+            override suspend fun completeEmailSignup(email: String, signupToken: String, password: String) = unused()
             override suspend fun syncQqLogin(accessToken: String) = unused()
             override suspend fun bindEmail(token: String, email: String, password: String) = unused()
             override suspend fun bindQq(token: String, accessToken: String) = unused()
@@ -257,5 +263,20 @@ class CamporaCloudApiTest {
         repo.refreshNoticesIfStale(minIntervalMs = 30_000L)
         assertEquals(2, fetchCalls)
         assertEquals(listOf("pin-1", "norm-2"), repo.state.value.visibleNotices.map { it.id })
+    }
+
+    @Test
+    fun evaluatePasswordEnforcesPolicyAndRejectsWeakInputs() {
+        assertFalse(CamporaCloudCodec.evaluatePassword("abc123", "alice@bupt.edu.cn").ok)
+        assertFalse(CamporaCloudCodec.evaluatePassword("abcdefgh", "alice@bupt.edu.cn").ok)
+        assertFalse(CamporaCloudCodec.evaluatePassword("12345678", "alice@bupt.edu.cn").ok)
+        assertFalse(CamporaCloudCodec.evaluatePassword("aaaaaaaa", "alice@bupt.edu.cn").ok)
+        assertFalse(CamporaCloudCodec.evaluatePassword("alice1234", "alice1234@bupt.edu.cn").ok)
+
+        val valid = CamporaCloudCodec.evaluatePassword("bupt2026!", "alice@bupt.edu.cn")
+        assertTrue(valid.ok)
+        assertTrue(valid.validLength)
+        assertTrue(valid.hasTwoCategories)
+        assertTrue(valid.notWeakOrEmail)
     }
 }

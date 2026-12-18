@@ -231,6 +231,140 @@ internal class QqAccountRepository(
             override fun onWarning(code:Int) { /* Warnings do not imply failure or success. */ }
         }
 
+    fun startEmailAuth(
+        email:String,
+        preferCode:Boolean=false,
+        onResult:(EmailAuthStartResult)->Unit
+    ) {
+        if(_state.value.busy || _state.value.cloudBusy || session!=null) return
+        if(!CamporaCloudCodec.isValidEmail(email)) { message("请输入有效的邮箱地址"); return }
+        cancelActiveSessionJobs()
+        val opGen=++sessionGeneration
+        ++qqAuthGeneration
+        _state.value=_state.value.copy(cloudBusy=true,sessionsState=CloudSessionsState.Idle,message="正在检查邮箱状态")
+        cloudSyncJob=scope.launch {
+            val result=cloudClient.startEmailAuth(email,preferCode)
+            if(sessionGeneration!=opGen) return@launch
+            result.onSuccess { start ->
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=if(start.mode==EmailAuthStartMode.PASSWORD) "" else "验证码已发送至 ${start.email}"
+                )
+                onResult(start)
+            }.onFailure { err ->
+                if(err is CancellationException) throw err
+                if(sessionGeneration!=opGen) return@launch
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"请求失败，请检查网络后重试")
+                )
+            }
+        }
+    }
+
+    fun verifyEmailCode(
+        email:String,
+        code:String,
+        onVerifiedLogin:()->Unit={},
+        onRequireSetPassword:(String,String)->Unit
+    ) {
+        if(_state.value.busy || _state.value.cloudBusy || session!=null) return
+        if(code.trim().length < 4) { message("请输入完整验证码"); return }
+        cancelActiveSessionJobs()
+        val opGen=++sessionGeneration
+        ++qqAuthGeneration
+        _state.value=_state.value.copy(cloudBusy=true,sessionsState=CloudSessionsState.Idle,message="正在验证邮箱")
+        cloudSyncJob=scope.launch {
+            val result=cloudClient.verifyEmailCode(email,code)
+            if(sessionGeneration!=opGen) return@launch
+            result.onSuccess { verified ->
+                when(verified) {
+                    is EmailCodeVerifyResult.Authenticated -> {
+                        val next=QqSession.fromCloudAuth(verified.auth)
+                        val saved=persistForGeneration(opGen,next)
+                        if(sessionGeneration!=opGen) return@launch
+                        if(!saved) {
+                            _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
+                            return@launch
+                        }
+                        ++sessionGeneration
+                        session=next
+                        _state.value=_state.value.copy(
+                            profile=next.profile,
+                            cloudSynced=true,
+                            cloudUserId=verified.auth.userId,
+                            cloudBusy=false,
+                            sessionsState=CloudSessionsState.Idle,
+                            message="登录成功"
+                        )
+                        scheduleExpiry()
+                        onVerifiedLogin()
+                    }
+                    is EmailCodeVerifyResult.SetPassword -> {
+                        _state.value=_state.value.copy(cloudBusy=false,message="")
+                        onRequireSetPassword(verified.email,verified.signupToken)
+                    }
+                }
+            }.onFailure { err ->
+                if(err is CancellationException) throw err
+                if(sessionGeneration!=opGen) return@launch
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"验证码校验失败，请重试")
+                )
+            }
+        }
+    }
+
+    fun completeEmailSignup(
+        email:String,
+        signupToken:String,
+        password:String="",
+        onSuccess:()->Unit={}
+    ) {
+        if(_state.value.busy || _state.value.cloudBusy || session!=null) return
+        if(password.isNotEmpty() && !CamporaCloudCodec.evaluatePassword(password,email).ok) {
+            message("密码需 8–64 位，包含字母、数字、符号中至少两种且不可过弱")
+            return
+        }
+        cancelActiveSessionJobs()
+        val opGen=++sessionGeneration
+        ++qqAuthGeneration
+        _state.value=_state.value.copy(cloudBusy=true,sessionsState=CloudSessionsState.Idle,message="正在创建 Campora 账户")
+        cloudSyncJob=scope.launch {
+            val result=cloudClient.completeEmailSignup(email,signupToken,password)
+            if(sessionGeneration!=opGen) return@launch
+            result.onSuccess { auth ->
+                val next=QqSession.fromCloudAuth(auth)
+                val saved=persistForGeneration(opGen,next)
+                if(sessionGeneration!=opGen) return@launch
+                if(!saved) {
+                    _state.value=_state.value.copy(cloudBusy=false,message="本机安全存储写入失败，请重试")
+                    return@launch
+                }
+                ++sessionGeneration
+                session=next
+                _state.value=_state.value.copy(
+                    profile=next.profile,
+                    cloudSynced=true,
+                    cloudUserId=auth.userId,
+                    cloudBusy=false,
+                    sessionsState=CloudSessionsState.Idle,
+                    message="注册成功，已生成专属 Campora ID：${auth.accountUid}"
+                )
+                scheduleExpiry()
+                onSuccess()
+            }.onFailure { err ->
+                if(err is CancellationException) throw err
+                if(sessionGeneration!=opGen) return@launch
+                _state.value=_state.value.copy(
+                    cloudBusy=false,
+                    message=CamporaCloudCodec.friendlyError(err,"注册失败，请检查网络后重试")
+                )
+            }
+        }
+    }
+
     fun registerWithEmail(email:String,password:String,nickname:String="",onSuccess:()->Unit={}) {
         if(_state.value.busy || _state.value.cloudBusy || session!=null) return
         if(!CamporaCloudCodec.isValidEmail(email)) { message("请输入有效的邮箱地址"); return }

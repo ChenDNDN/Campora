@@ -1,10 +1,9 @@
 --- a/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
 +++ b/glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/GlassBottomBar.kt
-@@ -43,5 +43,12 @@
+@@ -45,6 +45,13 @@ import androidx.compose.ui.Modifier
  import androidx.compose.ui.draw.alpha
  import androidx.compose.ui.draw.clip
--import androidx.compose.ui.draw.drawWithContent
-+import androidx.compose.ui.draw.drawWithContent
+ import androidx.compose.ui.draw.drawWithContent
 +import androidx.compose.ui.draw.drawWithCache
 +import androidx.compose.ui.geometry.CornerRadius
 +import androidx.compose.ui.geometry.RoundRect
@@ -14,21 +13,23 @@
 +import androidx.compose.ui.zIndex
  import androidx.compose.ui.geometry.Offset
  import androidx.compose.ui.geometry.Rect
-@@ -122,5 +129,10 @@
- )
-
--internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
-+internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
-+
-+// Campora modification to Glasmio 0.1.6: the host may replace icons in the
+ import androidx.compose.ui.geometry.Size
+@@ -138,6 +145,11 @@ private data class NavigationSurfaceGeometry(
+ 
+ internal val LocalLiquidTabScale = staticCompositionLocalOf { { 1f } }
+ 
++// Campora modification to Glasmio 0.1.7: the host may replace icons in the
 +// indicator source only. The original outline row still owns input and semantics.
 +val LocalNavigationLensIcon =
 +    staticCompositionLocalOf<(@Composable (GlasmioTabItem<*>, Modifier) -> Unit)?> { null }
-
++
  /** Shared compact icon endpoint for the bottom navigation and its adjacent search control. */
-@@ -917,4 +929,32 @@
+ val CompactBottomControlIconSize = 28.dp
+ 
+@@ -1000,6 +1012,34 @@ fun <T> GlasmioNavigationBar(
+             Modifier
          }
-
+ 
 +        val customLens = LocalNavigationLensIcon.current != null
 +        val clipOnly = hasSelection && customLens && !appearance.usesRefraction && !compactMode
 +        // Android 12: complementary clips keep each label single-drawn as the lens moves.
@@ -59,18 +60,20 @@
 +
          // The platter's outermost-layer puff carries both ordinary content and the lens.
          // The lifted source retains its additional per-item 1.16 transform.
-@@ -949,4 +989,5 @@
+         CompositionLocalProvider(
+@@ -1032,6 +1072,7 @@ fun <T> GlasmioNavigationBar(
+                 modifier = Modifier
                      .then(surfaceSizeModifier)
                      .then(commonTransform)
 +                    .clipFallbackTabs(ClipOp.Difference)
                      .then(if (compactMode) Modifier.clearAndSetSemantics {} else Modifier)
-                     .padding(horizontal = 4.dp)
-@@ -1018,7 +1059,14 @@
+                     .padding(horizontal = NavigationBarContentInset)
+                     .navigationContentPadding { NavigationBarContentInset }
+@@ -1105,18 +1146,22 @@ fun <T> GlasmioNavigationBar(
+             }
          }
-
+ 
 -        if (hasSelection && !indicatorSettled && appearance.usesRefraction) {
--            CompositionLocalProvider(
--                LocalLiquidTabScale provides lensSourceTabContentScale,
 +        if (hasSelection && !indicatorSettled && (appearance.usesRefraction || clipOnly)) {
 +            val sourceModifier = if (!clipOnly) {
 +                Modifier.alpha(0f).then(hiddenLayerBackdropModifier).then(hiddenSourceSizeModifier)
@@ -79,11 +82,12 @@
 +                Modifier.zIndex(1f).then(surfaceSizeModifier).then(commonTransform)
 +                    .clipFallbackTabs(ClipOp.Intersect)
 +            }
-+            CompositionLocalProvider(
+             CompositionLocalProvider(
+-                LocalLiquidTabScale provides lensSourceTabContentScale,
 +                LocalLiquidTabScale provides (if (clipOnly) visibleTabContentScale else lensSourceTabContentScale),
                  LocalViewConfiguration provides navigationViewConfiguration,
              ) {
-@@ -1026,8 +1074,5 @@
+                 Row(
                      modifier = Modifier
                          .clearAndSetSemantics {}
 -                        .alpha(0f)
@@ -92,52 +96,70 @@
 -                        .then(commonTransform)
 +                        .then(sourceModifier)
                          .graphicsLayer(pressLayerBlock)
-                         .padding(horizontal = 4.dp)
-@@ -1039,5 +1084,5 @@
+                         .padding(horizontal = NavigationBarContentInset)
+                         .navigationContentPadding { NavigationBarContentInset },
+@@ -1126,7 +1171,7 @@ fun <T> GlasmioNavigationBar(
+                         modifier = Modifier
                              .weight(1f)
                              .fillMaxHeight()
 -                            .then(lensSourceAccentModifier),
 +                            .then(if (customLens) Modifier else lensSourceAccentModifier),
                      ) {
                          FullTabContent(
-@@ -1304,8 +1349,13 @@
- ) {
-     val colors = LocalGlassColors.current
--    SfIcon(
--        symbol = item.symbol,
--        contentDescription = item.contentDescription,
--        tint = if (selected) selectedIconTint ?: colors.accent else colors.content,
+                             items = stableItems,
+@@ -1442,16 +1487,25 @@ private fun <T> NavigationTabContent(
+         labelAlpha != null -> Modifier.navigationTabIconPadding(labelAlpha)
+         else -> Modifier.padding(top = 3.dp)
+     }
 +    val lensIcon = LocalNavigationLensIcon.current
-+    if (selectedContentSource && lensIcon != null) {
-+        val padding = if (labelAlpha != null) Modifier.navigationTabIconPadding(labelAlpha)
-+            else Modifier.padding(top = 3.dp)
-+        lensIcon(item, padding.size(ExpandedNavigationIconSize))
-+    } else SfIcon(
-+        symbol = item.symbol,
-+        contentDescription = item.contentDescription,
-+        tint = if (selected && lensIcon == null) selectedIconTint ?: colors.accent else colors.content,
-         size = ExpandedNavigationIconSize,
-         fontSize = 16.sp,
-@@ -1329,5 +1379,5 @@
-                 if (selected && (selectedColorFilter != null || rasterizeBeforeScale)) {
-                     Modifier.graphicsLayer {
--                        colorFilter = selectedColorFilter?.value
-+                        if (lensIcon == null) colorFilter = selectedColorFilter?.value
-                         if (rasterizeBeforeScale) compositingStrategy = CompositingStrategy.Offscreen
-                     }
-@@ -1339,7 +1389,8 @@
+     GlasmioBadgedBox(
+         badge,
+         // The portrait inset belongs to the icon and its badge so both clear the rail's clip.
+         modifier = if (badge != null) iconFade.then(iconPadding) else Modifier,
+         announceBadge = false,
+     ) {
+-        SfIcon(
++        if (selectedContentSource && lensIcon != null) {
++            lensIcon(
++                item,
++                Modifier
++                    .then(if (badge == null) iconPadding else Modifier)
++                    .size(style.iconSize)
++                    .then(if (badge == null) iconFade else Modifier),
++            )
++        } else SfIcon(
+             symbol = item.symbol,
+             contentDescription = item.contentDescription,
+-            tint = if (selected) selectedIconTint ?: colors.accent else colors.content,
++            tint = if (selected && lensIcon == null) selectedIconTint ?: colors.accent else colors.content,
+             size = style.iconSize,
+             fontSize = if (isHorizontal) TextUnit.Unspecified else 16.sp,
+             weight = if (isHorizontal) null else FontWeight.Medium,
+@@ -1470,7 +1524,7 @@ private fun <T> NavigationTabContent(
+                 .then(
+                     if (selected && (selectedColorFilter != null || rasterizeBeforeScale)) {
+                         Modifier.graphicsLayer {
+-                            colorFilter = selectedColorFilter?.value
++                            if (lensIcon == null) colorFilter = selectedColorFilter?.value
+                             if (rasterizeBeforeScale) compositingStrategy = CompositingStrategy.Offscreen
+                         }
+                     } else {
+@@ -1481,11 +1535,11 @@ private fun <T> NavigationTabContent(
+     }
      Text(
          text = item.label,
 -        color = colors.content,
--        style = NavigationLabelStyle,
--        fontWeight = if (selectedContentSource) FontWeight.SemiBold else FontWeight.Medium,
 +        color = if (selectedContentSource && lensIcon != null) colors.accent else colors.content,
-+        style = NavigationLabelStyle,
-+        fontWeight = if (selectedContentSource && (lensIcon == null || LocalGlassAppearance.current.usesRefraction))
-+            FontWeight.SemiBold else FontWeight.Medium,
+         style = if (isHorizontal) IosTypography.footnote else NavigationLabelStyle,
+         fontWeight = when {
+             isHorizontal -> HorizontalNavigationLabelWeight
+-            selectedContentSource -> FontWeight.SemiBold
++            selectedContentSource && (lensIcon == null || LocalGlassAppearance.current.usesRefraction) -> FontWeight.SemiBold
+             else -> FontWeight.Medium
+         },
          maxLines = 1,
-         overflow = TextOverflow.Ellipsis,
-@@ -1360,5 +1411,6 @@
+@@ -1509,7 +1563,8 @@ private fun <T> NavigationTabContent(
+                         if (labelAlpha != null) {
                              alpha = labelAlpha().coerceIn(0f, 1f)
                          }
 -                        if (selected) {
@@ -145,3 +167,4 @@
 +                        if (selected && lensIcon == null) {
                              selectedColorFilter?.let { colorFilter = it.value }
                          }
+                         if (rasterizeBeforeScale) compositingStrategy = CompositingStrategy.Offscreen
