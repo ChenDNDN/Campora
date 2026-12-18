@@ -15,6 +15,8 @@ app/src/main/res/
 │   │   ├── brand_artwork_dark.xml               # 深色 512×512 原图（引用 @color/brand_* 与 @string/brand_path_*）
 │   │   ├── brand_artwork_light.xml              # 浅色 512×512 原图（引用 @color/brand_* 与 @string/brand_path_*）
 │   │   └── brand_mark_mono.xml                  # 24dp 512×512 纯白标志（引用 @string/brand_path_mark_*）
+│   ├── drawable-nodpi/
+│   │   └── brand_qq_symbol.png                  # QQ 官方企鹅图标（108×128，来自视觉素材 PSD，供 QQ 登录按钮使用）
 │   └── values/
 │       ├── brand_colors.xml                     # 品牌色令牌（brand_bg_* / brand_fg_*）
 │       ├── brand_paths.xml                      # 品牌几何路径唯一真源（brand_path_canvas / left / right）

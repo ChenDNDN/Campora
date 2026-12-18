@@ -1,3 +1,13 @@
+## 1.3.24 / 118
+
+基于 `main`（`1.3.23` / `7620ce7`），分支 `feat/onboarding-consistency-1.3.24`。完成欢迎页与登录/注册流 UI 组件、模糊滚动容器、返回按钮及全站 `PageMotion` 转场的彻底统一与无用代码清理：
+
+- **组件与视觉统一（`brand_qq_symbol.png` / `CampusAccountOnboarding.kt` / `CampusFixedHeader.kt` / `CampusAppAccountPage.kt`）**：导出 `03_qq_symbol.psd` 至 `res/brand/drawable-nodpi/brand_qq_symbol.png` 并在 QQ 蓝栏直接展示（移除旧手绘 QQ 企鹅与无用导入）；全欢迎页与认证流按钮统一至 `54.dp` / `17.sp` 大胶囊（含「跳过」），表单输入框统一至 `54.dp` 胶囊框（`AuthCapsuleField`），密码规则卡片统一至 `27.dp` `settingsCapsule`；左上角返回按钮复用 `CampusHeaderBackDisc` 自绘 `26.dp` 矢量返回箭头；表单页启用与设置页一致的 `spatialBlur` 顶部模糊且 `AuthLegalFooter` 随内容滚动（无固定白边）；欢迎页按返回手势直接退出应用。
+- **转场统一（`CampusAccountOnboarding.kt` / `MainActivity.kt`）**：`AuthStepMotionLayers` 为认证步骤间接入 `PageMotion` 5% 侧滑 + 50/50 淡入淡出弹簧动画，欢迎页相关切换保持原地不动仅淡入淡出，并为 `authOverlayOpen` 补齐侧滑 + 淡入淡出。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机交互与视觉尚未实测（未验证）。
+
+---
+
 ## 1.3.23 / 117
 
 基于 `main`（`1.3.22` / `a3e7c6a`），分支 `feat/onboarding-polish-1.3.23`。完成首屏欢迎页与登录/注册流打磨及账户与安全统一跳转：
