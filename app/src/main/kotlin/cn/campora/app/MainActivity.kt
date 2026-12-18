@@ -272,6 +272,7 @@ class MainActivity : ComponentActivity() {
         if(onboardingSeen==false && qqState.profile!=null) vm.markAccountOnboardingSeen()
     }
     val showOnboarding=onboardingSeen==false && qqState.ready && qqState.profile==null
+    var authOverlayOpen by rememberSaveable { mutableStateOf(false) }
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
     val homeNav=rememberCampusRouteStack("home")
@@ -359,6 +360,13 @@ class MainActivity : ComponentActivity() {
         }
         val managementSection=PersonalManagementNavigation.section(key,school.id)
         if(managementSection!=null) {
+            if((managementSection=="账户与安全" || managementSection=="账户") && qqState.profile==null) {
+                settleDrawer(false)
+                focusManager.clearFocus()
+                keyboard?.hide()
+                authOverlayOpen=true
+                return
+            }
             settleDrawer(false)
             settingsTarget=managementSection
             settingsStack=ArrayList(PersonalManagementNavigation.initialStack(managementSection))
@@ -726,7 +734,9 @@ class MainActivity : ComponentActivity() {
                         { if (vm.prepareExport(archive)) export.launch("Campora-备份-${today()}.json") },::open,::exitSettings,
                         active=settingsOpen && !scannerOpen,initialSection=settingsTarget,
                         sectionStack=settingsStack,onSectionStackChange={settingsStack=ArrayList(it)},motion=motion,
-                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it})
+                        onSchoolRemoved=::returnHomeAfterSchoolRemoval,onHeaderBinding={settingsHeader=it},
+                        onOpenAuthFlow={authOverlayOpen=true},
+                        onAccountLoggedOut={activeTab="my";exitSettings()})
                 }
             }
             if(scannerShowing) {
@@ -767,13 +777,22 @@ class MainActivity : ComponentActivity() {
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
         if(showOnboarding) {
-            BackHandler(enabled=true) { vm.markAccountOnboardingSeen() }
             CampusAccountOnboardingScreen(
                 repo=vm.qqAccount,
                 appIcon=appIcon,
                 open=::open,
+                startAtWelcome=true,
                 onSkip=vm::markAccountOnboardingSeen,
                 onAuthenticated=vm::markAccountOnboardingSeen
+            )
+        } else if(authOverlayOpen) {
+            CampusAccountOnboardingScreen(
+                repo=vm.qqAccount,
+                appIcon=appIcon,
+                open=::open,
+                startAtWelcome=false,
+                onSkip={ authOverlayOpen=false },
+                onAuthenticated={ authOverlayOpen=false }
             )
         }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }

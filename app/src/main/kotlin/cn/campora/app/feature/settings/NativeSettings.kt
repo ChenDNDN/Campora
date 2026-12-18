@@ -76,7 +76,8 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 @Composable internal fun NativeSettings(
     data:JSONObject,mode:String,campus:String,appIcon:AppIconOption,hapticsEnabled:Boolean,vm:CampusViewModel,
     importBackup:()->Unit,exportBackup:()->Unit,open:(String)->Unit,onBack:()->Unit,active:Boolean=true,initialSection:String="",sectionStack:List<String>,onSectionStackChange:(List<String>)->Unit,
-    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit
+    motion:CampusMotionController,onSchoolRemoved:()->Unit,onHeaderBinding:(SettingsHeaderBinding?)->Unit,
+    onOpenAuthFlow:()->Unit={},onAccountLoggedOut:()->Unit={}
 ) {
     // School management is now a separate personal-tab flow, not a child of Settings.
     val schoolFlow=PersonalManagementNavigation.isSchoolPage(initialSection)
@@ -143,6 +144,12 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
         if(waitForIme) pendingStack=value else changeStack(value)
     }
     fun openSection(value:String) {
+        if((value=="账户与安全" || value=="账户") && vm.qqAccount.state.value.profile==null) {
+            focusManager.clearFocus(force=true)
+            keyboard?.hide()
+            onOpenAuthFlow()
+            return
+        }
         if(section!=value) {
             scrollAtTop[value]=true
             requestStack(sectionStack+value)
@@ -416,7 +423,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             if(pageSection.isEmpty()) {
                 items(displayed) { group -> SettingsGroup(group,panel,outline,ink,muted) }
             } else when(pageSection) {
-                "账户与安全","账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")}) }
+                "账户与安全","账户" -> item { CampusAppAccountPage(vm.qqAccount,panel,outline,ink,muted,open,{openSection("隐私政策")},onLoggedOut=onAccountLoggedOut) }
                 "编辑资料" -> item { CampusEditProfilePage(vm.qqAccount,panel,outline,ink,muted) }
                 "统一身份认证" -> item(key="school-auth-form") {
                     // Fixed content spacing: never measure the footer against the IME viewport.
