@@ -1,3 +1,9 @@
+# 1.3.25 scanner
+
+Added `io.github.zxing-cpp:android:3.1.1` ([source and Android wrapper](https://github.com/zxing-cpp/zxing-cpp/tree/v3.1.1/wrappers/android), Apache-2.0). The wrapper declares AndroidX Camera Core and disables barcode writers. Updated the bundled license page. Review the CI runtime inventory and distributed binaries before any separate compliance sign-off.
+
+---
+
 # 1.2.1 license and policy refresh
 
 - Reviewed current app/build.gradle.kts direct runtime dependencies against in-app notices; no dependency change in this release. 1.2.0 Build #113 succeeded and generated Runtime-license-inventory-1.2.0 (artifact 16622442744). The artifact existence was confirmed; full resolved inventory contents and APK resource-level rights were not re-audited in this task.

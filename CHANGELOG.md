@@ -1,3 +1,12 @@
+# 1.3.25 / 119（扫一扫）
+
+- 新增 Micro QR、矩形 rMQR、MicroPDF417 与端正单码图的 MaxiCode 识别。相机和相册均在设备上处理，微信小程序菊花码、抖音圆码等专有码暂不支持。
+- 相机启用连续对焦，复用灰度缓冲，轮换快速与增强识别。同帧多码优先显示靠近中心的结果，保留最多 12 个不同内容。
+- 相册支持透明底图片，减少整图旋转和重复解码。保留原有解码器作为回退。
+- 自动检查见 [Actions](https://github.com/ChenDNDN/Campora-Android/actions/workflows/build-apk.yml)。真机识别率、耗时与覆盖安装未验证。
+
+---
+
 # 1.3.24 / 118（欢迎页与登录流组件、模糊顶栏及页面转场全站对齐）
 
 - **QQ 官方企鹅图标与按钮 / 输入框 / 卡片统一（`brand_qq_symbol.png` / `CampusAccountOnboarding.kt` / `CampusAppAccountPage.kt`）**：

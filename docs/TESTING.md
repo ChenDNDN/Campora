@@ -1,3 +1,11 @@
+## 1.3.25 扫码验收
+
+- JVM 的 ScanCodesTest 覆盖配置与码制映射、带行填充的灰度数据、结果去重与 12 条上限、透明底、低对比度和空白图。ReminderPlanTest 保留 Java 解码往返测试。两者均无法证明 JNI 已加载。
+- iQOO 13 真机待测。对照 1.3.24 与 1.3.25，固定亮度、距离和光源，每组重复 20 次。用同一批已知内容的 QR、Micro QR、rMQR、Data Matrix、Aztec、PDF417、MicroPDF417、EAN-13 和 Code 128 测相机与相册。记录 3 秒内正确率、误识别数、预览首帧至正确结果的中位耗时与 P95，另记录冷启动耗时。用 Micro QR 或 rMQR 验证原生路径。
+- 补测透明 PNG、反色、低光、长截图、小码、旋转、图中多码及无条码纹理。检查中心优先、切换结果、返回重入、连续对焦和反复选图内存。微信菊花码及抖音圆码不应当作可解析的通用二维码。
+
+---
+
 ## 1.3.6 验收
 
 - 自动化校验：新增 `AcademicExamsTest` 覆盖常见教务考试日期解析、今天/待考/待公布/已结束排序与筛选逻辑；全量单元测试、`python -m py_compile server/main.py`、阻塞式 `lintDebug`、许可证扫描、SFCompose 资产校验、Release APK `aapt2`（42 文件、0 明文资源名、0 UI `drawable/`）与固定 V2+V3 签名校验通过。

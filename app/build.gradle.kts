@@ -9,8 +9,8 @@ android {
         applicationId = "cn.campora.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 118
-        versionName = "1.3.24"
+        versionCode = 119
+        versionName = "1.3.25"
         val apiBaseUrl=System.getenv("CAMPORA_API_BASE_URL").orEmpty().trim().trimEnd('/').ifBlank { "https://api.campora.cn" }
         require(apiBaseUrl.startsWith("https://") && apiBaseUrl.length in 10..256) { "Invalid CAMPORA_API_BASE_URL" }
         buildConfigField("String", "CAMPORA_API_BASE_URL", "\"$apiBaseUrl\"")
@@ -102,6 +102,7 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.2.0")
     // Official Tencent SDK 3.5.20; fetch via scripts/prepare_qq_sdk.py before building.
     implementation(files("libs/qq-open-sdk-3.5.20.jar"))
+    implementation("io.github.zxing-cpp:android:3.1.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

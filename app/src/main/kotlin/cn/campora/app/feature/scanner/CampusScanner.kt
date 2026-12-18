@@ -2,10 +2,7 @@ package cn.campora.app.feature.scanner
 
 import android.Manifest
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
-import android.graphics.Matrix
-import android.os.Build
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -65,7 +62,8 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.BarcodeView
 import com.google.zxing.ResultPoint
-import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.ResultMetadataType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,40 +132,52 @@ private fun Context.appPermissionSettings() {
 
 /** Bounded local image decoding: no uploads, no broad storage permission. */
 internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
-    val resolver=context.contentResolver
-    val maxSide=2560
-    val bitmap=if(Build.VERSION.SDK_INT>=28) {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { decoder,info,_ ->
-            decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
-            val ratio=minOf(1f,maxSide.toFloat()/maxOf(info.size.width,info.size.height))
-            decoder.setTargetSize((info.size.width*ratio).toInt().coerceAtLeast(1),
-                (info.size.height*ratio).toInt().coerceAtLeast(1))
-        }
-    } else {
-        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
-        val sample=generateSequence(1){it*2}.first { maxOf(bounds.outWidth,bounds.outHeight)/it<=maxSide }
-        resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {
-                inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888
-            })
-        } ?: return null
+    val image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val ratio = minOf(1f, 2560f / maxOf(info.size.width, info.size.height))
+        decoder.setTargetSize((info.size.width * ratio).toInt().coerceAtLeast(1),
+            (info.size.height * ratio).toInt().coerceAtLeast(1))
     }
     try {
-        for(turn in 0..3) {
-            val rotated=if(turn==0) bitmap else Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
-                Matrix().apply { postRotate(turn*90f) },true)
-            try {
-                val pixels=IntArray(rotated.width*rotated.height)
-                rotated.getPixels(pixels,0,rotated.width,0,0,rotated.width,rotated.height)
-                val source=RGBLuminanceSource(rotated.width,rotated.height,pixels)
-                val found=ScanCodes.photo(source)
-                if(found.isNotEmpty()) return found
-            } finally { if(rotated!==bitmap) rotated.recycle() }
+        val reader = NativeScanReader.create()
+        if (image.config == Bitmap.Config.ARGB_8888 && !image.hasAlpha()) {
+            reader?.scanImage { read(image, detailed = true) }?.let { return it }
         }
-        return null
-    } finally { bitmap.recycle() }
+        val width = image.width
+        val height = image.height
+        val pixels = IntArray(width)
+        val luma = ByteArray(width * height)
+        for (row in 0 until height) {
+            image.getPixels(pixels, 0, width, 0, row, width, 1)
+            for (x in 0 until width) luma[row * width + x] = ScanCodes.onWhite(pixels[x])
+        }
+        val source = PlanarYUVLuminanceSource(luma, width, height, 0, 0, width, height, false)
+        val enhanced = ScanCodes.enhance(source)
+        if (image.hasAlpha() || image.config != Bitmap.Config.ARGB_8888 || enhanced !== source) {
+            reader?.scanImage { read(enhanced, detailed = true) }?.let { return it }
+        }
+        val found = ScanCodes.photo(enhanced)
+        if (found.isNotEmpty()) return found
+        // One perpendicular pass also covers vertical bars. No rotated ARGB bitmap.
+        val rotated = ByteArray(luma.size)
+        for (y in 0 until height) for (x in 0 until width) {
+            rotated[x * height + height - 1 - y] = luma[y * width + x]
+        }
+        return ScanCodes.photo(PlanarYUVLuminanceSource(rotated, height, width, 0, 0, height, width, false))
+            .ifEmpty { null }
+    } finally {
+        image.recycle()
+    }
 }
+
+private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List<com.google.zxing.Result>): List<String>? =
+    try {
+        block().map { it.text }.ifEmpty { null }
+    } catch (_: RuntimeException) {
+        null
+    } catch (_: LinkageError) {
+        null
+    }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusScanner(active:Boolean,onBack:()->Unit,onOpen:(String)->Unit,onHeaderCameraVisible:(Boolean)->Unit) {
@@ -230,10 +240,10 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
         color=if(cameraVisible) Color.Black else MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             if(cameraVisible) {
-                val decoder=remember(context) { ScanCodes.Camera() }
                 val view=remember(context) { BarcodeView(context).apply {
                     setUseTextureView(true)
-                    decoderFactory=com.journeyapps.barcodescanner.DecoderFactory { decoder }
+                    cameraSettings.setContinuousFocusEnabled(true)
+                    decoderFactory=com.journeyapps.barcodescanner.DecoderFactory { ScanCodes.Camera() }
                 } }
                 var resumed by remember(view) { mutableStateOf(false) }
                 var previewReady by remember(view) { mutableStateOf(false) }
@@ -244,10 +254,11 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
                         if(event==Lifecycle.Event.ON_RESUME && active) {
                             previewReady=false;revealFinished=false;earlyResult=null
                             // Warm up the decoding worker while the camera is still covered.
-                            view.decodeContinuous(object:BarcodeCallback {
+                            view.decodeSingle(object:BarcodeCallback {
                                 override fun barcodeResult(value:BarcodeResult) {
                                     if(activeNow && earlyResult==null) {
-                                        choices=(listOf(value.text)+decoder.latest).distinct()
+                                        val batch = value.result.resultMetadata?.get(ResultMetadataType.OTHER) as? ScanCodes.Batch
+                                        choices = batch?.texts ?: listOf(value.text)
                                         earlyResult=value.text
                                     }
                                 }
