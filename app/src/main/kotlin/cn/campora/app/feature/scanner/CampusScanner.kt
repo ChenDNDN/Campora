@@ -48,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -341,48 +344,185 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
                     OutlinedButton(onClick={picker.launch("image/*")},interactionSource=rememberCampusPressSource()) { Text("选择图片") }
                 }
             } else {
-                Column(Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    if(processing) { CircularProgressIndicator();Text("正在本地识别图片") }
-                    else {
-                        Text(if(hasCamera) "允许相机权限，或直接选择图片识别" else "当前设备没有可用相机，可选择图片识别")
-                        if(hasCamera) Button(onClick={launcher.launch(Manifest.permission.CAMERA)},interactionSource=rememberCampusPressSource()) { Text("允许相机") }
-                        if(hasCamera) OutlinedButton(onClick={context.appPermissionSettings()},interactionSource=rememberCampusPressSource()) { Text("系统权限设置") }
+                val dark = LocalCampusDark.current
+                val cardBg = CampusPalette.card(dark)
+                val border = CampusPalette.cardBorder(dark)
+                val ink = CampusPalette.ink(dark)
+                val muted = CampusPalette.muted(dark)
+                val controlBg = CampusPalette.control(dark)
+                val accent = CampusPalette.accent(dark)
+                val onAccent = CampusPalette.onAccent(dark)
+                Column(
+                    Modifier.align(Alignment.Center)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 360.dp)
+                        .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 24.dp) else Modifier)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(cardBg)
+                        .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(24.dp)) else Modifier)
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (processing) {
+                        CircularProgressIndicator(Modifier.size(28.dp), color = accent, strokeWidth = 2.5.dp)
+                        Text("正在本地识别图片", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ink)
+                        Text("图片仅在设备本地解码，不会上传", fontSize = 13.sp, color = muted, textAlign = TextAlign.Center)
+                    } else {
+                        Box(
+                            Modifier.size(56.dp)
+                                .clip(CircleShape)
+                                .background(controlBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                ScannerGlyphs.frame,
+                                contentDescription = null,
+                                tint = ink,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Text(
+                            if (hasCamera) "需要相机权限" else "无可用相机",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ink,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (hasCamera) "开启相机以扫描校园二维码或条形码，也可以直接从下方相册选图识别。"
+                            else "当前设备没有可用相机，你可以直接从下方相册选择图片进行本地识别。",
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
+                            color = muted,
+                            textAlign = TextAlign.Center
+                        )
+                        if (hasCamera) {
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(accent)
+                                    .campusClickable(role = Role.Button) { launcher.launch(Manifest.permission.CAMERA) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("允许相机", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = onAccent)
+                            }
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(controlBg)
+                                    .campusClickable(role = Role.Button) { context.appPermissionSettings() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("系统权限设置", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink)
+                            }
+                        }
                     }
                 }
             }
-            val controls=if(cameraVisible) Color(0xFF303030) else MaterialTheme.colorScheme.surfaceVariant
-            val ink=if(cameraVisible) Color.White else MaterialTheme.colorScheme.onSurface
-            Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Spacer(Modifier.width(CampusHeaderButtonSize))
-                Spacer(Modifier.weight(1f))
-                Text("扫一扫",color=ink,style=MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.weight(1f));Spacer(Modifier.width(CampusHeaderButtonSize))
+            val dark = LocalCampusDark.current
+            val controls = if (cameraVisible) Color(0xFF303030) else CampusPalette.card(dark)
+            val border = if (cameraVisible) Color.Transparent else CampusPalette.cardBorder(dark)
+            val ink = if (cameraVisible) Color.White else CampusPalette.ink(dark)
+            Box(
+                Modifier.align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .height(CampusHeaderButtonSize),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "扫一扫",
+                    color = ink,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
             }
-            if(result==null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp),
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                error?.let { Text(it,color=if(cameraVisible) Color.White else MaterialTheme.colorScheme.error,
-                    modifier=Modifier.background(controls,RoundedCornerShape(12.dp)).padding(10.dp)) }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Surface(shape=CircleShape,color=controls,
-                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
-                        IconButton(enabled=active && !processing,onClick={picker.launch("image/*")},
-                            modifier=Modifier.fillMaxSize(),interactionSource=rememberCampusPressSource()) {
-                            Icon(ScannerGlyphs.image,"选择图片",tint=ink,modifier=Modifier.size(26.dp))
+            if (result == null) Column(
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                error?.let {
+                    Text(
+                        it,
+                        color = if (cameraVisible) Color.White else MaterialTheme.colorScheme.error,
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(controls)
+                            .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(14.dp)) else Modifier)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+                if (cameraVisible) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = controls,
+                            modifier = Modifier.size(54.dp).campusShadow(CampusElevation.Floating, 27.dp)
+                        ) {
+                            IconButton(
+                                enabled = active && !processing,
+                                onClick = { picker.launch("image/*") },
+                                modifier = Modifier.fillMaxSize(),
+                                interactionSource = rememberCampusPressSource()
+                            ) {
+                                Icon(ScannerGlyphs.image, "选择图片", tint = ink, modifier = Modifier.size(25.dp))
+                            }
+                        }
+                        if (hasFlash) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (torch) Color.White else controls,
+                                modifier = Modifier.size(54.dp).campusShadow(CampusElevation.Floating, 27.dp)
+                            ) {
+                                IconButton(
+                                    enabled = active,
+                                    onClick = { torch = !torch },
+                                    modifier = Modifier.fillMaxSize(),
+                                    interactionSource = rememberCampusPressSource()
+                                ) {
+                                    Icon(
+                                        if (torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
+                                        if (torch) "关闭手电筒" else "打开手电筒",
+                                        tint = if (torch) Color.Black else ink,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
+                            }
                         }
                     }
-                    if(cameraVisible && hasFlash) Surface(shape=CircleShape,
-                        color=if(torch) Color.White else controls,
-                        modifier=Modifier.size(52.dp).campusShadow(CampusElevation.Floating,26.dp)) {
-                        IconButton(enabled=active,onClick={torch=!torch},modifier=Modifier.fillMaxSize(),
-                            interactionSource=rememberCampusPressSource()) {
-                            Icon(if(torch) ScannerGlyphs.torchOn else ScannerGlyphs.torchOff,
-                                if(torch) "关闭手电筒" else "打开手电筒",
-                                tint=if(torch) Color.Black else ink,modifier=Modifier.size(26.dp))
-                        }
+                } else {
+                    Row(
+                        Modifier.height(48.dp)
+                            .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 24.dp) else Modifier)
+                            .clip(RoundedCornerShape(50))
+                            .background(controls)
+                            .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(50)) else Modifier)
+                            .campusClickable(enabled = active && !processing, role = Role.Button) {
+                                picker.launch("image/*")
+                            }
+                            .padding(horizontal = 22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(ScannerGlyphs.image, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                        Text("从相册选图", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink)
                     }
                 }
             }
@@ -391,6 +531,7 @@ internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
 }
 
 internal object ScannerGlyphs {
+    val frame: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_frame)
     val image: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_image)
     val torchOff: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_off)
     val torchOn: ImageVector @Composable get() = UiGlyphLoader.get(R.xml.ui_ic_scan_torch_on)

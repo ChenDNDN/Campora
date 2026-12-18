@@ -1,3 +1,17 @@
+## 1.3.22 / 116
+
+基于 main `cf33b5a`（本地工作区，按要求暂未提交/推送）。完成全新首屏欢迎与多步骤邮箱 / QQ 认证流程、三份法务页面内容对齐与 Apple 风格重设计及 `Glasmio v0.1.7` 升级：
+
+- **首屏欢迎与多步骤邮箱 / QQ 认证（`CampusAccountOnboarding.kt` / `CampusAppAccountPage.kt` / `CampusAccountDialogs.kt` / `CamporaCloudApi.kt` / `QqAccountRepository.kt` / `CampusHaptics.kt`）**：重构首屏欢迎页（通用校园轮播打字机动态头部 + 逐字 `CLOCK_TICK` 轻震动 + QQ / 邮箱 / 跳过 3 按钮面板）及「邮箱 → 验证码 → 设置密码 / 密码登录」多步骤流程，统一顶部左上角 `48dp` 返回槽位、QQ 隐私授权弹窗、「此时退出不会保存进度」与「稍后设置密码」确认，并在「账户与安全」复用同一套认证面板及支持无密码账户补设密码。
+- **扫一扫界面（`CampusScanner.kt`）**：标题与左侧 `48dp` 返回按钮中线对齐（`17.sp` SemiBold），未授权相机与解码中状态改为 `24.dp` 圆角卡片 + 胶囊按钮，底部选图与手电筒抬高至 `28.dp` 并居中排列。
+- **后端邮箱验证码（`Campora-Cloud/server/main.py`，本地未推送）**：新增 `/v1/auth/email/start`、`/verify`、`/complete` 与 `CAMPORA_SMTP_*` 发信支持（ECS 实发邮件**未验证**）。
+- **客户端（`LegalWebPage.kt` / `assets/legal/*.html` / `LegalWebSyncTest.kt`）**：扩展 `LegalHtmlParser` 支持 `LegalBlock.Highlights` 2×2 摘要卡片、`normalizeVersion()` 同步替换页脚版本号；三份离线法务页内容同步最新 `1.3.22` 真实实现与 R8 说明。
+- **官网（`Campora-Cloud/website/*.html`，本地未推送）**：修复 CSP 放行 `connect-src https://api.campora.cn`，顶部与底部版本同步刷新，正文采用 Apple 隐私中心极简卡片布局与目录 Scroll-Spy。
+- **Liquid Glass 子模块升级（`Glasmio v0.1.7`）**：`third_party/glasmio` 切换至 `v0.1.7`（`43e47b5`），基于新版 `GlassBottomBar.kt` 重做 `gradle/glasmio-tab-icons.patch` 保留 `LocalNavigationLensIcon` 双态图标与回退裁剪，本地编译与单测通过，真机视觉与帧率表现待验收（未验证）。
+- **自动化验证**：本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（45 files / 172 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug`（exit 0）与 `:app:assembleDebug`；真机、线上页面与 SMTP 实发邮件尚未实测（未验证）。
+
+---
+
 ## 1.3.21 / 115
 
 基于 main `478976a`（`fix/rooms-ucloud-and-campus-name`）。修复北邮沙河/西土城路空教室获取异常与校区命名、加固教学云 Cookie/localStorage 会话捕获，并同步更新官网法务页双端版本号与首页 1:1 手机预览框：

@@ -26,6 +26,10 @@ class LegalWebSyncTest {
             <span class="eyebrow">Campora · Android 法务声明</span>
             <h1>隐私政策</h1>
             <p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：1.3.13</p>
+            <div class="highlights">
+              <div class="hl-card"><h3>零广告追踪</h3><p>不接入任何第三方广告归因。</p></div>
+              <div class="hl-card"><h3>本机加密</h3><p>Android Keystore 硬件密钥库。</p></div>
+            </div>
             <div class="intro">使用 <code>api.campora.cn</code> 服务，详情见 <strong>隐私条款</strong>。</div>
             <section id="s1">
               <h2>一、本机处理的信息</h2>
@@ -53,6 +57,7 @@ class LegalWebSyncTest {
         assertTrue(blocks.any { it == LegalBlock.Eyebrow("Campora · Android 法务声明") })
         assertTrue(blocks.any { it == LegalBlock.Title("隐私政策") })
         assertTrue(blocks.any { it == LegalBlock.Meta("更新日期：2026 年 12 月 17 日 · 适用版本：1.3.13") })
+        assertTrue(blocks.any { it == LegalBlock.Highlights(listOf("零广告追踪" to "不接入任何第三方广告归因。", "本机加密" to "Android Keystore 硬件密钥库。")) })
         assertTrue(blocks.any { it is LegalBlock.Details && it.summary == "Apache License, Version 2.0" })
 
         val intro = blocks.filterIsInstance<LegalBlock.Intro>().single()
@@ -118,13 +123,15 @@ class LegalWebSyncTest {
 
     @Test
     fun normalizeVersionUpdatesHardcodedAndSpanVersions() {
-        val rawSpan = """<p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：<span id="legal-app-version">1.3.13</span></p>"""
-        val outSpan = LegalDocumentStore.normalizeVersion(rawSpan, "1.3.16")
-        assertTrue(outSpan.contains(">1.3.16</span>"))
+        val rawSpan = """<p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：<span class="legal-app-version" id="legal-app-version">1.3.13</span></p><footer><span>Campora · Version <span class="legal-app-version">1.3.13</span></span></footer>"""
+        val outSpan = LegalDocumentStore.normalizeVersion(rawSpan, "1.3.22")
+        assertTrue(outSpan.contains(">1.3.22</span></p>"))
+        assertTrue(outSpan.contains("Version <span class=\"legal-app-version\">1.3.22</span>"))
 
-        val rawPlain = """<p class="meta">适用版本：1.3.12 · 占位 {{VERSION}}</p>"""
-        val outPlain = LegalDocumentStore.normalizeVersion(rawPlain, "1.3.16")
-        assertTrue(outPlain.contains("适用版本：1.3.16"))
-        assertTrue(outPlain.contains("占位 1.3.16"))
+        val rawPlain = """<p class="meta">适用版本：1.3.12 · 占位 {{VERSION}}</p><footer><span>Campora · Version 1.3.13</span></footer>"""
+        val outPlain = LegalDocumentStore.normalizeVersion(rawPlain, "1.3.22")
+        assertTrue(outPlain.contains("适用版本：1.3.22"))
+        assertTrue(outPlain.contains("占位 1.3.22"))
+        assertTrue(outPlain.contains("Campora · Version 1.3.22"))
     }
 }

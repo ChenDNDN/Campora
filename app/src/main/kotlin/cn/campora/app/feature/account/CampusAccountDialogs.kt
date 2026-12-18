@@ -84,6 +84,8 @@ internal val CampusDanger = Color(0xFFDF3232)
     ink: Color,
     muted: Color,
     busy: Boolean,
+    hasCurrentPassword: Boolean = true,
+    emailHint: String = "",
     onDismiss: () -> Unit,
     onConfirm: (String, String) -> Unit
 ) {
@@ -95,12 +97,20 @@ internal val CampusDanger = Color(0xFFDF3232)
     var error by remember { mutableStateOf("") }
 
     fun submit() {
-        if (currentPw.isEmpty()) { error = "请输入当前密码"; return }
-        if (newPw.length !in 8..128) { error = "新密码长度需为 8 至 128 位"; return }
-        if (newPw == currentPw) { error = "新密码不能与当前密码相同"; return }
+        if (hasCurrentPassword && currentPw.isEmpty()) { error = "请输入当前密码"; return }
+        val policy = CamporaCloudCodec.evaluatePassword(newPw, emailHint)
+        if (!policy.ok) {
+            error = when {
+                !policy.validLength -> "新密码长度需为 8 至 64 位"
+                !policy.hasTwoCategories -> "新密码需包含字母、数字、符号中的至少两类"
+                else -> "新密码过于简单或与邮箱相同"
+            }
+            return
+        }
+        if (hasCurrentPassword && newPw == currentPw) { error = "新密码不能与当前密码相同"; return }
         if (newPw != confirmPw) { error = "两次输入的新密码不一致"; return }
         error = ""
-        onConfirm(currentPw, newPw)
+        onConfirm(if (hasCurrentPassword) currentPw else "", newPw)
     }
 
     Dialog(
@@ -121,10 +131,17 @@ internal val CampusDanger = Color(0xFFDF3232)
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("修改登录密码", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
-            Text("修改密码后将自动退出其他设备上的登录会话。", fontSize = 13.sp, lineHeight = 19.sp, color = muted)
-            AccountInputField(currentPw, { currentPw = it; error = "" }, "当前密码", "请输入当前密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
-            AccountInputField(newPw, { newPw = it; error = "" }, "新密码（至少 8 位）", "请输入新密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
+            Text(if (hasCurrentPassword) "修改登录密码" else "设置登录密码", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(
+                if (hasCurrentPassword) "修改密码后将自动退出其他设备上的登录会话。" else "设置密码后可使用邮箱 + 密码直接登录，并将在设置后同步刷新其他设备会话。",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = muted
+            )
+            if (hasCurrentPassword) {
+                AccountInputField(currentPw, { currentPw = it; error = "" }, "当前密码", "请输入当前密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
+            }
+            AccountInputField(newPw, { newPw = it; error = "" }, "新密码（8–64 位，含两类字符）", "请输入新密码", !busy, true, KeyboardType.Password, ImeAction.Next, fill, outline, ink, muted) {}
             AccountInputField(confirmPw, { confirmPw = it; error = "" }, "确认新密码", "请再次输入新密码", !busy, true, KeyboardType.Password, ImeAction.Done, fill, outline, ink, muted) { submit() }
             if (error.isNotBlank()) Text(error, fontSize = 13.sp, color = CampusDanger)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -141,7 +158,7 @@ internal val CampusDanger = Color(0xFFDF3232)
                     contentAlignment = Alignment.Center
                 ) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = CampusPalette.onAccent(dark), strokeWidth = 2.dp)
-                    else Text("确认修改", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
+                    else Text(if (hasCurrentPassword) "确认修改" else "确认设置", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = CampusPalette.onAccent(dark))
                 }
             }
         }

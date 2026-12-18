@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.campora.cn; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
   <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <title>隐私政策 — Campora</title>
@@ -19,7 +19,7 @@
   <style>
     :root {
       --bg: #F2F2F7; --surface: #FFFFFF; --surface-subtle: #F7F7FA; --ink: #09090B; --muted: #636368;
-      --line: rgba(0, 0, 0, 0.08); --brand: #0E4F43; --brand-2: #299D7C; --brand-soft: rgba(41, 157, 124, 0.11);
+      --line: rgba(0, 0, 0, 0.07); --brand: #0E4F43; --brand-2: #299D7C; --brand-soft: rgba(41, 157, 124, 0.11);
       --icon-bg: #F6F4EF; --icon-left: #0E4F43; --icon-right: #299D7C;
       --glass: rgba(242, 242, 247, 0.82); --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.04);
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -33,45 +33,55 @@
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.8; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.78; -webkit-font-smoothing: antialiased; overflow-wrap: anywhere; }
     a { color: var(--brand); text-decoration: none; }
     a:hover { text-decoration: underline; }
     code { font-family: var(--font-mono); font-size: 13px; background: var(--surface-subtle); padding: 2px 6px; border-radius: 6px; }
     .nav { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: var(--glass); border-bottom: 1px solid var(--line); }
-    .nav-inner { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .nav-inner { max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
     .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15.5px; color: var(--ink); text-decoration: none !important; }
     .brand svg { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); flex-shrink: 0; }
     .nav-right { display: flex; align-items: center; gap: 14px; }
-    .doc-tabs { display: flex; gap: 14px; font-size: 13.5px; color: var(--muted); font-weight: 500; }
-    .doc-tabs a { color: var(--muted); text-decoration: none !important; }
-    .doc-tabs a.active { color: var(--ink); font-weight: 650; }
+    .doc-tabs { display: flex; gap: 4px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 999px; padding: 3px; font-size: 13px; }
+    .doc-tabs a { color: var(--muted); padding: 4px 12px; border-radius: 999px; font-weight: 500; text-decoration: none !important; transition: all 0.15s ease; }
+    .doc-tabs a:hover { color: var(--ink); }
+    .doc-tabs a.active { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: var(--shadow-sm); }
     .theme-seg { display: inline-flex; align-items: center; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
     .theme-seg button { border: 0; background: transparent; color: var(--muted); font: 500 11.5px/1 var(--font-sans); height: 24px; padding: 0 9px; border-radius: 999px; cursor: pointer; }
     .theme-seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
-    .layout { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; align-items: start; }
-    .toc { position: sticky; top: 76px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
-    .toc-title { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px; }
-    .toc a { display: block; padding: 5px 8px; border-radius: 8px; font-size: 13px; color: var(--muted); text-decoration: none !important; }
+    .layout { max-width: 1080px; margin: 0 auto; padding: 34px 20px 72px; display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 36px; align-items: start; }
+    .toc { position: sticky; top: 78px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; }
+    .toc-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 2px 10px 8px; }
+    .toc a { display: block; padding: 6px 10px; border-radius: 10px; font-size: 13px; color: var(--muted); text-decoration: none !important; transition: all 0.15s ease; }
     .toc a:hover { background: var(--surface-subtle); color: var(--ink); }
-    main { min-width: 0; max-width: 740px; }
-    .eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 600; }
-    h1 { font-size: clamp(28px, 4vw, 34px); line-height: 1.25; letter-spacing: -0.025em; margin: 12px 0 6px; font-weight: 750; }
-    .meta { color: var(--muted); font-size: 13px; margin: 0; }
-    .intro { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; margin: 22px 0; font-size: 15px; }
-    section { border-top: 1px solid var(--line); padding-top: 22px; margin-top: 24px; scroll-margin-top: 78px; }
-    h2 { font-size: 19px; margin: 0 0 12px; line-height: 1.4; letter-spacing: -0.015em; }
-    p { margin: 10px 0; color: var(--ink); }
-    ul { padding-left: 1.3em; margin: 10px 0; }
-    li { margin: 10px 0; }
-    footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 18px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .toc a.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+    main { min-width: 0; max-width: 760px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 650; }
+    h1 { font-size: clamp(30px, 4.5vw, 38px); line-height: 1.2; letter-spacing: -0.028em; margin: 12px 0 8px; font-weight: 750; }
+    .meta { color: var(--muted); font-size: 13.5px; margin: 0 0 20px; }
+    .highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+    .hl-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+    .hl-card h3 { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--ink); }
+    .hl-card p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+    .intro { padding: 18px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; margin: 0 0 18px; font-size: 15px; }
+    section { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px; margin-top: 14px; scroll-margin-top: 78px; }
+    h2 { font-size: 18.5px; margin: 0 0 12px; line-height: 1.38; letter-spacing: -0.015em; font-weight: 700; }
+    section p { margin: 10px 0; color: var(--ink); }
+    section p:last-child, section ul:last-child { margin-bottom: 0; }
+    ul { padding-left: 1.25em; margin: 10px 0; }
+    li { margin: 9px 0; }
+    footer { margin-top: 28px; padding: 18px 4px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
     @media (max-width: 820px) {
-      .layout { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px 48px; }
-      .toc { position: static; display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px; border-radius: 14px; }
+      .layout { grid-template-columns: 1fr; gap: 16px; padding: 20px 16px 48px; }
+      .toc { position: sticky; top: 61px; z-index: 10; display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px; border-radius: 16px; scrollbar-width: none; }
+      .toc::-webkit-scrollbar { display: none; }
       .toc-title { display: none; }
       .toc a { white-space: nowrap; flex-shrink: 0; }
+      section { padding: 18px 18px; border-radius: 20px; }
     }
     @media (max-width: 600px) {
       .doc-tabs { display: none; }
+      .highlights { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -113,54 +123,75 @@
     </aside>
 
     <main>
-      <span class="eyebrow">Campora · Android 法务声明</span>
+      <span class="eyebrow">Campora · 隐私保护说明</span>
       <h1>隐私政策</h1>
-      <p class="meta">更新日期：2026 年 12 月 17 日 · 适用版本：{{VERSION}}</p>
+      <p class="meta">更新日期：2026 年 12 月 18 日 · 适用版本：{{VERSION}}</p>
+
+      <div class="highlights">
+        <div class="hl-card">
+          <h3>零广告与行为追踪</h3>
+          <p>不接入任何第三方广告归因或统计 SDK，不画像、不出售个人数据。</p>
+        </div>
+        <div class="hl-card">
+          <h3>本机 Keystore 加密</h3>
+          <p>学校身份、CAS Cookie、教学云会话与密码仅在本机硬件级密钥库加密保管。</p>
+        </div>
+        <div class="hl-card">
+          <h3>直连高校官方接口</h3>
+          <p>课表、成绩、考试、空教室与教学云作业直连校方服务，绝不中转开发者服务器。</p>
+        </div>
+        <div class="hl-card">
+          <h3>随时一键彻底清除</h3>
+          <p>退出学校认证、切换高校或注销账户时，立即同步销毁本地加密凭据与 WebView 状态。</p>
+        </div>
+      </div>
 
       <div class="intro">
-        Campora 坚持<strong>最小化数据收集</strong>与<strong>本地优先</strong>原则。你的学校统一身份、教学云课程作业与移动教务会话均由本机独立加密管理，绝不上传至 Campora 开发者服务器；仅在你主动注册/登录 <strong>Campora ID</strong>（邮箱或 QQ 登录）及编辑云端资料时，应用会向 Campora 云端服务（<code>api.campora.cn</code>）同步最小必要的账户档案，你可随时查看活跃会话、退出登录或永久注销云端账户。
+        Campora 坚持<strong>最小化数据收集</strong>与<strong>本地优先</strong>原则。你的学校统一身份、教学云课程作业与移动教务会话均由本机独立加密管理，绝不上传至 Campora 开发者服务器；仅在你主动注册或登录 <strong>Campora ID</strong>（邮箱或 QQ 登录）及编辑云端资料时，应用会向 Campora 云端服务（<code>api.campora.cn</code>）同步最小必要的账户档案，你可随时查看活跃会话、退出登录或永久注销云端账户。
       </div>
 
       <section id="s1">
         <h2>一、本机处理的信息与用途</h2>
         <ul>
-          <li><strong>应用偏好与个性化设置：</strong>在本机 DataStore 中保存你选择的学校、常用校区、深浅外观、Classic / Liquid Glass 导航样式、日常 5 频道排序、触觉反馈开关及深/浅桌面图标样式，仅用于恢复你的界面体验。</li>
-          <li><strong>学校统一身份认证：</strong>仅在你主动发起认证时，将学工号、密码及校方要求的二次验证信息直接发送至对应高校认证服务器（BUPT / TUST）。校方返回的姓名、学号、CAS 会话凭据与校验时间通过 Android Keystore（AES-256-GCM）加密保存在本机私有空间；默认不保存统一身份密码，仅在你明确开启「保存统一认证密码」后于本机加密保存，用于会话过期自动续期。</li>
-          <li><strong>教学云与移动教务：</strong>在匹配的北京邮电大学身份下，直连校方移动教务接口（<code>jwglweixin.bupt.edu.cn</code>）与教学云接口（<code>apiucloud.bupt.edu.cn</code>）。同步的教学云课程与作业数据按学号隔离，并以 Android Keystore AES-256-GCM 加密缓存在本机私有区；移动教务查询结果仅暂存于本机内存，绝不上传至 Campora 服务器。退出认证、断开教务或切换学校时，立即彻底清空相关会话、加密凭据与本地缓存。</li>
-          <li><strong>受控校内网页查看器：</strong>在已登录北邮统一认证时，仅面向受控的 <code>*.bupt.edu.cn</code> 校内页面提供会话注入直达能力；退出校内查看器或退出学校认证时，立即一键清空对应 WebView Cookie 与会话状态。</li>
-          <li><strong>离线备份导入导出：</strong>仅接受当前应用（<code>cn.campora.app</code>，<code>schemaVersion = 1</code>）导出的备份文件，不含任何密码、Token、Cookie 或 Keystore 私钥。导入文件保存在应用私有目录，仅经明确确认后进入独立离线查看模式，与在线教务数据严格隔离。</li>
-          <li><strong>本地日程提醒与通知：</strong>仅在你主动开启提醒后，在本机私有存储记录课程、考试、待交作业（含截止前 1 小时提醒）与常用校区班车所需的最小字段，通过系统通知与闹钟触发，并按设备能力适配 Android 16 实时更新与 OriginOS SuperX 模板；锁屏隐藏内容默认开启，关闭提醒即清空全部计划与活跃通知。</li>
-          <li><strong>扫一扫识别：</strong>相机预览或相册选图仅在本地完成条码与二维码解析，不上传任何图片或识别文本，也不会自动打开外部链接。</li>
+          <li><strong>应用偏好与个性化设置：</strong>在本机 DataStore 中保存你选择的学校、常用校区、深浅外观、Classic / Liquid Glass 导航样式、日常 5 频道排序、触觉反馈开关、深/浅桌面图标样式及首页公告关闭状态，仅用于恢复你的界面体验。</li>
+          <li><strong>学校统一身份认证：</strong>仅在你主动发起认证时，将学工号、密码及校方要求的二次验证信息直接发送至对应高校认证服务器（BUPT / TUST）。校方返回的姓名、学号、CAS 会话凭据（含 <code>CASTGC</code> Cookie）与校验时间通过 Android Keystore（AES-256-GCM）加密保存在本机私有空间；默认不保存统一身份密码，仅在你明确开启「保存统一认证密码」后于本机加密保存，用于会话过期自动续期。</li>
+          <li><strong>教学云（BUPT）与移动教务：</strong>在匹配的北京邮电大学身份下，直连校方移动教务接口（<code>jwglweixin.bupt.edu.cn</code>）与教学云接口（<code>apiucloud.bupt.edu.cn</code> / <code>ucloud.bupt.edu.cn</code>）。教学云采用 Cookie 优先会话模式，通过受控校内 <code>WebView</code> 自动或手动捕获 <code>iClass-token</code> 与 <code>iClass-uuid</code>（含必要时的 <code>localStorage</code> 会话同步），并按学号隔离以 AES-256-GCM 加密缓存在本机；移动教务查询结果与域名隔离的网关 Cookie 仅暂存于本机内存，绝不上传至 Campora 服务器。</li>
+          <li><strong>受控校内网页查看器：</strong>在已登录北邮统一认证时，仅面向受控的 <code>*.bupt.edu.cn</code> 校内页面提供会话注入直达能力；退出学校认证或切换学校时，立即一键清空对应 <code>WebView</code> Cookie 与 <code>WebStorage</code>。</li>
+          <li><strong>本机备份与提醒：</strong>导入或导出仅接受 <code>cn.campora.app</code> 生成的 <code>schemaVersion = 1</code> JSON 文件，不包含任何账号密码、Cookie、Token 或私钥。动态课程与作业提醒完全依据本机课表、教学云作业与班车数据在本地调度，不经云端推送。</li>
         </ul>
       </section>
 
       <section id="s2">
-        <h2>二、Campora ID 云端账户与 QQ 互联 SDK</h2>
-        <p><strong>1. Campora ID 统一账户：</strong>你可以不登录云端账户直接本机使用校园功能；若选择登录，支持<strong>邮箱 + 密码</strong>与 <strong>QQ 一键登录</strong>两种方式，并支持双向绑定、安全解绑（至少保留一种登录方式）及修改昵称/密码。服务端（<code>https://api.campora.cn</code>）仅保存你的 8 位数字 Campora ID、规范化邮箱、不可逆加盐哈希密码、QQ OpenID / 可选 UnionID、昵称、头像地址、注册与最近登录时间，以及当前活跃会话信息（含脱敏设备名、IP 归属与签发时间）。服务端不留存明文密码，也不收集你的任何高校学号、课表、成绩或作业数据。</p>
-        <p><strong>2. 自定义云端头像：</strong>仅在你主动进入「编辑资料」选择相册图片并确认上传时，客户端会将图片本地裁剪压缩为不超过 512px 的 WebP 图片后上传至 <code>api.campora.cn</code>，用于跨设备资料展示；你可随时点击「清除头像」或「恢复 QQ 头像」，服务端将同步删除旧的自定义头像文件。</p>
-        <p><strong>3. QQ 互联 SDK（第三方）：</strong>仅在你主动勾选同意《隐私政策》及《QQ 互联 SDK 隐私保护声明》并点击 QQ 登录按钮后，应用才会初始化并调用腾讯 QQ 互联 SDK（Android 3.5.20，深圳市腾讯计算机系统有限公司）完成授权。QQ 授权与头像拉取会直连腾讯服务器，SDK 本身可能收集设备型号、系统版本、网络状态及 QQ/TIM 安装状态等授权必需信息，具体范围以腾讯官方声明为准：<a href="https://wiki.connect.qq.com/qq%E4%BA%92%E8%81%94sdk%E9%9A%90%E7%A7%81%E4%BF%9D%E6%8A%A4%E5%A3%B0%E6%98%8E/" target="_blank" rel="noopener">QQ 互联 SDK 隐私保护声明</a>。服务端不以明文留存 QQ 访问令牌。</p>
-        <p><strong>4. 版本检查、系统公告与法务文档同步：</strong>应用在启动或手动点击「检查更新」时会向 <code>https://api.campora.cn</code> 请求最新版本信息与公开系统公告；查看《隐私政策》《使用条款》或《开源许可》时优先读取本机缓存与内置文档，并在后台静默通过 HTTPS 从 <code>https://campora.cn</code> 同步更新正文。上述请求均采用原生解析渲染（不使用网页套壳），且不携带任何个人身份标识或设备唯一识别码。</p>
+        <h2>二、Campora ID 云端服务与第三方 SDK</h2>
+        <ul>
+          <li><strong>Campora ID 云端账户（可选）：</strong>未登录 Campora ID 也可正常使用课表、教务与校内工具。若你选择注册或登录，<code>api.campora.cn</code> 仅收集并存储 8 位 Campora ID、绑定邮箱、QQ 互联 OpenID/UnionID（仅在 QQ 登录后）、昵称、头像图片及用于安全管理的会话设备摘要（设备型号与最近活跃时间）；登录令牌在本机以 Android Keystore 加密保存。</li>
+          <li><strong>版本检查与系统公告：</strong>应用启动或回到前台时会向 <code>api.campora.cn</code> 查询公开发布的最新版本号与系统公告，同时向 <code>campora.cn</code> 拉取最新法务文本缓存；上述请求不附带任何学校账号或个人隐私。</li>
+          <li><strong>腾讯 QQ 互联 SDK（3.5.20）：</strong>仅在你主动点击「使用 QQ 登录」或「绑定 QQ」时初始化并拉起 QQ 客户端授权，用于向 <code>api.campora.cn</code> 换取你的基础资料（昵称、头像与 OpenID）并登录 Campora ID。应用内不嵌入任何第三方广告、统计或行为分析 SDK。</li>
+        </ul>
       </section>
 
       <section id="s3">
-        <h2>三、系统权限说明</h2>
+        <h2>三、系统权限调用说明</h2>
         <ul>
-          <li><strong>网络与网络状态：</strong>用于直连学校认证/教务服务，以及你主动触发的 Campora ID 同步、版本检查与 QQ 授权。</li>
-          <li><strong>通知与精确闹钟（可选）：</strong>仅在你开启日程提醒时申请，用于准时展示本地课程/考试/作业/班车提醒。</li>
-          <li><strong>相机（可选）：</strong>仅在使用「扫一扫」实时取景时申请；拒绝后仍可通过系统相册选择器识别本地图片。</li>
-          <li><strong>文件与图片读取：</strong>仅通过 Android 系统选择器单次读取你主动选定的备份文件或头像图片，绝不申请所有文件访问权限。</li>
+          <li><strong>网络权限：</strong>用于连接高校官方认证/教务/教学云服务、在你主动登录或刷新时连接 <code>api.campora.cn</code>，以及拉取最新在线法务文档。</li>
+          <li><strong>相机与相册权限（按需请求）：</strong>相机权限仅在你打开「扫一扫」识别二维码时请求；相册读取仅在你点击「从相册扫码」或更换 Campora ID 头像时通过系统照片选择器按需授权，均不进行后台扫描或保留原图副本。</li>
+          <li><strong>通知权限（Android 13+，按需请求）：</strong>仅在你开启课前、作业、考试、班车或实时动态更新（含 Android 16 Live Updates / OriginOS SuperX 适配）提醒时用于发送本机通知。</li>
         </ul>
       </section>
 
       <section id="s4">
-        <h2>四、数据保存期限、安全措施与清理</h2>
-        <p>应用已禁用 Android 系统自动云备份（<code>allowBackup=false</code>）。所有本机敏感凭据均以 Android Keystore 密钥保护的 AES-256-GCM 加密存储于应用私有目录；在线教务结果不落盘；本机不含任何广告 SDK 或第三方行为追踪分析 SDK。退出登录、吊销会话或注销 Campora ID 云端账户后，服务端对应会话令牌、账户记录与自定义头像文件将被立即删除或失效。</p>
+        <h2>四、信息保存期限与安全防护</h2>
+        <ul>
+          <li><strong>严格本机隔离：</strong>不同学校、不同学号及离线备份模式的数据按作用域严格隔离；未登录或退出认证后，旧账户的延迟异步响应不会写回覆盖当前状态。</li>
+          <li><strong>加密与网络传输：</strong>全站业务通信均强制使用 HTTPS 传输；本地敏感会话与可选密码均采用 Android Keystore 硬件绑定密钥执行 AES-GCM 加密，退出登录、撤回授权或注销后立即彻底清理。</li>
+          <li><strong>不收集与不共享：</strong>除完成 QQ 登录必需的官方接口调用外，我们不会向任何无关第三方出售、出租或共享你的个人数据。</li>
+        </ul>
       </section>
 
       <section id="s5">
         <h2>五、你的控制权与联系方式</h2>
         <ul>
-          <li>在「我的 → 账户与安全 / 编辑资料」查看 Campora ID 与登录方式绑定状态、管理活跃会话设备（退出其他设备）、修改/清除头像、撤回 QQ 授权、退出登录或永久注销云端账户；</li>
+          <li>在「我的 → 账户与安全 / 编辑资料」查看 Campora ID 与邮箱/QQ 绑定状态、管理活跃会话设备（退出其他设备）、修改或清除头像、解绑 QQ、退出登录或永久注销云端账户；</li>
           <li>在「我的 → 学校 / 统一身份认证 / 教务查询」随时退出认证、断开教务、关闭自动刷新或删除已保存的统一认证/教务密码；</li>
           <li>在 Android 系统设置中随时撤回相机或通知权限、清除应用数据或卸载应用（本机加密数据随卸载彻底清除）；</li>
           <li>如对本政策有疑问或需行使个人信息权利，请通过公开仓库 <a href="https://github.com/ChenDNDN/Campora-Android/issues" target="_blank" rel="noopener">GitHub Issues</a> 或应用内「设置 → 关于 → 报告应用问题」与开发者联系（切勿在公开反馈中附带密码、Token 或学号隐私）。</li>
@@ -195,7 +226,30 @@
         if ((localStorage.getItem(THEME_KEY) || "system") === "system") applyTheme("system");
       });
       applyTheme(localStorage.getItem(THEME_KEY) || "system");
+
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
+      var sections = tocLinks.map(function (a) { return document.querySelector(a.getAttribute("href")); }).filter(Boolean);
+      if ("IntersectionObserver" in window && sections.length) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            tocLinks.forEach(function (a) { a.classList.toggle("active", a.getAttribute("href") === "#" + entry.target.id); });
+          });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        sections.forEach(function (s) { obs.observe(s); });
+      }
     })();
+  </script>
+  <script>
+    fetch("https://api.campora.cn/v1/app/version", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !d.latestVersionName) return;
+        document.querySelectorAll(".legal-app-version").forEach((el) => {
+          el.textContent = d.latestVersionName;
+        });
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>

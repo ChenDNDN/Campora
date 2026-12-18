@@ -80,6 +80,15 @@ class QqAccountRepositoryBehaviorTest {
         var registerEmailHandler: suspend (String, String, String) -> Result<CamporaCloudAuthResult> = { _, _, _ ->
             Result.failure(IllegalStateException("unexpected registerWithEmail"))
         }
+        var startEmailAuthHandler: suspend (String, Boolean) -> Result<EmailAuthStartResult> = { _, _ ->
+            Result.failure(IllegalStateException("unexpected startEmailAuth"))
+        }
+        var verifyEmailCodeHandler: suspend (String, String) -> Result<EmailCodeVerifyResult> = { _, _ ->
+            Result.failure(IllegalStateException("unexpected verifyEmailCode"))
+        }
+        var completeEmailSignupHandler: suspend (String, String, String) -> Result<CamporaCloudAuthResult> = { _, _, _ ->
+            Result.failure(IllegalStateException("unexpected completeEmailSignup"))
+        }
         var fetchSessionsHandler: suspend (String) -> Result<Pair<Int, Int>> = {
             Result.success(1 to 0)
         }
@@ -103,6 +112,16 @@ class QqAccountRepositoryBehaviorTest {
             identifier: String,
             password: String
         ) = loginEmailHandler(identifier, password)
+
+        override suspend fun startEmailAuth(email: String, preferCode: Boolean) = startEmailAuthHandler(email, preferCode)
+
+        override suspend fun verifyEmailCode(email: String, code: String) = verifyEmailCodeHandler(email, code)
+
+        override suspend fun completeEmailSignup(
+            email: String,
+            signupToken: String,
+            password: String
+        ) = completeEmailSignupHandler(email, signupToken, password)
 
         override suspend fun syncQqLogin(accessToken: String) = syncQqHandler(accessToken)
         override suspend fun bindEmail(token: String, email: String, password: String) =
@@ -451,6 +470,67 @@ class QqAccountRepositoryBehaviorTest {
             delay(40)
             job.cancelAndJoin()
             assertTrue(caught is CancellationException)
+        }
+    }
+
+    @Test
+    fun multiStepEmailSignupAndPasswordlessFlowPersistsSession(): Unit = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)
+        try {
+            val now = 1_700_000_000_000L
+            val store = FakeQqSessionStore(initialConsent = false, initialSession = null)
+            val cloud = FakeCloudGateway()
+            cloud.startEmailAuthHandler = { email, _ ->
+                Result.success(
+                    EmailAuthStartResult(
+                        mode = EmailAuthStartMode.VERIFY_REGISTER,
+                        email = email,
+                        cooldownSeconds = 60
+                    )
+                )
+            }
+            cloud.verifyEmailCodeHandler = { email, _ ->
+                Result.success(
+                    EmailCodeVerifyResult.SetPassword(
+                        email = email,
+                        signupToken = "signup-tok-1"
+                    )
+                )
+            }
+            cloud.completeEmailSignupHandler = { _, _, password ->
+                val hasPw = password.isNotBlank()
+                Result.success(
+                    CamporaCloudAuthResult(
+                        token = "cloud-tok-pwless",
+                        expiresAtSec = 1_700_099_999L,
+                        user = testUser(9L, "90000009", nickname = "新同学", email = "new@bupt.edu.cn")
+                            .copy(hasPassword = hasPw)
+                    )
+                )
+            }
+
+            val repo = QqAccountRepository(null, scope, store, cloud) { now }
+            var startResult: EmailAuthStartResult? = null
+            repo.startEmailAuth("new@bupt.edu.cn") { r -> startResult = r }
+            assertEquals(EmailAuthStartMode.VERIFY_REGISTER, startResult?.mode)
+
+            var verifiedEmail = ""
+            var verifiedToken = ""
+            repo.verifyEmailCode("new@bupt.edu.cn", "123456", onVerifiedLogin = {}) { e, tok ->
+                verifiedEmail = e
+                verifiedToken = tok
+            }
+            assertEquals("new@bupt.edu.cn", verifiedEmail)
+            assertEquals("signup-tok-1", verifiedToken)
+
+            var signupOk = false
+            repo.completeEmailSignup("new@bupt.edu.cn", "signup-tok-1", "") { signupOk = true }
+            assertTrue(signupOk)
+            assertTrue(repo.state.value.cloudSynced)
+            assertFalse(repo.state.value.hasPassword)
+            assertEquals("cloud-tok-pwless", store.savedSession?.cloudToken)
+        } finally {
+            scope.cancel()
         }
     }
 }

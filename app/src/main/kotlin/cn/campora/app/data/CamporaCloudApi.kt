@@ -57,6 +57,27 @@ internal data class CamporaCloudAuthResult(
     val hasPassword: Boolean get() = user.hasPassword
 }
 
+internal enum class EmailAuthStartMode { PASSWORD, VERIFY_REGISTER, VERIFY_LOGIN }
+
+internal data class EmailAuthStartResult(
+    val mode: EmailAuthStartMode,
+    val email: String,
+    val cooldownSeconds: Int = 60
+)
+
+internal sealed interface EmailCodeVerifyResult {
+    data class Authenticated(val auth: CamporaCloudAuthResult) : EmailCodeVerifyResult
+    data class SetPassword(val email: String, val signupToken: String) : EmailCodeVerifyResult
+}
+
+internal data class PasswordPolicyStatus(
+    val validLength: Boolean,
+    val hasTwoCategories: Boolean,
+    val notWeakOrEmail: Boolean
+) {
+    val ok: Boolean get() = validLength && hasTwoCategories && notWeakOrEmail
+}
+
 internal data class CamporaAppVersionInfo(
     val latestVersionName: String,
     val latestVersionCode: Int,
@@ -94,6 +115,24 @@ internal data class CamporaCloudMetaState(
 
 internal object CamporaCloudCodec {
     private val emailRegex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}$")
+    private val weakPasswords = setOf(
+        "12345678", "87654321", "123456789", "00000000", "88888888",
+        "password", "password1", "qwerty12", "qwerty123"
+    )
+
+    fun evaluatePassword(password: String, email: String = ""): PasswordPolicyStatus {
+        val validLength = password.length in 8..64
+        val hasLetter = password.any { it.isLetter() }
+        val hasDigit = password.any { it.isDigit() }
+        val hasSymbol = password.any { !it.isLetterOrDigit() && !it.isWhitespace() }
+        val hasTwoCategories = (if (hasLetter) 1 else 0) + (if (hasDigit) 1 else 0) + (if (hasSymbol) 1 else 0) >= 2
+        val lower = password.lowercase()
+        val localPart = email.substringBefore('@', "").trim().lowercase()
+        val notWeakOrEmail = password.toSet().size > 1 &&
+            lower !in weakPasswords &&
+            !(localPart.length >= 4 && lower == localPart)
+        return PasswordPolicyStatus(validLength, hasTwoCategories, notWeakOrEmail)
+    }
 
     fun isValidEmail(raw: String): Boolean {
         val clean = raw.trim()
@@ -128,11 +167,22 @@ internal object CamporaCloudCodec {
 
     fun friendlyError(error: Throwable, fallback: String): String {
         val api = error as? CamporaCloudApiException ?: return fallback
+        if (api.detail.startsWith("code_cooldown:")) {
+            val sec = api.detail.removePrefix("code_cooldown:").toIntOrNull()?.coerceAtLeast(1) ?: 60
+            return "发送过于频繁，请 $sec 秒后重试"
+        }
         return when (api.detail) {
             "invalid_email" -> "邮箱格式不正确，请检查后重试"
-            "invalid_password_length" -> "密码长度需为 8 至 128 位"
+            "invalid_password_length" -> "密码长度需为 8 至 64 位"
+            "weak_password" -> "密码过于简单，请更换为更安全的组合"
+            "password_needs_two_categories" -> "密码需至少包含字母、数字、符号中的两种"
             "invalid_current_password" -> "当前密码不正确"
             "password_not_set" -> "当前账户尚未设置邮箱密码"
+            "email_service_not_configured", "email_send_failed" -> "邮件服务暂不可用，请稍后再试或使用 QQ 登录"
+            "too_many_code_requests", "too_many_verify_attempts" -> "操作过于频繁，请稍后再试"
+            "code_expired" -> "验证码已过期或失效，请重新发送"
+            "invalid_code" -> "验证码不正确，请核对后重试"
+            "invalid_signup_token", "signup_token_expired" -> "注册会话已过期，请重新验证邮箱"
             "avatar_too_large" -> "头像文件过大，请重新选择图片"
             "unsupported_avatar_format", "invalid_avatar_base64" -> "暂不支持该图片格式，请选择 JPG、PNG 或 WebP"
             "no_qq_avatar_available" -> "暂无可恢复的 QQ 头像，请重新授权 QQ 后重试"
@@ -249,6 +299,22 @@ internal interface CamporaCloudGateway {
         password: String
     ): Result<CamporaCloudAuthResult>
 
+    suspend fun startEmailAuth(
+        email: String,
+        preferCode: Boolean = false
+    ): Result<EmailAuthStartResult> = Result.failure(UnsupportedOperationException("email_start_unsupported"))
+
+    suspend fun verifyEmailCode(
+        email: String,
+        code: String
+    ): Result<EmailCodeVerifyResult> = Result.failure(UnsupportedOperationException("email_verify_unsupported"))
+
+    suspend fun completeEmailSignup(
+        email: String,
+        signupToken: String,
+        password: String = ""
+    ): Result<CamporaCloudAuthResult> = Result.failure(UnsupportedOperationException("email_complete_unsupported"))
+
     suspend fun syncQqLogin(accessToken: String): Result<CamporaCloudAuthResult>
     suspend fun bindEmail(token: String, email: String, password: String): Result<CamporaCloudUser>
     suspend fun bindQq(token: String, accessToken: String): Result<CamporaCloudUser>
@@ -362,6 +428,78 @@ internal class CamporaCloudClient(
                 .toString()
             val req = Request.Builder()
                 .url(url("/v1/auth/login"))
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            CamporaCloudCodec.parseAuthResult(executeJson(req))
+        }
+    }
+
+    override suspend fun startEmailAuth(
+        email: String,
+        preferCode: Boolean
+    ): Result<EmailAuthStartResult> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val payload = JSONObject()
+                .put("email", email.trim())
+                .put("prefer_code", preferCode)
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/auth/email/start"))
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            val json = JSONObject(executeJson(req))
+            val mode = when (json.optString("mode")) {
+                "password" -> EmailAuthStartMode.PASSWORD
+                "verify_login" -> EmailAuthStartMode.VERIFY_LOGIN
+                else -> EmailAuthStartMode.VERIFY_REGISTER
+            }
+            EmailAuthStartResult(
+                mode = mode,
+                email = json.optString("email", email.trim().lowercase()).trim(),
+                cooldownSeconds = json.optInt("cooldown", 60).coerceAtLeast(1)
+            )
+        }
+    }
+
+    override suspend fun verifyEmailCode(
+        email: String,
+        code: String
+    ): Result<EmailCodeVerifyResult> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val payload = JSONObject()
+                .put("email", email.trim())
+                .put("code", code.trim())
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/auth/email/verify"))
+                .post(payload.toRequestBody(jsonMedia))
+                .build()
+            val raw = executeJson(req)
+            val json = JSONObject(raw)
+            if (json.optString("action") == "authenticated") {
+                EmailCodeVerifyResult.Authenticated(CamporaCloudCodec.parseAuthResult(raw))
+            } else {
+                EmailCodeVerifyResult.SetPassword(
+                    email = json.optString("email", email.trim().lowercase()).trim(),
+                    signupToken = json.getString("signup_token")
+                )
+            }
+        }
+    }
+
+    override suspend fun completeEmailSignup(
+        email: String,
+        signupToken: String,
+        password: String
+    ): Result<CamporaCloudAuthResult> = withContext(ioDispatcher) {
+        runCloudCatching {
+            val payload = JSONObject()
+                .put("email", email.trim())
+                .put("signup_token", signupToken)
+                .put("password", password)
+                .toString()
+            val req = Request.Builder()
+                .url(url("/v1/auth/email/complete"))
                 .post(payload.toRequestBody(jsonMedia))
                 .build()
             CamporaCloudCodec.parseAuthResult(executeJson(req))
