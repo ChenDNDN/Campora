@@ -78,28 +78,31 @@ internal fun AuthStepMotionLayers(
         }
     )
 
+    val showWelcomeLayer = settledStep == AuthFlowStep.WELCOME || (moving && (from == AuthFlowStep.WELCOME || to == AuthFlowStep.WELCOME))
     Box(outerMod) {
-        if (!moving || from == to) {
-            key(settledStep) {
-                Box(Modifier.fillMaxSize()) { content(settledStep) }
-            }
-        } else if (welcomeTransition) {
-            // Welcome exception: Welcome stays completely stationary (offset = 0, alpha = 1) with fade-only overlay.
-            val otherStep = if (to == AuthFlowStep.WELCOME) from else to
-            val otherAlpha = if (to == AuthFlowStep.WELCOME) 1f - p else p
+        // Keep WELCOME in one stable Compose group so starting/ending a transition never disposes or resets it.
+        if (showWelcomeLayer) {
             key(AuthFlowStep.WELCOME) {
                 Box(Modifier.fillMaxSize().zIndex(0f)) {
                     content(AuthFlowStep.WELCOME)
                 }
             }
-            key(otherStep) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .zIndex(1f)
-                        .graphicsLayer { alpha = otherAlpha }
-                ) {
-                    content(otherStep)
+            if (welcomeTransition) {
+                val otherStep = if (to == AuthFlowStep.WELCOME) from else to
+                val otherAlpha = if (to == AuthFlowStep.WELCOME) 1f - p else p
+                key(otherStep) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .zIndex(1f)
+                            .graphicsLayer { alpha = otherAlpha }
+                    ) {
+                        content(otherStep)
+                    }
                 }
+            }
+        } else if (!moving || from == to) {
+            key(settledStep) {
+                Box(Modifier.fillMaxSize()) { content(settledStep) }
             }
         } else {
             // Unified CampusMotion (PageMotion) 5% horizontal slide + 50/50 fade-through.

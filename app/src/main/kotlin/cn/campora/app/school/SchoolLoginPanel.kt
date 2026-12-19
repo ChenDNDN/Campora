@@ -88,7 +88,34 @@ internal class SchoolLoginDraft {
     val panel=CampusPalette.panel(dark)
     val fill=if(dark) CampusPalette.darkControl else Color.White
     val buttonInk=if(dark) Color.Black else Color.White
-    val canSubmit=!busy && !succeeded && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
+    var wasBusy by remember { mutableStateOf(false) }
+    var authFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(busy, succeeded, status) {
+        if (busy) {
+            wasBusy = true
+            authFailed = false
+        } else if (wasBusy) {
+            wasBusy = false
+            val failed = !succeeded && (
+                schoolErrorCode(status) != null ||
+                    status.contains("失败") ||
+                    status.contains("错误") ||
+                    status.contains("无效") ||
+                    status.contains("过期") ||
+                    status.contains("不正确")
+                )
+            if (failed) {
+                authFailed = true
+            }
+        }
+    }
+    LaunchedEffect(authFailed) {
+        if (authFailed) {
+            kotlinx.coroutines.delay(950L)
+            authFailed = false
+        }
+    }
+    val canSubmit=!busy && !succeeded && !authFailed && if(smsStep) tustMethod?.validCode(smsCode)==true else account.isNotBlank() && password.isNotEmpty()
     fun submit() {
         if(!canSubmit) return
         focus.clearFocus(force=true);keyboard?.hide()
@@ -148,6 +175,7 @@ internal class SchoolLoginDraft {
             busyLabel="认证中",
             busy=busy,
             succeeded=succeeded,
+            failed=authFailed,
             enabled=canSubmit,
             containerColor=ink,
             contentColor=buttonInk,
@@ -175,15 +203,18 @@ internal class SchoolLoginDraft {
     busyLabel:String,
     busy:Boolean,
     succeeded:Boolean,
+    failed:Boolean=false,
     enabled:Boolean,
     containerColor:Color,
     contentColor:Color,
     onClick:()->Unit,
     modifier:Modifier=Modifier
 ) {
-    val tapFeedback=rememberCampusTapFeedback()
-    LaunchedEffect(succeeded) {
-        if(succeeded) tapFeedback()
+    val showingSpinner = busy || succeeded || failed
+    val outcome = when {
+        succeeded -> CampusSpinnerOutcome.SUCCESS
+        failed -> CampusSpinnerOutcome.FAILURE
+        else -> CampusSpinnerOutcome.LOADING
     }
     Button(
         interactionSource=rememberCampusPressSource(),
@@ -195,8 +226,8 @@ internal class SchoolLoginDraft {
         colors=ButtonDefaults.buttonColors(
             containerColor=containerColor,
             contentColor=contentColor,
-            disabledContainerColor=if(busy || succeeded) containerColor else containerColor.copy(alpha=.28f),
-            disabledContentColor=if(busy || succeeded) contentColor else contentColor.copy(alpha=.65f)
+            disabledContainerColor=if(showingSpinner) containerColor else containerColor.copy(alpha=.28f),
+            disabledContentColor=if(showingSpinner) contentColor else contentColor.copy(alpha=.65f)
         )
     ) {
         Box(
@@ -204,7 +235,7 @@ internal class SchoolLoginDraft {
             contentAlignment=Alignment.Center
         ) {
             AnimatedContent(
-                targetState=if(succeeded) 2 else if(busy) 1 else 0,
+                targetState=showingSpinner,
                 modifier=Modifier.fillMaxWidth(),
                 transitionSpec={
                     ((fadeIn(tween(180)) + scaleIn(initialScale=.94f,animationSpec=tween(180))) togetherWith fadeOut(tween(110)))
@@ -212,89 +243,13 @@ internal class SchoolLoginDraft {
                 },
                 contentAlignment=Alignment.Center,
                 label="campus action spinner"
-            ) { state ->
-                when(state) {
-                    1 -> {
-                        val transition=rememberInfiniteTransition(label="ringSpin")
-                        val angle by transition.animateFloat(
-                            initialValue=0f,targetValue=360f,
-                            animationSpec=infiniteRepeatable(tween(860,easing=LinearEasing)),
-                            label="ringAngle"
-                        )
-                        Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-                            Row(
-                                verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(10.dp)
-                            ) {
-                                Canvas(Modifier.requiredSize(20.dp)) {
-                                    val strokeW=2.2.dp.toPx()
-                                    val inset=strokeW/2f
-                                    val arcSize=Size(size.width-strokeW,size.height-strokeW)
-                                    drawCircle(contentColor.copy(alpha=.18f),radius=size.minDimension/2f-inset,style=Stroke(strokeW))
-                                    rotate(angle) {
-                                        drawArc(
-                                            brush=Brush.sweepGradient(
-                                                0f to contentColor.copy(alpha=0f),
-                                                0.25f to contentColor.copy(alpha=.35f),
-                                                0.85f to contentColor,
-                                                1f to contentColor
-                                            ),
-                                            startAngle=0f,
-                                            sweepAngle=275f,
-                                            useCenter=false,
-                                            topLeft=Offset(inset,inset),
-                                            size=arcSize,
-                                            style=Stroke(strokeW,cap=StrokeCap.Round)
-                                        )
-                                    }
-                                }
-                                CampusCenteredButtonText(busyLabel,fontSize=16.sp,color=contentColor)
-                            }
-                        }
+            ) { active ->
+                if(active) {
+                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        CampusSpinnerToCheck(outcome=outcome,contentColor=contentColor)
                     }
-                    2 -> {
-                        val progress=remember { Animatable(0f) }
-                        LaunchedEffect(Unit) {
-                            progress.animateTo(1f,tween(360,easing=FastOutSlowInEasing))
-                        }
-                        Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-                            Canvas(Modifier.requiredSize(24.dp).semantics { contentDescription="操作成功" }) {
-                                val w=2.2.dp.toPx()
-                                val p=progress.value
-                                val circleP=(p/0.55f).coerceIn(0f,1f)
-                                val tickP=((p-0.45f)/0.55f).coerceIn(0f,1f)
-                                drawArc(
-                                    color=contentColor,
-                                    startAngle=-90f,
-                                    sweepAngle=360f*circleP,
-                                    useCenter=false,
-                                    topLeft=Offset(w/2f,w/2f),
-                                    size=Size(size.width-w,size.height-w),
-                                    style=Stroke(w,cap=StrokeCap.Round)
-                                )
-                                if(tickP>0f) {
-                                    val p1=Offset(size.width*.28f,size.height*.52f)
-                                    val p2=Offset(size.width*.44f,size.height*.67f)
-                                    val p3=Offset(size.width*.73f,size.height*.36f)
-                                    val leg1=(tickP/0.45f).coerceIn(0f,1f)
-                                    val leg2=((tickP-0.45f)/0.55f).coerceIn(0f,1f)
-                                    drawLine(
-                                        contentColor,p1,
-                                        Offset(p1.x+(p2.x-p1.x)*leg1,p1.y+(p2.y-p1.y)*leg1),
-                                        w,StrokeCap.Round
-                                    )
-                                    if(leg2>0f) {
-                                        drawLine(
-                                            contentColor,p2,
-                                            Offset(p2.x+(p3.x-p2.x)*leg2,p2.y+(p3.y-p2.y)*leg2),
-                                            w,StrokeCap.Round
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    else -> Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                } else {
+                    Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
                         CampusCenteredButtonText(idleLabel)
                     }
                 }
