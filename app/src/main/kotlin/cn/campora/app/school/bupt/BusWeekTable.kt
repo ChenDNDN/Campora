@@ -35,7 +35,7 @@ import cn.campora.app.design.*
     val accent = CampusPalette.accent(dark)
     val onAccent = CampusPalette.onAccent(dark)
     val nextBg = if (dark) Color(0xFF22362B) else Color(0xFFE7F6EE)
-    val nextInk = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val nextInk = CampusPalette.success(dark)
     val shape = RoundedCornerShape(24.dp)
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(

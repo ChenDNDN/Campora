@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class AcademicExamsTest {
     @Test
@@ -25,7 +26,7 @@ class AcademicExamsTest {
             JSONObject().put("name", "今日考试").put("time", "2026-06-20 08:30-10:30").put("place", "教一 305"),
             JSONObject().put("name", "明天考试").put("time", "2026-06-21 10:00-12:00").put("place", "教四 102")
         )
-        val sorted = AcademicExamsLogic.buildItems(rows, today)
+        val sorted = AcademicExamsLogic.buildItems(rows, today, LocalTime.of(9, 0))
         assertEquals(
             listOf("今日考试", "明天考试", "较晚考试", "待定课程", "已考课程"),
             sorted.map { it.name }
@@ -36,7 +37,18 @@ class AcademicExamsTest {
         assertEquals("待公布", sorted[3].badgeLabel)
         assertEquals("已结束", sorted[4].badgeLabel)
 
+        assertEquals(AcademicExamsLogic.pendingCount(sorted), AcademicExamsLogic.filter(sorted, "upcoming").size)
         assertEquals(4, AcademicExamsLogic.filter(sorted, "upcoming").size)
         assertEquals(listOf("已考课程"), AcademicExamsLogic.filter(sorted, "past").map { it.name })
+
+        // Same-day exam moves to PAST after explicit end time without fabricating missing end times.
+        val afterMorning = AcademicExamsLogic.buildItems(rows, today, LocalTime.of(11, 0))
+        assertEquals(ExamPhase.PAST, afterMorning.first { it.name == "今日考试" }.phase)
+        val noEndTime = AcademicExamsLogic.buildItems(
+            listOf(JSONObject().put("name", "无结束时间").put("time", "2026-06-20 08:30")),
+            today,
+            LocalTime.of(18, 0)
+        )
+        assertEquals(ExamPhase.TODAY, noEndTime.single().phase)
     }
 }

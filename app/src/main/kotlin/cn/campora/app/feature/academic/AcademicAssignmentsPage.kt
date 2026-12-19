@@ -61,13 +61,25 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
+import cn.campora.app.design.CampusButton
+import cn.campora.app.design.CampusButtonStyle
+import cn.campora.app.design.CampusClock
 import cn.campora.app.design.CampusHintNote
 import cn.campora.app.design.CampusOverflowMenu
 import cn.campora.app.design.CampusPalette
+import cn.campora.app.design.CampusRefreshButton
+import cn.campora.app.design.CampusSegmentedControl
+import cn.campora.app.design.CampusShapes
+import cn.campora.app.design.CampusSpacing
+import cn.campora.app.design.CampusTypography
 import cn.campora.app.design.LocalCampusDark
 import cn.campora.app.design.SettingsGlyphs
 import cn.campora.app.design.campusClickable
+import cn.campora.app.design.rememberCampusMinuteClock
 import cn.campora.app.design.rememberCampusPressSource
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import cn.campora.app.feature.account.CampusDanger
 import cn.campora.app.feature.home.Page
 import cn.campora.app.motion.CampusAnimatedMorphIcon
@@ -99,9 +111,32 @@ internal object AcademicAssignmentsLogic {
         else -> "状态未提供" to false
     }
 
-    fun nearestPending(rows: List<JSONObject>): JSONObject? =
-        rows.filter { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
-            .minByOrNull { it.text("due").ifBlank { "9999" } }
+    private val dueDateRegex = Regex("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})(?:[T\\s]+(\\d{1,2}):(\\d{2}))?")
+
+    fun parseDueDateTime(raw: String): LocalDateTime? {
+        val m = dueDateRegex.find(raw.trim()) ?: return null
+        val y = m.groupValues[1].toIntOrNull() ?: return null
+        val mo = m.groupValues[2].toIntOrNull() ?: return null
+        val d = m.groupValues[3].toIntOrNull() ?: return null
+        val hh = m.groupValues[4].toIntOrNull() ?: 23
+        val mm = m.groupValues[5].toIntOrNull() ?: 59
+        return runCatching { LocalDateTime.of(LocalDate.of(y, mo, d), LocalTime.of(hh.coerceIn(0, 23), mm.coerceIn(0, 59))) }.getOrNull()
+    }
+
+    /** Picks the most actionable pending assignment: soonest upcoming, else latest overdue, else undated. */
+    fun nearestPending(
+        rows: List<JSONObject>,
+        now: LocalDateTime = CampusClock.now().toLocalDateTime()
+    ): Pair<JSONObject, Boolean>? {
+        val pending = rows.filter { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
+        if (pending.isEmpty()) return null
+        val dated = pending.mapNotNull { row -> parseDueDateTime(row.text("due"))?.let { row to it } }
+        val upcoming = dated.filter { !it.second.isBefore(now) }.minByOrNull { it.second }
+        if (upcoming != null) return upcoming.first to false
+        val overdue = dated.filter { it.second.isBefore(now) }.maxByOrNull { it.second }
+        if (overdue != null) return overdue.first to true
+        return pending.first() to false
+    }
 
     fun mergeResources(
         detailLinks: List<UcloudResource>,
@@ -236,7 +271,9 @@ internal object AcademicAssignmentsLogic {
     val divider = CampusPalette.divider(dark)
     val ink = CampusPalette.ink(dark)
     val muted = CampusPalette.muted(dark)
-    val success = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val success = CampusPalette.success(dark)
+    val now by rememberCampusMinuteClock()
+    val nowLocal = now.toLocalDateTime()
 
     val snapshot = data.optJSONObject("assignmentSnapshot")
     val allRows = snapshot?.optJSONArray("items").objects()
@@ -254,7 +291,7 @@ internal object AcademicAssignmentsLogic {
     val pendingCount = remember(allRows) {
         allRows.count { AcademicLogic.assignmentMatches(it.text("status"), "pending") }
     }
-    val nearest = remember(allRows) { AcademicAssignmentsLogic.nearestPending(allRows) }
+    val nearest = remember(allRows, nowLocal) { AcademicAssignmentsLogic.nearestPending(allRows, nowLocal) }
     val busy = ucloud?.busy == true
 
     Page {
@@ -265,58 +302,30 @@ internal object AcademicAssignmentsLogic {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        Modifier.weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(controlFill)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        listOf("all" to "全部", "pending" to "待完成", "done" to "已完成").forEach { (id, label) ->
-                            val active = filterMode == id
-                            Box(
-                                Modifier.weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (active) cardFill else Color.Transparent)
-                                    .campusClickable(role = Role.Tab) { filterMode = id },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) ink else muted,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                    CampusSegmentedControl(
+                        options = listOf("all" to "全部", "pending" to "待完成", "done" to "已完成"),
+                        selectedOption = filterMode,
+                        modifier = Modifier.weight(1f),
+                        onSelect = { filterMode = it }
+                    )
                     if (ucloud != null) {
-                        Box(
-                            Modifier.size(44.dp)
-                                .clip(CircleShape)
-                                .background(cardFill)
-                                .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, CircleShape) else Modifier)
-                                .campusClickable(enabled = !busy, role = Role.Button, onClick = onSyncUcloud),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Refresh, "同步教学云作业", tint = ink, modifier = Modifier.size(18.dp))
-                        }
+                        CampusRefreshButton(
+                            busy = busy,
+                            contentDescription = "同步作业",
+                            onClick = onSyncUcloud
+                        )
                     }
                     if (onOpenUcloudWeb != null) {
                         Box(
-                            Modifier.height(44.dp)
-                                .clip(RoundedCornerShape(50))
+                            Modifier.height(CampusSpacing.segmentedHeight)
+                                .clip(CampusShapes.pill)
                                 .background(cardFill)
-                                .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, RoundedCornerShape(50)) else Modifier)
+                                .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, CampusShapes.pill) else Modifier)
                                 .campusClickable(role = Role.Button, onClick = onOpenUcloudWeb)
                                 .padding(horizontal = 13.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("教学云 ↗", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
+                            Text("教学云", style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium), color = ink, maxLines = 1)
                         }
                     }
                 }
@@ -357,46 +366,31 @@ internal object AcademicAssignmentsLogic {
 
         if (allRows.isNotEmpty()) {
             item(key = "assignments-summary") {
-                val summaryShape = RoundedCornerShape(24.dp)
-                Row(
+                val summaryShape = CampusShapes.contentCard
+                Column(
                     Modifier.fillMaxWidth()
                         .clip(summaryShape)
                         .background(cardFill)
-                        .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, summaryShape) else Modifier)
+                        .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, summaryShape) else Modifier)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            if (pendingCount > 0) "待完成 $pendingCount 项 · 共 ${allRows.size} 项作业"
-                            else "共 ${allRows.size} 项作业记录",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ink
-                        )
-                        Text(
-                            nearest?.let { "最近截止：${it.text("course")} · ${it.text("title")}" }
-                                ?: "当前没有待提交作业",
-                            fontSize = 12.5.sp,
-                            color = muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    val badgeInk = if (pendingCount > 0) CampusDanger else success
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(badgeInk.copy(alpha = if (dark) .20f else .12f))
-                            .padding(horizontal = 11.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            if (pendingCount > 0) "$pendingCount 项待交" else "已清零",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeInk
-                        )
-                    }
+                    Text(
+                        if (pendingCount > 0) "待交 $pendingCount 项" else "暂无待交作业",
+                        style = CampusTypography.listTitleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = ink
+                    )
+                    Text(
+                        when {
+                            nearest == null -> "共 ${allRows.size} 项作业记录"
+                            nearest.second -> "已截止 · ${nearest.first.text("course")} ${nearest.first.text("title")}"
+                            else -> "最近截止 · ${nearest.first.text("course")} ${nearest.first.text("title")}"
+                        },
+                        style = CampusTypography.caption,
+                        color = if (nearest?.second == true) CampusPalette.danger(dark) else muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

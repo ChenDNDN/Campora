@@ -8,12 +8,12 @@ internal object BusinessNavigation {
     val tabs=listOf(BusinessDestination("home","主页","首页"),BusinessDestination("schedule","日常","课表 课程表"),BusinessDestination("services","功能","全部功能"),BusinessDestination("my","我的","账户 个人"))
     val groups=listOf(
         BusinessGroup("learning","教务学习",listOf(
-            BusinessDestination("schedule","课程表","课表"),BusinessDestination("grades","成绩查询","绩点 GPA"),BusinessDestination("exams","考试安排","考试"),BusinessDestination("assignments","学校作业","待办 作业"),
-            BusinessDestination("rooms","空闲教室","自习 教室"),BusinessDestination("official_academic","本科教务系统","教务", "https://jwgl.bupt.edu.cn/"),
+            BusinessDestination("schedule","课程表","课表"),BusinessDestination("grades","成绩查询","绩点 GPA"),BusinessDestination("exams","考试","考试安排"),BusinessDestination("assignments","作业","学校作业 待办"),
+            BusinessDestination("rooms","空教室","空闲教室 自习 教室"),BusinessDestination("official_academic","本科教务系统","教务", "https://jwgl.bupt.edu.cn/"),
             BusinessDestination("official_cloud","教学云","ucloud","https://ucloud.bupt.edu.cn/")
         )),
         BusinessGroup("campus_life","校园生活",listOf(
-            BusinessDestination("map","校园地图","校区 地点"),BusinessDestination("bus","校际班车","校车 交通"),
+            BusinessDestination("map","校园地图","校区 地点"),BusinessDestination("bus","班车","校际班车 校车 交通"),
             BusinessDestination("library","图书馆预约","图书馆","https://lib.bupt.edu.cn/"),BusinessDestination("dining","后勤与餐饮","食堂 后勤","https://hq.bupt.edu.cn/"),
             BusinessDestination("weather","校园天气","天气缓存"),BusinessDestination("notices","校园通知","公告")
         )),

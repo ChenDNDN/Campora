@@ -239,13 +239,22 @@ class BuptUcloudAndSessionTest {
     }
 
     @Test fun assignmentUiLogicFiltersCoursesStatusesAndNearestDue() {
+        val now = java.time.LocalDateTime.of(2026, 12, 18, 12, 0)
         val rows = listOf(
+            JSONObject().put("id", "a0").put("course", "高等数学").put("title", "过期").put("due", "2026-12-01 23:59").put("status", "99"),
             JSONObject().put("id", "a1").put("course", "编译原理").put("title", "词法分析").put("due", "2026-12-22 23:59").put("status", "99"),
             JSONObject().put("id", "a2").put("course", "操作系统").put("title", "实验一").put("due", "2026-12-19 23:59").put("status", "99"),
             JSONObject().put("id", "a3").put("course", "操作系统").put("title", "预习").put("due", "2026-12-10 23:59").put("status", "1")
         )
-        assertEquals(listOf("编译原理", "操作系统"), AcademicAssignmentsLogic.courseOptions(emptyList(), rows))
-        assertEquals("a2", AcademicAssignmentsLogic.nearestPending(rows)?.optString("id"))
+        assertEquals(listOf("高等数学", "编译原理", "操作系统"), AcademicAssignmentsLogic.courseOptions(emptyList(), rows))
+        // Soonest upcoming (a2) takes precedence over overdue (a0) and later upcoming (a1).
+        val nearest = AcademicAssignmentsLogic.nearestPending(rows, now)
+        assertEquals("a2", nearest?.first?.optString("id"))
+        assertEquals(false, nearest?.second)
+        // When only overdue pending items remain, mark overdue=true.
+        val overdueOnly = AcademicAssignmentsLogic.nearestPending(listOf(rows.first()), now)
+        assertEquals("a0", overdueOnly?.first?.optString("id"))
+        assertEquals(true, overdueOnly?.second)
         assertEquals(1, AcademicAssignmentsLogic.filterRows(rows, "pending", "操作系统").size)
         assertEquals("未提交" to true, AcademicAssignmentsLogic.statusMeta("99"))
         assertEquals("已批改" to false, AcademicAssignmentsLogic.statusMeta("1"))

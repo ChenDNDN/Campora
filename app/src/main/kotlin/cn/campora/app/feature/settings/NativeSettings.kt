@@ -438,7 +438,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                 interactionSource=rememberCampusPressSource(),
                                 onClick={openSchoolPicker()},
                                 enabled=!schoolBusy,
-                                modifier=Modifier.schoolAuthButtonSize(),
+                                modifier=Modifier.campusPrimaryButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 contentPadding=SchoolAuthButtonContentPadding,
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)
@@ -476,7 +476,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             Text("按右侧字母索引查找错误码，B 对应 BUPT，T 对应 TUST，A 对应通用错误。错误码用于定位认证阶段，不代表一定是密码错误。",fontSize=14.sp,color=muted)
                             val currentCode=schoolErrorCode(schoolStatus)
                             if(currentCode!=null) {
-                                Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline).padding(16.dp),
+                                Column(Modifier.fillMaxWidth().settingsCapsule(panel).padding(16.dp),
                                     verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                     Text("当前错误",fontSize=13.sp,color=muted)
                                     Text(currentCode,fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=ink)
@@ -497,7 +497,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                                     modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
                                 Text(group.summary,fontSize=13.sp,color=muted,
                                     modifier=Modifier.padding(horizontal=SettingsCapsule.horizontal))
-                                Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                                Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                                     group.codes.forEachIndexed { index,code ->
                                         if(index>0) SettingsCapsuleDivider()
                                         Column(Modifier.fillMaxWidth().padding(horizontal=SettingsCapsule.horizontal,vertical=14.dp),
@@ -558,7 +558,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         }
                     }
                     item(key="change-school") {
-                        Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        Box(Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
                             .campusClickable(enabled=!schoolBusy,role=Role.Button) { openSchoolPicker() },
                             contentAlignment=Alignment.Center) {
                             Text("切换学校",fontSize=16.sp,fontWeight=FontWeight.Medium,color=ink)
@@ -681,7 +681,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             Button(
                                 interactionSource=rememberCampusPressSource(),
                                 onClick=auth,
-                                modifier=Modifier.schoolAuthButtonSize(),
+                                modifier=Modifier.campusPrimaryButtonSize(),
                                 shape=RoundedCornerShape(50),
                                 contentPadding=SchoolAuthButtonContentPadding,
                                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=bg)
@@ -727,7 +727,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                         }
                     }
                     item(key="about-intro") {
-                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)
+                        Column(Modifier.fillMaxWidth().settingsCapsule(panel)
                             .padding(horizontal=20.dp,vertical=18.dp),
                             verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text("让校园生活更简单。",fontSize=17.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,color=ink)
@@ -738,7 +738,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                     item(key="about-links") {
                         val versionInfo=cloudMeta.versionInfo
                         val hasUpdate=versionInfo?.hasUpdate(BuildConfig.VERSION_CODE)==true
-                        val updateAccent=if(dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+                        val updateAccent=CampusPalette.success(dark)
                         val updateTrailing=when {
                             cloudMeta.checkingVersion -> "检查中..."
                             hasUpdate -> "发现 v${versionInfo!!.latestVersionName}"
@@ -746,7 +746,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
                             versionInfo!=null -> "已是最新"
                             else -> "点击检查"
                         }
-                        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+                        Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                             Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=!cloudMeta.checkingVersion,role=Role.Button) {
                                 if(hasUpdate && versionInfo!=null) {
                                     updateDialog=versionInfo
@@ -1019,13 +1019,13 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
             if(subtitle.isNotEmpty()) Text(subtitle,fontSize=13.sp,color=muted,modifier=Modifier.padding(top=3.dp))
         }
         Spacer(Modifier.width(8.dp))
-        if(external) Text("↗",fontSize=22.sp,color=muted,fontWeight=FontWeight.Medium)
+        if(external) Icon(CampusVectorIcons.externalArrow,"外部链接",tint=muted,modifier=Modifier.size(16.dp))
         else Icon(Icons.Default.KeyboardArrowRight,"进入",tint=muted,modifier=Modifier.size(22.dp))
     }
 }
 
 @Composable internal fun SettingsGroup(entries:List<SettingEntry>,panel:Color,outline:Color,ink:Color,muted:Color) {
-    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+    Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
         entries.forEachIndexed { i,e ->
             if(i>0) SettingsCapsuleDivider(startIndent=if(e.icon!=null) 56.dp else SettingsCapsule.horizontal)
             val actionModifier=if(e.checked!=null) Modifier.toggleable(
@@ -1100,7 +1100,7 @@ internal data class SettingEntry(val title:String,val icon:ImageVector?=null,val
 /** Shared single-choice control wrapped in a standalone 27dp small capsule. */
 @Composable internal fun GeneralChoiceCapsule(label:String,selected:String,options:List<Pair<String,String>>,
     panel:Color,outline:Color,ink:Color,muted:Color,enabled:Boolean=true,emptyLabel:String="未选择",onSelect:(String)->Unit) {
-    Box(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+    Box(Modifier.fillMaxWidth().settingsCapsule(panel)) {
         GeneralChoiceRow(label,selected,options,ink,muted,enabled,emptyLabel,onSelect)
     }
 }

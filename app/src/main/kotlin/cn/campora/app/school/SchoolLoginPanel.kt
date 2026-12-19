@@ -111,7 +111,7 @@ internal class SchoolLoginDraft {
                     interactionSource=rememberCampusPressSource(),
                     onClick={vm.sendTustSms()},
                     enabled=!busy,
-                    modifier=Modifier.schoolAuthButtonSize(),
+                    modifier=Modifier.campusPrimaryButtonSize(),
                     shape=RoundedCornerShape(50),
                     contentPadding=SchoolAuthButtonContentPadding
                 ) {
@@ -126,7 +126,7 @@ internal class SchoolLoginDraft {
             if(school.id=="bupt") {
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                        Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
                             .toggleable(value=rememberPassword,enabled=!busy,role=Role.Switch,
                                 interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
                                 onValueChange={ rememberPassword=it })
@@ -190,7 +190,7 @@ internal class SchoolLoginDraft {
         onClick=onClick,
         enabled=enabled,
         shape=RoundedCornerShape(50),
-        modifier=modifier.schoolAuthButtonSize(),
+        modifier=modifier.campusPrimaryButtonSize(),
         contentPadding=SchoolAuthButtonContentPadding,
         colors=ButtonDefaults.buttonColors(
             containerColor=containerColor,

@@ -63,6 +63,7 @@ import cn.campora.app.data.objects
 import cn.campora.app.data.text
 import cn.campora.app.design.CampusHintNote
 import cn.campora.app.design.CampusOverflowMenu
+import cn.campora.app.design.CampusSegmentedControl
 import cn.campora.app.design.CampusPalette
 import cn.campora.app.design.LocalCampusDark
 import cn.campora.app.design.campusClickable
@@ -181,29 +182,12 @@ internal fun visibleCourses(data: JSONObject, week: Int): Pair<List<JSONObject>,
                         }
                     }
                     // Segmented Week / Day capsule
-                    Row(
-                        Modifier.height(44.dp).clip(RoundedCornerShape(50))
-                            .background(controlFill).padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(false to "周", true to "日").forEach { (isDay, lbl) ->
-                            val on = daily == isDay
-                            Box(
-                                Modifier.fillMaxHeight().clip(RoundedCornerShape(50))
-                                    .background(if (on) cardFill else Color.Transparent)
-                                    .campusClickable(role = Role.Tab) { daily = isDay }
-                                    .padding(horizontal = 13.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    lbl,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (on) ink else muted
-                                )
-                            }
-                        }
-                    }
+                    CampusSegmentedControl(
+                        options = listOf(false to "周", true to "日"),
+                        selectedOption = daily,
+                        modifier = Modifier.width(92.dp),
+                        onSelect = { daily = it }
+                    )
                     // Compact Today pill
                     Box(
                         Modifier.height(44.dp).clip(RoundedCornerShape(50))

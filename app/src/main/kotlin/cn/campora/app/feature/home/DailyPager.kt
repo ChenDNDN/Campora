@@ -333,7 +333,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
             )
             Column(
                 Modifier.fillMaxWidth()
-                    .settingsCapsule(panel, outline)
+                    .settingsCapsule(panel)
                     .pointerInput(Unit) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { startOffset ->
@@ -452,7 +452,7 @@ internal val LocalDailyPage = staticCompositionLocalOf { false }
                     color = muted,
                     modifier = Modifier.padding(horizontal = SettingsCapsule.horizontal)
                 )
-                Column(Modifier.fillMaxWidth().settingsCapsule(panel, outline)) {
+                Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                     hidden.forEachIndexed { index, item ->
                         if (index > 0) SettingsCapsuleDivider()
                         Row(

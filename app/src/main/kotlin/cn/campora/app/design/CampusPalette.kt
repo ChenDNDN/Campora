@@ -54,6 +54,30 @@ internal object CampusPalette {
     fun accentContainer(dark:Boolean)=if(dark) darkAccentContainer else lightAccentContainer
     fun onAccentContainer(dark:Boolean)=if(dark) darkOnAccentContainer else lightOnAccentContainer
 
+    // Shared semantic colors (consistent across all pages)
+    val lightSuccess=Color(0xFF187449)
+    val darkSuccess=Color(0xFF7DD7A0)
+    val lightWarning=Color(0xFFB7790A)
+    val darkWarning=Color(0xFFF6C667)
+    val lightDanger=Color(0xFFC93428)
+    val darkDanger=Color(0xFFFF8379)
+
+    // Brand colors reserved for app icon, Welcome screen, and brand showcases
+    val brandLightBg=Color(0xFFF6F4EF)
+    val brandLightPrimary=Color(0xFF0E4F43)
+    val brandLightSecondary=Color(0xFF20765E) // WCAG AA on #F6F4EF
+    val brandDarkBg=Color(0xFF101917)
+    val brandDarkPrimary=Color(0xFF2EC492)
+    val brandDarkSecondary=Color(0xFFF4F1E8)
+
+    fun success(dark:Boolean)=if(dark) darkSuccess else lightSuccess
+    fun warning(dark:Boolean)=if(dark) darkWarning else lightWarning
+    fun danger(dark:Boolean)=if(dark) darkDanger else lightDanger
+    fun link(dark:Boolean)=glassNavigationAccent(dark)
+    fun disabled(dark:Boolean)=muted(dark).copy(alpha=.45f)
+    fun pressed(dark:Boolean)=if(dark) Color.White.copy(alpha=.08f) else Color.Black.copy(alpha=.05f)
+    fun selectedState(dark:Boolean)=if(dark) darkSelected else lightSelected
+
     /** Borderless pure white cards on light #F2F2F7; 6% white specular hairline on OLED #000000. */
     fun cardBorder(dark:Boolean):Color=if(dark) Color.White.copy(alpha=.06f) else Color.Transparent
     /** Ultra-crisp inset row divider matching Apple HIG / ChatGPT. */

@@ -498,7 +498,7 @@ internal class QqAccountRepository(
         if(!_state.value.consent || _state.value.busy || _state.value.cloudBusy) return
         val id=++qqAuthGeneration
         val opGen=sessionGeneration
-        _state.value=_state.value.copy(busy=true,message="正在打开 QQ 授权绑定")
+        _state.value=_state.value.copy(busy=true,message="")
         try {
             val context=requireAppContext()
             val t=initialize()
@@ -922,7 +922,7 @@ internal class QqAccountRepository(
         if(!_state.value.consent || _state.value.busy || _state.value.cloudBusy || session!=null) return
         val id=++qqAuthGeneration
         val startGen=sessionGeneration
-        _state.value=_state.value.copy(busy=true,message="正在打开 QQ 授权")
+        _state.value=_state.value.copy(busy=true,message="")
         try {
             val context=requireAppContext()
             val t=initialize()
