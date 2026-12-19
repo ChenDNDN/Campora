@@ -44,6 +44,7 @@ import cn.campora.app.school.*
     ssoCookies: List<PersistedSsoCookie>,
     onOpenExternal: (String) -> Unit,
     onUcloudSessionCaptured: ((String, String) -> Unit)? = null,
+    onDownload: ((url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, cookieHeader: String, referer: String) -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val dark = LocalCampusDark.current
@@ -158,6 +159,13 @@ import cn.campora.app.school.*
                     settings.allowContentAccess = false
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    if (onDownload != null) {
+                        setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                            val cookieHeader = runCatching { CookieManager.getInstance().getCookie(url).orEmpty() }.getOrDefault("")
+                            val referer = currentUrl.ifBlank { initialUrl }
+                            onDownload(url, userAgent.orEmpty(), contentDisposition.orEmpty(), mimetype.orEmpty(), contentLength, cookieHeader, referer)
+                        }
+                    }
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView?, newProgress: Int) {
                             progress = newProgress
@@ -175,6 +183,12 @@ import cn.campora.app.school.*
                             loading = false
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
+                            fitDesktopViewportIfNeeded(view, url)
+                            view?.postDelayed({
+                                if (view.isAttachedToWindow) {
+                                    fitDesktopViewportIfNeeded(view, view.url ?: url)
+                                }
+                            }, 650L)
                             if (url?.contains("ucloud.bupt.edu.cn", ignoreCase = true) == true) {
                                 val immediate = BuptWebSessionBridge.extractUcloudCookies()
                                 if (immediate != null) {
@@ -203,4 +217,48 @@ import cn.campora.app.school.*
             }
         )
     }
+}
+
+/** Scales desktop-only wide pages cleanly to fit screen width while leaving mobile pages and CAS logins untouched. */
+private fun fitDesktopViewportIfNeeded(view: WebView?, url: String?) {
+    if (view == null || url.isNullOrBlank()) return
+    if (url.contains("auth.bupt.edu.cn", ignoreCase = true)) return
+    val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
+    val dpWidth = (view.width / density).toInt()
+    if (dpWidth <= 0) return
+    val js = """
+        (function() {
+          try {
+            var href = location.href;
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (window.__camporaFitUrl === href && meta && meta.getAttribute('data-campora-fit') === '1') return;
+            var docEl = document.documentElement;
+            var body = document.body;
+            var contentW = Math.max(
+              docEl ? (docEl.scrollWidth || 0) : 0,
+              body ? (body.scrollWidth || 0) : 0
+            );
+            var dpW = $dpWidth;
+            if (contentW > dpW + 24) {
+              var fitScale = Math.max(0.25, Math.min(1.0, dpW / contentW));
+              var minScale = Math.max(0.2, fitScale * 0.85);
+              if (!meta) {
+                meta = document.createElement('meta');
+                meta.name = 'viewport';
+                (document.head || docEl).appendChild(meta);
+              }
+              meta.setAttribute(
+                'content',
+                'width=' + Math.round(contentW) +
+                ', initial-scale=' + fitScale.toFixed(4) +
+                ', minimum-scale=' + minScale.toFixed(4) +
+                ', maximum-scale=5.0, user-scalable=yes'
+              );
+              meta.setAttribute('data-campora-fit', '1');
+              window.__camporaFitUrl = href;
+            }
+          } catch (e) {}
+        })();
+    """.trimIndent()
+    view.evaluateJavascript(js, null)
 }

@@ -1,3 +1,25 @@
+# 1.3.29 / 123（应用内文件下载、欢迎页与认证动画优化、冷启动防闪屏及内置网页适配）
+
+- **应用内文件下载（`CampusDownloadsRepository.kt` / `CampusDownloadsPage.kt` / `CampusFixedHeader.kt` / `BuptWebViewerPage.kt` / `AcademicAssignmentsPage.kt` / `MainActivity.kt`）**：
+  - 通过 `MediaStore.Downloads`（`IS_PENDING` 原子写入）直接将文件保存至系统公共目录 `Download/Campora/`，在 `minSdk 31` 下无需额外存储权限；支持 RFC 5987 UTF-8 文件名解析、常见 MIME 回退扩展名、512 MB 单文件上限、取消、重试、删除、清空记录（二次确认）、系统应用打开 / 分享，索引不落盘 Cookie，退出登录不会自动删除已下载文件；
+  - 右上角 `+` 快捷卡片在「扫一扫」与「设置」之间新增「下载内容」入口；全屏「下载内容」页复用渐进模糊顶栏、`48dp` 固定返回圆钮、溢出菜单、进度条与页内底部 Snackbar 提示；
+  - 接入内置网页 `setDownloadListener`（透传 `CookieManager` Cookie、`Referer`、`User-Agent` 等）与作业附件直下，下载开始 / 完成在外部页面展示「查看」Snackbar 跳转入口。
+- **欢迎页、认证按钮动画与顶栏一致性（`AuthStepMotion.kt` / `WelcomeAnimatedScreen.kt` / `CampusAccountOnboarding.kt` / `AuthFormComponents.kt` / `CampusComponents.kt` / `SchoolLoginPanel.kt` / `MobileAcademicPage.kt` / `MainActivity.kt`）**：
+  - 保持欢迎页在同一 Compose 分组并提升 `WelcomeTypewriterState`，从欢迎页切至邮箱页时不重置打字进度，返回后从原字符与阶段继续；
+  - 统一 `CampusSpinnerToCheck` 单画布状态动画（`LOADING` / `SUCCESS` / `FAILURE`）：认证/连接中仅显示居中 `24dp` 圆环，成功无缝形变为圆圈对勾并触发一次触觉反馈（`580ms` 停留），失败形变为叉号并做 `260ms` 阻尼水平抖动（`950ms` 停留后恢复，取消 QQ 授权平静恢复不抖动）；覆盖统一身份认证、移动教务连接、QQ 登录、注册账户与邮箱登录按钮；
+  - 将根层 `CampusFixedHeader` 抬升至登录引导层之上，使表单页退出返回主页时保持单一固定 `48dp` 圆钮并连续形变 `← → ≡`，消除双圆钮阴影重影。
+- **冷启动防闪屏（`CampusBackupRepository.kt` / `Data.kt` / `MainActivity.kt`）**：
+  - 使用同步 `SharedPreferences("campora_launch_flags")`（`commit()`）与 DataStore 及 `rememberSaveable` 锁存协同记录 `account_onboarding_seen`，首帧即知晓引导状态，消除重启 App 闪现数帧欢迎页的问题。
+- **内置网页桌面端缩放与校园通知地址（`BuptWebViewerPage.kt` / `BuptWebSessionBridge.kt` / `CampusHubPages.kt`）**：
+  - 新增 `fitDesktopViewportIfNeeded` 在页面加载完成后（含 `650ms` SPA 复检）对横向溢出的桌面版网页自动按屏宽等比缩放并保留双指缩放，不影响移动版网页与 `auth.bupt.edu.cn`；
+  - 将北邮官方校园通知地址更新为 `https://mymob.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154`。
+- **测试与验证**：
+  - 新增 `CampusDownloadsTest` 并更新 `BuptUcloudAndSessionTest`；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（47 suites / 182 tests / 0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与 `:app:assembleDebug`；
+  - iQOO 13 真机下载、通知栏/文件管理器可见性、带鉴权附件、冷启动防闪屏与覆盖安装尚未实测（未验证）。
+
+---
+
 # 1.3.28 / 122（欢迎页竖线光标与打字震动、公告视觉样式恢复）
 
 - **欢迎页（`WelcomeAnimatedScreen.kt`）**：

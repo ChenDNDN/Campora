@@ -1,5 +1,21 @@
 package cn.campora.app.design
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -7,20 +23,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -229,6 +253,8 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
     enabled: Boolean = true,
     interactive: Boolean = true,
     busy: Boolean = false,
+    succeeded: Boolean = false,
+    failed: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -249,28 +275,44 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
         CampusButtonStyle.SECONDARY -> CampusPalette.cardBorder(dark)
         CampusButtonStyle.GHOST_OUTLINED -> CampusPalette.outline(dark)
     }
+    val activeOutcome = busy || succeeded || failed
+    val outcome = when {
+        succeeded -> CampusSpinnerOutcome.SUCCESS
+        failed -> CampusSpinnerOutcome.FAILURE
+        else -> CampusSpinnerOutcome.LOADING
+    }
     Box(
         modifier = modifier
             .campusPrimaryButtonSize()
             .clip(CampusShapes.pill)
-            .background(if (enabled || busy) bg else bg.copy(alpha = 0.55f))
+            .background(if (enabled || activeOutcome) bg else bg.copy(alpha = 0.55f))
             .then(if (borderColor.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, borderColor, CampusShapes.pill) else Modifier)
-            .campusClickable(enabled = enabled && interactive && !busy, role = Role.Button, onClick = onClick)
+            .campusClickable(enabled = enabled && interactive && !activeOutcome, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = fg, strokeWidth = 2.dp)
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                leadingIcon?.invoke()
-                CampusCenteredButtonText(
-                    text = text,
-                    color = if (enabled) fg else fg.copy(alpha = 0.55f)
-                )
+        AnimatedContent(
+            targetState = activeOutcome,
+            transitionSpec = {
+                ((fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(180))) togetherWith fadeOut(tween(110)))
+                    .using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.Center,
+            label = "campusButtonState"
+        ) { active ->
+            if (active) {
+                CampusSpinnerToCheck(outcome = outcome, contentColor = fg)
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    leadingIcon?.invoke()
+                    CampusCenteredButtonText(
+                        text = text,
+                        color = if (enabled) fg else fg.copy(alpha = 0.55f)
+                    )
+                }
             }
         }
     }
@@ -389,6 +431,159 @@ internal enum class CampusButtonStyle { PRIMARY, SECONDARY, GHOST_OUTLINED }
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+internal enum class CampusSpinnerOutcome { LOADING, SUCCESS, FAILURE }
+
+/** Seamless single-canvas ring spinner that locks into a full circle and draws a checkmark or cross. */
+@Composable internal fun CampusSpinnerToCheck(
+    outcome: CampusSpinnerOutcome,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    sizeDp: Dp = 24.dp,
+    durationMs: Int = 360
+) {
+    val tapFeedback = rememberCampusTapFeedback()
+    val morph = remember { Animatable(if (outcome == CampusSpinnerOutcome.LOADING) 0f else 1f) }
+    val shakeDp = remember { Animatable(0f) }
+    val angle = if (outcome == CampusSpinnerOutcome.LOADING) {
+        val transition = rememberInfiniteTransition(label = "spinnerRing")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(860, easing = LinearEasing)),
+            label = "spinnerRingAngle"
+        )
+        value
+    } else 0f
+
+    LaunchedEffect(outcome) {
+        when (outcome) {
+            CampusSpinnerOutcome.LOADING -> {
+                shakeDp.snapTo(0f)
+                morph.snapTo(0f)
+            }
+            CampusSpinnerOutcome.SUCCESS -> {
+                shakeDp.snapTo(0f)
+                tapFeedback()
+                morph.animateTo(1f, tween(durationMs, easing = FastOutSlowInEasing))
+            }
+            CampusSpinnerOutcome.FAILURE -> {
+                tapFeedback()
+                morph.animateTo(1f, tween(durationMs, easing = FastOutSlowInEasing))
+                shakeDp.animateTo(
+                    targetValue = 0f,
+                    animationSpec = keyframes {
+                        durationMillis = 260
+                        0f at 0
+                        -4.5f at 52
+                        4.5f at 104
+                        -3f at 156
+                        2f at 208
+                        0f at 260
+                    }
+                )
+            }
+        }
+    }
+
+    Canvas(
+        modifier
+            .requiredSize(sizeDp)
+            .graphicsLayer { translationX = shakeDp.value.dp.toPx() }
+            .semantics {
+                contentDescription = when (outcome) {
+                    CampusSpinnerOutcome.LOADING -> "处理中"
+                    CampusSpinnerOutcome.SUCCESS -> "操作成功"
+                    CampusSpinnerOutcome.FAILURE -> "操作失败"
+                }
+            }
+    ) {
+        val w = 2.2.dp.toPx()
+        val inset = w / 2f
+        val arcSize = Size(size.width - w, size.height - w)
+        val p = morph.value
+        if (outcome == CampusSpinnerOutcome.LOADING && p < 0.001f) {
+            drawCircle(
+                color = contentColor.copy(alpha = 0.18f),
+                radius = size.minDimension / 2f - inset,
+                style = Stroke(w)
+            )
+            rotate(angle) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0f to contentColor.copy(alpha = 0f),
+                        0.25f to contentColor.copy(alpha = 0.35f),
+                        0.85f to contentColor,
+                        1f to contentColor
+                    ),
+                    startAngle = 0f,
+                    sweepAngle = 275f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(w, cap = StrokeCap.Round)
+                )
+            }
+        } else {
+            val circleP = (p / 0.55f).coerceIn(0f, 1f)
+            val glyphP = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            drawCircle(
+                color = contentColor.copy(alpha = 0.18f * (1f - circleP)),
+                radius = size.minDimension / 2f - inset,
+                style = Stroke(w)
+            )
+            drawArc(
+                color = contentColor,
+                startAngle = -90f,
+                sweepAngle = 360f * circleP,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(w, cap = StrokeCap.Round)
+            )
+            if (glyphP > 0f) {
+                if (outcome == CampusSpinnerOutcome.FAILURE) {
+                    val c1 = Offset(size.width * 0.34f, size.height * 0.34f)
+                    val c2 = Offset(size.width * 0.66f, size.height * 0.66f)
+                    val c3 = Offset(size.width * 0.66f, size.height * 0.34f)
+                    val c4 = Offset(size.width * 0.34f, size.height * 0.66f)
+                    val leg1 = (glyphP / 0.5f).coerceIn(0f, 1f)
+                    val leg2 = ((glyphP - 0.5f) / 0.5f).coerceIn(0f, 1f)
+                    drawLine(
+                        contentColor, c1,
+                        Offset(c1.x + (c2.x - c1.x) * leg1, c1.y + (c2.y - c1.y) * leg1),
+                        w, StrokeCap.Round
+                    )
+                    if (leg2 > 0f) {
+                        drawLine(
+                            contentColor, c3,
+                            Offset(c3.x + (c4.x - c3.x) * leg2, c3.y + (c4.y - c3.y) * leg2),
+                            w, StrokeCap.Round
+                        )
+                    }
+                } else {
+                    val p1 = Offset(size.width * 0.28f, size.height * 0.52f)
+                    val p2 = Offset(size.width * 0.44f, size.height * 0.67f)
+                    val p3 = Offset(size.width * 0.73f, size.height * 0.36f)
+                    val leg1 = (glyphP / 0.45f).coerceIn(0f, 1f)
+                    val leg2 = ((glyphP - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                    drawLine(
+                        contentColor, p1,
+                        Offset(p1.x + (p2.x - p1.x) * leg1, p1.y + (p2.y - p1.y) * leg1),
+                        w, StrokeCap.Round
+                    )
+                    if (leg2 > 0f) {
+                        drawLine(
+                            contentColor, p2,
+                            Offset(p2.x + (p3.x - p2.x) * leg2, p2.y + (p3.y - p2.y) * leg2),
+                            w, StrokeCap.Round
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

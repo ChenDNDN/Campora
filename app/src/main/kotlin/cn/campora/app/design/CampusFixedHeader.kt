@@ -246,9 +246,12 @@ internal object CampusHeaderGeometry {
                 HeaderMorphIcon(HeaderGlyph.Plus,HeaderGlyph.Minus,HeaderGlyph.Info,{quickReveal.value},{infoProgress()},ink)
             }
             if(right==HeaderRight.Plus && menuEligible) {
-                CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","设置")),revealState=quickReveal) {
+                CampusOverflowMenu(quickMenu.state,belowTrigger=true,menuWidth=campusOverflowWidth(listOf("扫一扫","下载内容","设置")),revealState=quickReveal) {
                     FloatingMenuRow("扫一扫",scanGlyph,ink,first=true) {
                         navigateFromMenu("scanner")
+                    }
+                    FloatingMenuRow("下载内容",SettingsGlyphs.download,ink) {
+                        navigateFromMenu("downloads")
                     }
                     FloatingMenuRow("设置",Icons.Outlined.Settings,ink,last=true) {
                         navigateFromMenu("settings")

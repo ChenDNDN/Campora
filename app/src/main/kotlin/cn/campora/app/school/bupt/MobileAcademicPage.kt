@@ -55,7 +55,26 @@ import cn.campora.app.school.*
     val dark=bg==CampusPalette.darkBackground
     val fill=if(dark) CampusPalette.darkControl else Color.White
     val buttonInk=if(dark) Color.Black else Color.White
-    val ready=state.account==account && !state.busy && !state.loginSucceeded
+    var wasBusy by remember { mutableStateOf(false) }
+    var connectFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(state.busy, state.loginSucceeded, state.connected) {
+        if (state.busy) {
+            wasBusy = true
+            connectFailed = false
+        } else if (wasBusy) {
+            wasBusy = false
+            if (!state.loginSucceeded && !state.connected) {
+                connectFailed = true
+            }
+        }
+    }
+    LaunchedEffect(connectFailed) {
+        if (connectFailed) {
+            kotlinx.coroutines.delay(950L)
+            connectFailed = false
+        }
+    }
+    val ready=state.account==account && !state.busy && !state.loginSucceeded && !connectFailed
     val canConnect=ready && password.isNotBlank()
     val connect:()->Unit={
         if(canConnect) {
@@ -77,6 +96,7 @@ import cn.campora.app.school.*
                 busyLabel="连接中",
                 busy=state.busy,
                 succeeded=state.loginSucceeded,
+                failed=connectFailed,
                 enabled=canConnect,
                 containerColor=ink,
                 contentColor=buttonInk,

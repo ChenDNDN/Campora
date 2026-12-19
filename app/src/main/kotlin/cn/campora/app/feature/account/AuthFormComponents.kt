@@ -1,5 +1,12 @@
 package cn.campora.app.feature.account
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,30 +166,48 @@ internal fun AuthStatusHint(message: String, isError: Boolean, accent: Color) {
 internal fun AuthQqBarButton(
     enabled: Boolean = true,
     busy: Boolean = false,
+    succeeded: Boolean = false,
+    failed: Boolean = false,
     onClick: () -> Unit
 ) {
+    val activeState = busy || succeeded || failed
+    val outcome = when {
+        succeeded -> CampusSpinnerOutcome.SUCCESS
+        failed -> CampusSpinnerOutcome.FAILURE
+        else -> CampusSpinnerOutcome.LOADING
+    }
     Box(
         Modifier.campusPrimaryButtonSize()
             .clip(CampusShapes.pill)
-            .background(if (enabled || busy) QqBrandBlue else QqBrandBlue.copy(alpha = 0.55f))
-            .campusClickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .background(if (enabled || activeState) QqBrandBlue else QqBrandBlue.copy(alpha = 0.55f))
+            .campusClickable(enabled = enabled && !activeState, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QqSymbolGlyph()
-                CampusCenteredButtonText(
-                    "使用 QQ 账户继续",
-                    fontSize = SchoolAuthButtonTextSize,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White
-                )
+        AnimatedContent(
+            targetState = activeState,
+            transitionSpec = {
+                ((fadeIn(tween(180)) + scaleIn(initialScale = 0.94f, animationSpec = tween(180))) togetherWith fadeOut(tween(110)))
+                    .using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.Center,
+            label = "qqAuthButtonState"
+        ) { active ->
+            if (active) {
+                CampusSpinnerToCheck(outcome = outcome, contentColor = Color.White)
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QqSymbolGlyph()
+                    CampusCenteredButtonText(
+                        "使用 QQ 账户继续",
+                        fontSize = SchoolAuthButtonTextSize,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White
+                    )
+                }
             }
         }
     }
@@ -195,6 +220,8 @@ internal fun AuthPillButton(
     enabled: Boolean = true,
     interactive: Boolean = true,
     busy: Boolean = false,
+    succeeded: Boolean = false,
+    failed: Boolean = false,
     ghostOutlined: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
@@ -210,6 +237,8 @@ internal fun AuthPillButton(
         enabled = enabled,
         interactive = interactive,
         busy = busy,
+        succeeded = succeeded,
+        failed = failed,
         leadingIcon = leadingIcon,
         onClick = onClick
     )

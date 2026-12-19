@@ -262,7 +262,8 @@ internal object AcademicAssignmentsLogic {
     onSyncUcloud: () -> Unit = {},
     onLoadDetail: (String) -> Unit = {},
     onOpenUcloudWeb: (() -> Unit)? = null,
-    onOpenAssignmentWeb: ((String) -> Unit)? = null
+    onOpenAssignmentWeb: ((String) -> Unit)? = null,
+    onDownloadAttachment: ((url: String, fileName: String) -> Unit)? = null
 ) {
     val dark = LocalCampusDark.current
     val cardFill = CampusPalette.card(dark)
@@ -577,7 +578,10 @@ internal object AcademicAssignmentsLogic {
                                                     Modifier.clip(RoundedCornerShape(12.dp))
                                                         .background(controlFill)
                                                         .then(
-                                                            if (downloadUrl.isNotBlank()) Modifier.campusClickable(role = Role.Button) { open(downloadUrl) }
+                                                            if (downloadUrl.isNotBlank()) Modifier.campusClickable(role = Role.Button) {
+                                                                if (onDownloadAttachment != null) onDownloadAttachment(downloadUrl, res.name)
+                                                                else open(downloadUrl)
+                                                            }
                                                             else Modifier
                                                         )
                                                         .padding(horizontal = 10.dp, vertical = 6.dp),

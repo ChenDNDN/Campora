@@ -373,11 +373,27 @@ class CampusRepository(private val context: Context) {
         context.settings.edit { it[stringPreferencesKey("daily_channels")] = DailyChannelPolicy.encode(channels) }
     }
 
+    // Synchronous launch flag eliminates cold-start race / DataStore flush delay that flashed Welcome.
+    private val launchPrefs by lazy { context.getSharedPreferences("campora_launch_flags", Context.MODE_PRIVATE) }
+
+    internal fun isOnboardingSeenSync(): Boolean =
+        launchPrefs.getBoolean("account_onboarding_seen", false)
+
+    internal fun markAccountOnboardingSeenSync() {
+        launchPrefs.edit().putBoolean("account_onboarding_seen", true).commit()
+    }
+
     internal val accountOnboardingSeen = context.settings.data.catch { e -> if (e is java.io.IOException) emit(emptyPreferences()) else throw e }.map {
-        it[booleanPreferencesKey("account_onboarding_seen")] ?: false
+        val dsSeen = it[booleanPreferencesKey("account_onboarding_seen")] ?: false
+        val syncSeen = isOnboardingSeenSync()
+        if (dsSeen && !syncSeen) {
+            markAccountOnboardingSeenSync()
+        }
+        dsSeen || syncSeen
     }
 
     internal suspend fun markAccountOnboardingSeen() {
+        markAccountOnboardingSeenSync()
         context.settings.edit { it[booleanPreferencesKey("account_onboarding_seen")] = true }
     }
 

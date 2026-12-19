@@ -219,7 +219,7 @@ import cn.campora.app.navigation.BusinessNavigation
             CampusButton(text = "免密查看北邮官方通知") { go("bupt_web/notices") }
             Spacer(Modifier.height(8.dp))
         }
-        External("https://my.bupt.edu.cn/list.jsp?urltype=tree.TreeTempUrl&wbtreeid=1154", "浏览器打开官方通知", open)
+        External(cn.campora.app.school.bupt.BuptWebSessionBridge.OFFICIAL_NOTICES_URL, "浏览器打开官方通知", open)
     }
     val notices = ref.optJSONArray("notices").objects()
     if (notices.isEmpty()) item { Text("没有内置参考通知", color = MaterialTheme.colorScheme.onSurfaceVariant) }

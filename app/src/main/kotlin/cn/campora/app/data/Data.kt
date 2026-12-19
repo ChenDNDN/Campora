@@ -25,6 +25,7 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     internal val qqAccount=QqAccountRepository(app,viewModelScope)
     internal val mobileAcademic=MobileAcademicRepository(app,viewModelScope)
     internal val buptUcloud=BuptUcloudRepository(app,viewModelScope)
+    internal val downloads=CampusDownloadsRepository(app,viewModelScope)
     val data = repo.data
     private val schoolStore=SchoolIdentityStore(app)
     private val _schoolIdentity=MutableStateFlow<SchoolIdentity?>(null)
@@ -462,8 +463,15 @@ class CampusViewModel(app: Application): AndroidViewModel(app) {
     val appIcon = repo.appIcon.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),AppIconOption.DARK)
     internal val dailyChannels = repo.dailyChannels.stateIn(viewModelScope,SharingStarted.Eagerly,dailyDestinations)
     internal fun setDailyChannels(channels:List<DailyDestination>) = run { repo.setDailyChannels(channels) }
-    internal val accountOnboardingSeen:StateFlow<Boolean?> = repo.accountOnboardingSeen.stateIn(viewModelScope,SharingStarted.Eagerly,null)
-    internal fun markAccountOnboardingSeen() = run { repo.markAccountOnboardingSeen() }
+    internal val accountOnboardingSeen:StateFlow<Boolean?> = repo.accountOnboardingSeen.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        if(repo.isOnboardingSeenSync()) true else null
+    )
+    internal fun markAccountOnboardingSeen() {
+        repo.markAccountOnboardingSeenSync()
+        run { repo.markAccountOnboardingSeen() }
+    }
     private val _reference = MutableStateFlow(JSONObject()); val reference = _reference.asStateFlow()
     private val _message = MutableStateFlow(""); val message = _message.asStateFlow()
     private val _pending = MutableStateFlow<JSONObject?>(null); val pending = _pending.asStateFlow()

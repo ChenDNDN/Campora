@@ -55,6 +55,8 @@ internal fun CampusAccountOnboardingScreen(
     showTopBackButton: Boolean = true,
     active: Boolean = true,
     onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
+    onStepChange: ((AuthFlowStep) -> Unit)? = null,
+    onHoldForSuccess: ((Boolean) -> Unit)? = null,
     onSkip: () -> Unit,
     onAuthenticated: () -> Unit
 ) {
@@ -65,6 +67,8 @@ internal fun CampusAccountOnboardingScreen(
         showTopBackButton = showTopBackButton,
         active = active,
         onRegisterBackHandler = onRegisterBackHandler,
+        onStepChange = onStepChange,
+        onHoldForSuccess = onHoldForSuccess,
         open = open,
         onSkip = onSkip,
         onAuthenticated = onAuthenticated
@@ -80,6 +84,8 @@ private fun CampusAuthFlowHost(
     showTopBackButton: Boolean,
     active: Boolean = true,
     onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
+    onStepChange: ((AuthFlowStep) -> Unit)? = null,
+    onHoldForSuccess: ((Boolean) -> Unit)? = null,
     open: (String) -> Unit,
     openPrivacy: (() -> Unit)? = null,
     onSkip: (() -> Unit)?,
@@ -97,6 +103,7 @@ private fun CampusAuthFlowHost(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val confirmPasswordFocus = remember { FocusRequester() }
+    val welcomeTypewriterState = remember { WelcomeTypewriterState() }
 
     var step by rememberSaveable { mutableStateOf(if (startAtWelcome) AuthFlowStep.WELCOME else AuthFlowStep.EMAIL) }
     var verifyReturnStep by rememberSaveable { mutableStateOf(AuthFlowStep.EMAIL) }
@@ -116,12 +123,18 @@ private fun CampusAuthFlowHost(
     var authAttemptGen by remember { mutableIntStateOf(0) }
 
     var showQqConsent by remember { mutableStateOf(false) }
+    var qqAuthStarted by remember { mutableStateOf(false) }
+    var qqSucceeded by remember { mutableStateOf(false) }
+    var qqFailed by remember { mutableStateOf(false) }
+    var emailAuthStarted by remember { mutableStateOf(false) }
+    var emailSucceeded by remember { mutableStateOf(false) }
+    var emailFailed by remember { mutableStateOf(false) }
     var confirmDiscardSetPassword by remember { mutableStateOf(false) }
     var confirmSkipPassword by remember { mutableStateOf(false) }
 
     val qqBusy = state.busy
     val emailBusy = state.cloudBusy
-    val busy = qqBusy || emailBusy
+    val busy = qqBusy || emailBusy || qqSucceeded || qqFailed || emailSucceeded || emailFailed
 
     LaunchedEffect(state.profile) {
         if (state.profile != null) {
@@ -129,7 +142,63 @@ private fun CampusAuthFlowHost(
             confirmPassword = ""
             code = ""
             signupToken = ""
+            when {
+                emailAuthStarted -> emailSucceeded = true
+                qqAuthStarted -> qqSucceeded = true
+                !qqSucceeded && !emailSucceeded -> {
+                    onHoldForSuccess?.invoke(false)
+                    onAuthenticated()
+                }
+            }
+        }
+    }
+
+    // Separate effect keyed only on qqSucceeded/emailSucceeded so state.busy changes never cancel the 580ms hold.
+    LaunchedEffect(qqSucceeded, emailSucceeded) {
+        if (qqSucceeded || emailSucceeded) {
+            delay(580L)
+            onHoldForSuccess?.invoke(false)
             onAuthenticated()
+        }
+    }
+
+    LaunchedEffect(state.cloudBusy, state.profile) {
+        if (emailAuthStarted && !state.cloudBusy && state.profile == null && !emailSucceeded) {
+            emailAuthStarted = false
+            if (state.message.isNotBlank()) {
+                emailFailed = true
+            } else {
+                onHoldForSuccess?.invoke(false)
+            }
+        }
+    }
+
+    LaunchedEffect(emailFailed) {
+        if (emailFailed) {
+            delay(950L)
+            emailFailed = false
+            onHoldForSuccess?.invoke(false)
+        }
+    }
+
+    LaunchedEffect(state.busy, state.profile) {
+        if (qqAuthStarted && !state.busy && state.profile == null && !qqSucceeded) {
+            qqAuthStarted = false
+            val isCancel = state.message.contains("取消")
+            if (!isCancel && state.message.isNotBlank()) {
+                qqFailed = true
+            } else {
+                onHoldForSuccess?.invoke(false)
+            }
+        }
+    }
+
+    LaunchedEffect(qqFailed) {
+        if (qqFailed) {
+            // 360ms circle-to-X draw + damped shake + hold before returning calmly to idle.
+            delay(950L)
+            qqFailed = false
+            onHoldForSuccess?.invoke(false)
         }
     }
 
@@ -232,12 +301,16 @@ private fun CampusAuthFlowHost(
         focus.clearFocus()
         keyboard?.hide()
         val gen = ++authAttemptGen
+        emailAuthStarted = true
+        emailSucceeded = false
+        emailFailed = false
+        onHoldForSuccess?.invoke(true)
         repo.completeEmailSignup(email, signupToken, password) {
             if (!active || gen != authAttemptGen) return@completeEmailSignup
             password = ""
             confirmPassword = ""
             signupToken = ""
-            onAuthenticated()
+            emailSucceeded = true
         }
     }
 
@@ -251,10 +324,14 @@ private fun CampusAuthFlowHost(
         focus.clearFocus()
         keyboard?.hide()
         val gen = ++authAttemptGen
+        emailAuthStarted = true
+        emailSucceeded = false
+        emailFailed = false
+        onHoldForSuccess?.invoke(true)
         repo.loginWithEmail(email, password) {
             if (!active || gen != authAttemptGen) return@loginWithEmail
             password = ""
-            onAuthenticated()
+            emailSucceeded = true
         }
     }
 
@@ -280,6 +357,7 @@ private fun CampusAuthFlowHost(
 
     BackHandler(enabled = active) { handleBack() }
     SideEffect { onRegisterBackHandler?.invoke(::handleBack) }
+    LaunchedEffect(step) { onStepChange?.invoke(step) }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blockChromeTouches())
@@ -290,7 +368,11 @@ private fun CampusAuthFlowHost(
                     dark = dark,
                     panel = panel,
                     qqBusy = qqBusy,
+                    qqSucceeded = qqSucceeded,
+                    qqFailed = qqFailed,
                     emailBusy = emailBusy,
+                    active = (step == AuthFlowStep.WELCOME && active),
+                    typewriterState = welcomeTypewriterState,
                     onQqClick = ::triggerQqClick,
                     onEmailClick = {
                         authAttemptGen++
@@ -428,7 +510,7 @@ private fun CampusAuthFlowHost(
                                             )
                                         }
                                         AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, onClick = ::triggerQqClick)
+                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, succeeded = qqSucceeded, failed = qqFailed, onClick = ::triggerQqClick)
                                     }
 
                                     AuthFlowStep.VERIFY_CODE -> {
@@ -496,7 +578,7 @@ private fun CampusAuthFlowHost(
                                             )
                                         }
                                         AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, onClick = ::triggerQqClick)
+                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, succeeded = qqSucceeded, failed = qqFailed, onClick = ::triggerQqClick)
                                     }
 
                                     AuthFlowStep.SET_PASSWORD -> {
@@ -573,6 +655,8 @@ private fun CampusAuthFlowHost(
                                             enabled = policy.ok && matches,
                                             interactive = !busy,
                                             busy = emailBusy,
+                                            succeeded = emailSucceeded,
+                                            failed = emailFailed,
                                             onClick = ::submitSetPassword
                                         )
                                         AuthOrDivider(outline, muted)
@@ -620,10 +704,12 @@ private fun CampusAuthFlowHost(
                                             filled = true,
                                             interactive = !busy,
                                             busy = emailBusy,
+                                            succeeded = emailSucceeded,
+                                            failed = emailFailed,
                                             onClick = ::submitLoginPassword
                                         )
                                         AuthOrDivider(outline, muted)
-                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, onClick = ::triggerQqClick)
+                                        AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, succeeded = qqSucceeded, failed = qqFailed, onClick = ::triggerQqClick)
                                         AuthPillButton(
                                             text = "改用邮箱验证码登录",
                                             filled = false,
@@ -679,7 +765,13 @@ private fun CampusAuthFlowHost(
             onConfirm = {
                 showQqConsent = false
                 repo.grantConsent {
-                    activity?.let(repo::login) ?: Unit
+                    activity?.let { act ->
+                        qqAuthStarted = true
+                        qqSucceeded = false
+                        qqFailed = false
+                        onHoldForSuccess?.invoke(true)
+                        repo.login(act)
+                    } ?: Unit
                 }
             }
         )

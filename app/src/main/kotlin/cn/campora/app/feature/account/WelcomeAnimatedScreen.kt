@@ -60,6 +60,15 @@ internal val welcomePhrases = listOf(
     )
 )
 
+internal enum class WelcomeTypePhase { TYPING, HOLDING, DELETING, GAP }
+
+@Stable
+internal class WelcomeTypewriterState(initialFullLength: Int = 0) {
+    var phraseIndex by mutableIntStateOf(0)
+    var visibleChars by mutableIntStateOf(initialFullLength)
+    var phase by mutableStateOf(WelcomeTypePhase.TYPING)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WelcomeAnimatedScreen(
@@ -67,7 +76,11 @@ internal fun WelcomeAnimatedScreen(
     dark: Boolean,
     panel: Color,
     qqBusy: Boolean,
+    qqSucceeded: Boolean = false,
+    qqFailed: Boolean = false,
     emailBusy: Boolean,
+    active: Boolean = true,
+    typewriterState: WelcomeTypewriterState = remember { WelcomeTypewriterState() },
     onQqClick: () -> Unit,
     onEmailClick: () -> Unit,
     onSkip: () -> Unit
@@ -86,49 +99,55 @@ internal fun WelcomeAnimatedScreen(
     }
 
     val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    var phraseIndex by remember { mutableIntStateOf(0) }
-    var visibleChars by remember {
-        mutableIntStateOf(if (animatorsEnabled) 0 else welcomePhrases[0].headline.length)
-    }
-    var isTypingOrDeleting by remember { mutableStateOf(false) }
+    val running = active && isResumed && animatorsEnabled
     var cursorVisible by remember { mutableStateOf(true) }
-    val phrase = welcomePhrases[phraseIndex]
+    val phrase = welcomePhrases[typewriterState.phraseIndex]
     val onTypeTick = rememberCampusTickFeedback()
+    val isTypingOrDeleting = typewriterState.phase == WelcomeTypePhase.TYPING || typewriterState.phase == WelcomeTypePhase.DELETING
 
-    // Pause typewriter when backgrounded; show full copy immediately when system animations are off.
-    LaunchedEffect(phraseIndex, isResumed, animatorsEnabled) {
-        val target = phrase.headline.length
+    // Resume from the exact character & phase when returning from Email or background; freeze while inactive.
+    LaunchedEffect(running, animatorsEnabled) {
         if (!animatorsEnabled) {
-            isTypingOrDeleting = false
-            visibleChars = target
+            typewriterState.visibleChars = welcomePhrases[typewriterState.phraseIndex].headline.length
+            typewriterState.phase = WelcomeTypePhase.HOLDING
             return@LaunchedEffect
         }
-        if (!isResumed) {
-            isTypingOrDeleting = false
-            return@LaunchedEffect
+        if (!running) return@LaunchedEffect
+        while (true) {
+            val currentPhrase = welcomePhrases[typewriterState.phraseIndex]
+            val target = currentPhrase.headline.length
+            when (typewriterState.phase) {
+                WelcomeTypePhase.TYPING -> {
+                    while (typewriterState.visibleChars < target) {
+                        delay(72L)
+                        typewriterState.visibleChars += 1
+                        onTypeTick()
+                    }
+                    typewriterState.phase = WelcomeTypePhase.HOLDING
+                }
+                WelcomeTypePhase.HOLDING -> {
+                    delay(2_200L)
+                    typewriterState.phase = WelcomeTypePhase.DELETING
+                }
+                WelcomeTypePhase.DELETING -> {
+                    while (typewriterState.visibleChars > 0) {
+                        delay(32L)
+                        typewriterState.visibleChars -= 1
+                    }
+                    typewriterState.phase = WelcomeTypePhase.GAP
+                }
+                WelcomeTypePhase.GAP -> {
+                    delay(180L)
+                    typewriterState.phraseIndex = (typewriterState.phraseIndex + 1) % welcomePhrases.size
+                    typewriterState.phase = WelcomeTypePhase.TYPING
+                }
+            }
         }
-        visibleChars = 0
-        isTypingOrDeleting = true
-        for (i in 1..target) {
-            delay(72L)
-            visibleChars = i
-            onTypeTick()
-        }
-        isTypingOrDeleting = false
-        delay(2_200L)
-        isTypingOrDeleting = true
-        for (i in (target - 1) downTo 0) {
-            delay(32L)
-            visibleChars = i
-        }
-        isTypingOrDeleting = false
-        delay(180L)
-        phraseIndex = (phraseIndex + 1) % welcomePhrases.size
     }
 
-    // Authentic input caret: solid while typing/deleting, crisp 530ms step blink while waiting.
-    LaunchedEffect(isTypingOrDeleting, isResumed, animatorsEnabled) {
-        if (!animatorsEnabled || !isResumed || isTypingOrDeleting) {
+    // Authentic input caret: solid while typing/deleting or paused, crisp 530ms step blink while waiting.
+    LaunchedEffect(isTypingOrDeleting, running) {
+        if (!running || isTypingOrDeleting) {
             cursorVisible = true
             return@LaunchedEffect
         }
@@ -208,7 +227,7 @@ internal fun WelcomeAnimatedScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = phrase.headline.take(visibleChars),
+                        text = phrase.headline.take(typewriterState.visibleChars),
                         modifier = Modifier.weight(1f, fill = false),
                         fontSize = 27.sp,
                         lineHeight = 34.sp,
@@ -216,7 +235,7 @@ internal fun WelcomeAnimatedScreen(
                         color = heroAccent,
                         maxLines = 1
                     )
-                    if (visibleChars > 0) Spacer(Modifier.width(3.dp))
+                    if (typewriterState.visibleChars > 0) Spacer(Modifier.width(3.dp))
                     Box(
                         Modifier.width(2.5.dp)
                             .height(28.dp)
@@ -250,12 +269,12 @@ internal fun WelcomeAnimatedScreen(
                     .padding(horizontal = 24.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, onClick = onQqClick)
+                AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, succeeded = qqSucceeded, failed = qqFailed, onClick = onQqClick)
                 AuthPillButton(
                     text = "使用电子邮件继续",
                     filled = false,
                     enabled = !emailBusy,
-                    interactive = !(qqBusy || emailBusy),
+                    interactive = !(qqBusy || emailBusy || qqSucceeded || qqFailed),
                     leadingIcon = {
                         Icon(
                             Icons.Outlined.Email,
@@ -270,7 +289,7 @@ internal fun WelcomeAnimatedScreen(
                     text = "跳过",
                     filled = false,
                     enabled = !emailBusy,
-                    interactive = !(qqBusy || emailBusy),
+                    interactive = !(qqBusy || emailBusy || qqSucceeded || qqFailed),
                     ghostOutlined = true,
                     onClick = onSkip
                 )
