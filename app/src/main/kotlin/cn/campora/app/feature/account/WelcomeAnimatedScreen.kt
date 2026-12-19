@@ -2,10 +2,6 @@ package cn.campora.app.feature.account
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +11,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
@@ -38,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import cn.campora.app.design.AppIconOption
 import cn.campora.app.design.CampusPalette
 import cn.campora.app.design.blockChromeTouches
+import cn.campora.app.design.rememberCampusTickFeedback
 import kotlinx.coroutines.delay
 
 internal data class WelcomePhrase(
@@ -94,28 +90,53 @@ internal fun WelcomeAnimatedScreen(
     var visibleChars by remember {
         mutableIntStateOf(if (animatorsEnabled) 0 else welcomePhrases[0].headline.length)
     }
+    var isTypingOrDeleting by remember { mutableStateOf(false) }
+    var cursorVisible by remember { mutableStateOf(true) }
     val phrase = welcomePhrases[phraseIndex]
+    val onTypeTick = rememberCampusTickFeedback()
 
     // Pause typewriter when backgrounded; show full copy immediately when system animations are off.
     LaunchedEffect(phraseIndex, isResumed, animatorsEnabled) {
         val target = phrase.headline.length
         if (!animatorsEnabled) {
+            isTypingOrDeleting = false
             visibleChars = target
             return@LaunchedEffect
         }
-        if (!isResumed) return@LaunchedEffect
+        if (!isResumed) {
+            isTypingOrDeleting = false
+            return@LaunchedEffect
+        }
         visibleChars = 0
+        isTypingOrDeleting = true
         for (i in 1..target) {
             delay(72L)
             visibleChars = i
+            onTypeTick()
         }
+        isTypingOrDeleting = false
         delay(2_200L)
+        isTypingOrDeleting = true
         for (i in (target - 1) downTo 0) {
             delay(32L)
             visibleChars = i
         }
+        isTypingOrDeleting = false
         delay(180L)
         phraseIndex = (phraseIndex + 1) % welcomePhrases.size
+    }
+
+    // Authentic input caret: solid while typing/deleting, crisp 530ms step blink while waiting.
+    LaunchedEffect(isTypingOrDeleting, isResumed, animatorsEnabled) {
+        if (!animatorsEnabled || !isResumed || isTypingOrDeleting) {
+            cursorVisible = true
+            return@LaunchedEffect
+        }
+        cursorVisible = true
+        while (true) {
+            delay(530L)
+            cursorVisible = !cursorVisible
+        }
     }
 
     val heroBg = if (dark) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
@@ -124,17 +145,6 @@ internal fun WelcomeAnimatedScreen(
         CampusPalette.brandDarkSecondary.copy(alpha = 0.80f)
     } else {
         CampusPalette.brandLightSecondary
-    }
-    val dotScale = if (animatorsEnabled && isResumed) {
-        val pulse by rememberInfiniteTransition(label = "dotPulse").animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.06f,
-            animationSpec = infiniteRepeatable(tween(1_100), RepeatMode.Reverse),
-            label = "dotScale"
-        )
-        pulse
-    } else {
-        1f
     }
 
     Box(Modifier.fillMaxSize().background(heroBg)) {
@@ -206,11 +216,12 @@ internal fun WelcomeAnimatedScreen(
                         color = heroAccent,
                         maxLines = 1
                     )
-                    Spacer(Modifier.width(8.dp))
+                    if (visibleChars > 0) Spacer(Modifier.width(3.dp))
                     Box(
-                        Modifier.requiredSize(14.dp * dotScale)
-                            .clip(CircleShape)
-                            .background(heroAccent)
+                        Modifier.width(2.5.dp)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (cursorVisible) heroAccent else Color.Transparent)
                     )
                 }
                 Spacer(Modifier.height(10.dp))
