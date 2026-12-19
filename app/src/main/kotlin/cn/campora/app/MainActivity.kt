@@ -271,12 +271,14 @@ class MainActivity : ComponentActivity() {
     val qqState by vm.qqAccount.state.collectAsStateWithLifecycle()
     val onboardingSeen by vm.accountOnboardingSeen.collectAsStateWithLifecycle()
     val cloudMeta by vm.cloud.state.collectAsStateWithLifecycle()
-    LaunchedEffect(onboardingSeen,qqState.profile) {
-        if(onboardingSeen==false && qqState.profile!=null) vm.markAccountOnboardingSeen()
-    }
     var onboardingDismissed by rememberSaveable { mutableStateOf(false) }
     var onboardingQqSuccessHold by remember { mutableStateOf(false) }
-    val showOnboarding=!onboardingDismissed && onboardingSeen==false && qqState.ready && (qqState.profile==null || onboardingQqSuccessHold)
+    LaunchedEffect(onboardingSeen,qqState.profile,onboardingQqSuccessHold) {
+        if(!onboardingQqSuccessHold && !onboardingDismissed && onboardingSeen==false && qqState.profile!=null) {
+            vm.markAccountOnboardingSeen()
+        }
+    }
+    val showOnboarding=!onboardingDismissed && qqState.ready && ((onboardingSeen==false && qqState.profile==null) || onboardingQqSuccessHold)
     var authOverlayOpen by rememberSaveable { mutableStateOf(false) }
     val message by vm.message.collectAsStateWithLifecycle(); val pending by vm.pending.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableStateOf("home") }
@@ -550,18 +552,51 @@ class MainActivity : ComponentActivity() {
         val downloadsActive = downloadsOpen || downloadsAnim.value > 0.001f
         var onboardingStep by remember { mutableStateOf(AuthFlowStep.WELCOME) }
         var onboardingBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-        val onboardingBackTarget = showOnboarding && onboardingStep != AuthFlowStep.WELCOME
-        val onboardingBackAnim = remember { Animatable(0f) }
-        LaunchedEffect(onboardingBackTarget) {
-            onboardingBackAnim.animateTo(
-                targetValue = if (onboardingBackTarget) 1f else 0f,
-                animationSpec = tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)
-            )
+        var onboardingFormProgress by remember { mutableFloatStateOf(0f) }
+        var onboardingExitFromWelcome by remember { mutableStateOf(true) }
+        SideEffect {
+            if (showOnboarding) onboardingExitFromWelcome = (onboardingStep == AuthFlowStep.WELCOME)
         }
+        val onboardingAnim = remember { Animatable(if (showOnboarding) 1f else 0f) }
         LaunchedEffect(showOnboarding) {
-            if (!showOnboarding) onboardingStep = AuthFlowStep.WELCOME
+            if (showOnboarding) {
+                onboardingAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing)
+                )
+            } else if (onboardingAnim.value > 0.001f) {
+                val fromWelcome = (onboardingStep == AuthFlowStep.WELCOME)
+                onboardingExitFromWelcome = fromWelcome
+                onboardingAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = if (fromWelcome) {
+                        tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)
+                    } else {
+                        PageMotion.scalar()
+                    }
+                )
+                onboardingStep = AuthFlowStep.WELCOME
+                onboardingFormProgress = 0f
+            } else {
+                onboardingStep = AuthFlowStep.WELCOME
+                onboardingFormProgress = 0f
+            }
         }
-        val onboardingHeaderVisible = !showOnboarding || onboardingBackAnim.value > 0.001f
+        val onboardingActive = showOnboarding || onboardingAnim.value > 0.001f
+        val onboardingFormExitProgress = if (!showOnboarding && !onboardingExitFromWelcome && onboardingActive) {
+            onboardingAnim.value.coerceIn(0f, 1f)
+        } else 0f
+        val headerAlpha = when {
+            showOnboarding -> PageMotion.incomingAlpha(onboardingFormProgress.coerceIn(0f, 1f))
+            onboardingActive && onboardingExitFromWelcome -> (1f - onboardingAnim.value).coerceIn(0f, 1f)
+            else -> 1f
+        }
+        val headerMorphBack = when {
+            showOnboarding -> 1f
+            onboardingActive && !onboardingExitFromWelcome -> onboardingAnim.value.coerceIn(0f, 1f)
+            else -> 0f
+        }
+        val onboardingHeaderVisible = headerAlpha > 0.001f
         var mainCommitBack by remember { mutableStateOf<(() -> Unit)?>(null) }
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -603,7 +638,8 @@ class MainActivity : ComponentActivity() {
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding().graphicsLayer {
-                        val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                        val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
+                        val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                         alpha=motion.planeAlpha(CampusPagePlane.Main)*overlayFade
                     }.background(MaterialTheme.colorScheme.background),
                     content={
@@ -705,22 +741,22 @@ class MainActivity : ComponentActivity() {
                     }
                     campusPage("bupt_web/ucloud") {
                         GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("教学云作业",BuptWebSessionBridge.UCLOUD_ASSIGNMENTS_URL,schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/ucloud_assignment") {
                         GatedBusiness(business,"bupt_web/ucloud",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("作业详情",BuptWebSessionBridge.assignmentWebUrl(webAssignmentId),schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/ucloud_home") {
                         GatedBusiness(business,"bupt_web/ucloud_home",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
+                            BuptWebViewerPage("北邮教学云",BuptWebSessionBridge.UCLOUD_HOME_URL,schoolSsoCookies,vm.currentTeachingSession(),::open,vm::captureBuptUcloudCookies,webDownloadHandler("教学云")) { nav.popBackStack() }
                         }
                     }
                     campusPage("bupt_web/notices") {
                         GatedBusiness(business,"bupt_web/notices",archive,{goLatest(it)}) {
-                            BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,::open,onDownload=webDownloadHandler("校园通知")) { nav.popBackStack() }
+                            BuptWebViewerPage("北邮校园通知",BuptWebSessionBridge.OFFICIAL_NOTICES_URL,schoolSsoCookies,null,::open,onDownload=webDownloadHandler("校园通知")) { nav.popBackStack() }
                         }
                     }
                     campusPage("rooms") { GatedBusiness(business,"rooms",archive,{goLatest(it)}) { Rooms(data,campus,::open,mobile=if(archive) null else mobile,repo=vm.mobileAcademic) } }
@@ -757,7 +793,8 @@ class MainActivity : ComponentActivity() {
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(bottomShowing) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
-                            val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                            val fadeDriver=maxOf(authOverlayAnim.value,onboardingFormExitProgress)
+                            val overlayFade=if(authOverlayActive || onboardingFormExitProgress>0.001f) PageMotion.outgoingAlpha(fadeDriver) else 1f
                             alpha=motion.contentVisibility { it.bottom }*overlayFade
                             translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
@@ -883,12 +920,20 @@ class MainActivity : ComponentActivity() {
             confirmLabel="确认导入",panel=MaterialTheme.colorScheme.surfaceVariant,ink=MaterialTheme.colorScheme.onSurface,
             muted=MaterialTheme.colorScheme.onSurfaceVariant,confirmInk=CampusDanger,
             onDismiss=vm::cancelImport,onConfirm=vm::confirmImport)
-        AnimatedVisibility(
-            visible = showOnboarding,
-            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
-        ) {
-            Box(Modifier.fillMaxSize()) {
+        if(onboardingActive) {
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        val p = onboardingAnim.value.coerceIn(0f, 1f)
+                        if (!showOnboarding && !onboardingExitFromWelcome) {
+                            translationX = size.width * PageMotion.distance * (1f - p)
+                            alpha = PageMotion.incomingAlpha(p)
+                        } else {
+                            translationX = 0f
+                            alpha = p
+                        }
+                    }
+            ) {
                 Box(Modifier.fillMaxSize().blockChromeTouches())
                 CampusAccountOnboardingScreen(
                     repo=vm.qqAccount,
@@ -896,41 +941,13 @@ class MainActivity : ComponentActivity() {
                     open=::open,
                     startAtWelcome=true,
                     showTopBackButton=false,
+                    active=showOnboarding,
                     onRegisterBackHandler={ onboardingBackAction = it },
                     onStepChange={ onboardingStep = it },
+                    onWelcomeFormProgress={ onboardingFormProgress = it },
                     onHoldForSuccess={ onboardingQqSuccessHold = it },
                     onSkip={ onboardingDismissed = true; vm.markAccountOnboardingSeen() },
                     onAuthenticated={ onboardingDismissed = true; onboardingQqSuccessHold = false; vm.markAccountOnboardingSeen() }
-                )
-            }
-        }
-        // Keep one unified 48dp top-left header above onboarding form steps so exiting to Home morphs <- to = without overlap.
-        if(onboardingHeaderVisible) {
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
-                    val base = if(showOnboarding) onboardingBackAnim.value else 1f
-                    alpha = base * if(downloadsActive) PageMotion.outgoingAlpha(downloadsAnim.value) else 1f
-                }
-            ) {
-                CampusFixedHeader(
-                    scene=scene.header,
-                    motion=motion,
-                    settings=settingsHeader,
-                    cameraVisible=scannerCameraVisible,
-                    drawerProgress={ drawerProgress },
-                    drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayShowing && !showOnboarding,
-                    authOverlayProgress={ maxOf(authOverlayAnim.value, onboardingBackAnim.value) },
-                    onLeft={
-                        if(showOnboarding && onboardingStep != AuthFlowStep.WELCOME) {
-                            onboardingBackAction?.invoke()
-                        } else if(authOverlayShowing) {
-                            authOverlayBackAction?.invoke()
-                        } else if(!motion.gesturing) {
-                            if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
-                            else mainCommitBack?.invoke()
-                        }
-                    },
-                    onGo=goLatest
                 )
             }
         }
@@ -947,8 +964,48 @@ class MainActivity : ComponentActivity() {
                 CampusDownloadsPage(
                     repo = vm.downloads,
                     active = downloadsOpen,
+                    showHeaderButtons = false,
                     onBack = { downloadsOpen = false }
                 )
+            }
+        }
+        // Keep one unified 48dp top-left header above onboarding form steps AND downloads so exiting to Home morphs <- to = without sliding or double-disc ghosting.
+        if(onboardingHeaderVisible) {
+            val downloadItems by vm.downloads.items.collectAsStateWithLifecycle()
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = headerAlpha
+                }
+            ) {
+                CampusFixedHeader(
+                    scene=scene.header,
+                    motion=motion,
+                    settings=settingsHeader,
+                    cameraVisible=scannerCameraVisible,
+                    drawerProgress={ drawerProgress },
+                    drawerVisible=drawerVisible && !settingsOpen && !scannerOpen && !downloadsActive && !authOverlayShowing && !showOnboarding,
+                    authOverlayProgress={ maxOf(authOverlayAnim.value, headerMorphBack, downloadsAnim.value) },
+                    onLeft={
+                        if(downloadsOpen) {
+                            downloadsOpen = false
+                        } else if(showOnboarding && onboardingStep != AuthFlowStep.WELCOME) {
+                            onboardingBackAction?.invoke()
+                        } else if(authOverlayShowing) {
+                            authOverlayBackAction?.invoke()
+                        } else if(!motion.gesturing) {
+                            if(!settingsOpen && !scannerOpen && mainChrome) { if(!motion.busy) settleDrawer(true) }
+                            else mainCommitBack?.invoke()
+                        }
+                    },
+                    onGo=goLatest
+                )
+                if(downloadsActive && downloadItems.isNotEmpty()) {
+                    CampusDownloadsTopRightOverflow(
+                        visible = true,
+                        alpha = { downloadsAnim.value.coerceIn(0f, 1f) },
+                        onClearAll = vm.downloads::clearAll
+                    )
+                }
             }
         }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }

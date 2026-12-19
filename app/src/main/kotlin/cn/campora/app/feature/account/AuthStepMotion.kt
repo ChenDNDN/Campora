@@ -1,8 +1,6 @@
 package cn.campora.app.feature.account
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +28,7 @@ internal fun authStepForward(from: AuthFlowStep, to: AuthFlowStep): Boolean = wh
 internal fun AuthStepMotionLayers(
     targetStep: AuthFlowStep,
     bg: Color,
+    onWelcomeFormProgress: ((Float) -> Unit)? = null,
     content: @Composable (AuthFlowStep) -> Unit
 ) {
     var settledStep by remember { mutableStateOf(targetStep) }
@@ -37,29 +36,36 @@ internal fun AuthStepMotionLayers(
     val progress = remember { Animatable(1f) }
 
     LaunchedEffect(targetStep) {
-        val from = settledStep
+        val currentLeg = activeLeg
+        if (currentLeg != null && targetStep == currentLeg.first) {
+            // Reversing mid-flight: preserve exact visual position instead of snapping back to 0.
+            val remaining = (1f - progress.value).coerceIn(0f, 1f)
+            activeLeg = currentLeg.second to currentLeg.first
+            progress.snapTo(remaining)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = PageMotion.scalar()
+            )
+            settledStep = targetStep
+            activeLeg = null
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        val from = if (currentLeg != null) currentLeg.second else settledStep
         if (from == targetStep) {
             activeLeg = null
             progress.snapTo(1f)
             return@LaunchedEffect
         }
-        try {
-            progress.snapTo(0f)
-            activeLeg = from to targetStep
-            val welcomeTransition = from == AuthFlowStep.WELCOME || targetStep == AuthFlowStep.WELCOME
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = if (welcomeTransition) {
-                    tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing)
-                } else {
-                    PageMotion.scalar()
-                }
-            )
-        } finally {
-            settledStep = targetStep
-            activeLeg = null
-            progress.snapTo(1f)
-        }
+        progress.snapTo(0f)
+        activeLeg = from to targetStep
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = PageMotion.scalar()
+        )
+        settledStep = targetStep
+        activeLeg = null
+        progress.snapTo(1f)
     }
 
     val moving = activeLeg != null || settledStep != targetStep
@@ -69,32 +75,51 @@ internal fun AuthStepMotionLayers(
     val welcomeTransition = moving && (from == AuthFlowStep.WELCOME || to == AuthFlowStep.WELCOME)
     val forward = authStepForward(from, to)
 
-    // Non-welcome transitions carry an opaque backdrop so 50/50 crossfade never leaks Home frames.
-    val outerMod = Modifier.fillMaxSize().clipToBounds().then(
-        if (!welcomeTransition && from != AuthFlowStep.WELCOME && to != AuthFlowStep.WELCOME) {
-            Modifier.background(bg)
-        } else {
-            Modifier
-        }
-    )
+    val liveWelcomeFormProgress = when {
+        !moving -> if (settledStep == AuthFlowStep.WELCOME) 0f else 1f
+        from == AuthFlowStep.WELCOME -> p
+        to == AuthFlowStep.WELCOME -> 1f - p
+        else -> 1f
+    }
+    SideEffect { onWelcomeFormProgress?.invoke(liveWelcomeFormProgress) }
+
+    // Always keep an opaque backdrop behind all auth steps so 50/50 crossfade (including WELCOME <-> EMAIL) never leaks Home.
+    val outerMod = Modifier.fillMaxSize().clipToBounds().background(bg)
 
     val showWelcomeLayer = settledStep == AuthFlowStep.WELCOME || (moving && (from == AuthFlowStep.WELCOME || to == AuthFlowStep.WELCOME))
     Box(outerMod) {
         // Keep WELCOME in one stable Compose group so starting/ending a transition never disposes or resets it.
+        // WELCOME behaves as an A-class root: stationary fade-out/in while form step B slides 5% + fades.
         if (showWelcomeLayer) {
+            val welcomeAlpha = if (!welcomeTransition) {
+                1f
+            } else if (forward) {
+                PageMotion.outgoingAlpha(p)
+            } else {
+                PageMotion.incomingAlpha(p)
+            }
             key(AuthFlowStep.WELCOME) {
-                Box(Modifier.fillMaxSize().zIndex(0f)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .zIndex(0f)
+                        .graphicsLayer { alpha = welcomeAlpha }
+                ) {
                     content(AuthFlowStep.WELCOME)
                 }
             }
             if (welcomeTransition) {
                 val otherStep = if (to == AuthFlowStep.WELCOME) from else to
-                val otherAlpha = if (to == AuthFlowStep.WELCOME) 1f - p else p
+                val otherAlpha = if (forward) PageMotion.incomingAlpha(p) else PageMotion.outgoingAlpha(p)
+                val otherOffset = if (forward) 1f - p else p
                 key(otherStep) {
                     Box(
                         Modifier.fillMaxSize()
                             .zIndex(1f)
-                            .graphicsLayer { alpha = otherAlpha }
+                            .graphicsLayer {
+                                translationX = size.width * PageMotion.distance * otherOffset
+                                alpha = otherAlpha
+                            }
+                            .background(bg)
                     ) {
                         content(otherStep)
                     }

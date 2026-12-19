@@ -3,11 +3,15 @@ package cn.campora.app.school.bupt
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.net.http.SslError
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +46,7 @@ import cn.campora.app.school.*
     title: String,
     initialUrl: String,
     ssoCookies: List<PersistedSsoCookie>,
+    teachingSession: TeachingSession? = null,
     onOpenExternal: (String) -> Unit,
     onUcloudSessionCaptured: ((String, String) -> Unit)? = null,
     onDownload: ((url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, cookieHeader: String, referer: String) -> Unit)? = null,
@@ -55,18 +60,30 @@ import cn.campora.app.school.*
     val muted = CampusPalette.muted(dark)
     val accent = CampusPalette.accent(dark)
 
+    val effectiveUrl = remember(initialUrl, ssoCookies, teachingSession) {
+        when {
+            BuptWebSessionBridge.isUcloudUrl(initialUrl) && teachingSession == null && ssoCookies.isNotEmpty() ->
+                BuptWebSessionBridge.casWrappedUrl(initialUrl)
+            initialUrl.contains("mymob.bupt.edu.cn", ignoreCase = true) && ssoCookies.isNotEmpty() ->
+                BuptWebSessionBridge.casWrappedUrl(initialUrl)
+            else -> initialUrl
+        }
+    }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val latestTeachingSession by rememberUpdatedState(teachingSession)
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
-    var currentUrl by remember { mutableStateOf(initialUrl) }
+    var currentUrl by remember { mutableStateOf(effectiveUrl) }
     var canGoBack by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf("") }
 
     BackHandler(enabled = canGoBack) {
         webViewRef?.goBack()
     }
 
-    LaunchedEffect(ssoCookies) {
+    LaunchedEffect(ssoCookies, teachingSession) {
         BuptWebSessionBridge.syncCookies(ssoCookies)
+        BuptWebSessionBridge.seedUcloudSession(teachingSession)
     }
 
     DisposableEffect(Unit) {
@@ -114,7 +131,9 @@ import cn.campora.app.school.*
                 Modifier.size(38.dp).clip(RoundedCornerShape(50)).background(card)
                     .then(if (border.alpha > 0f) Modifier.border(.5.dp, border, RoundedCornerShape(50)) else Modifier)
                     .campusClickable(role = Role.Button) {
+                        loadError = ""
                         BuptWebSessionBridge.syncCookies(ssoCookies)
+                        BuptWebSessionBridge.seedUcloudSession(teachingSession)
                         webViewRef?.reload()
                     },
                 contentAlignment = Alignment.Center
@@ -143,10 +162,12 @@ import cn.campora.app.school.*
             Box(Modifier.fillMaxWidth().height(.5.dp).background(CampusPalette.divider(dark)))
         }
 
+        Box(Modifier.fillMaxWidth().weight(1f)) {
         AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 BuptWebSessionBridge.syncCookies(ssoCookies)
+                BuptWebSessionBridge.seedUcloudSession(teachingSession)
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
@@ -175,14 +196,25 @@ import cn.campora.app.school.*
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             loading = true
+                            loadError = ""
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
+                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
+                                BuptWebSessionBridge.ucloudLocalStorageSeedJs(latestTeachingSession)?.let { js ->
+                                    view?.evaluateJavascript(js, null)
+                                }
+                            }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             loading = false
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
+                            if (BuptWebSessionBridge.isUcloudUrl(url)) {
+                                BuptWebSessionBridge.ucloudLocalStorageSeedJs(latestTeachingSession)?.let { js ->
+                                    view?.evaluateJavascript(js, null)
+                                }
+                            }
                             fitDesktopViewportIfNeeded(view, url)
                             view?.postDelayed({
                                 if (view.isAttachedToWindow) {
@@ -203,6 +235,37 @@ import cn.campora.app.school.*
                             }
                         }
 
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: WebResourceError?
+                        ) {
+                            if (request?.isForMainFrame == true) {
+                                loading = false
+                                val desc = error?.description?.toString().orEmpty().trim()
+                                loadError = if (desc.isNotBlank()) "网页暂时无法打开（$desc）" else "网页暂时无法打开，请检查网络或校园网连接"
+                            }
+                        }
+
+                        override fun onReceivedSslError(
+                            view: WebView?,
+                            handler: SslErrorHandler?,
+                            error: SslError?
+                        ) {
+                            handler?.cancel()
+                            loading = false
+                            loadError = "站点安全证书校验失败，可尝试在系统浏览器中打开"
+                        }
+
+                        override fun onRenderProcessGone(
+                            view: WebView?,
+                            detail: RenderProcessGoneDetail?
+                        ): Boolean {
+                            loading = false
+                            loadError = "网页渲染进程已中断，请点击重试"
+                            return true
+                        }
+
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val target = request?.url?.toString().orEmpty()
                             if (target.isBlank()) return false
@@ -212,10 +275,32 @@ import cn.campora.app.school.*
                         }
                     }
                     webViewRef = this
-                    loadUrl(initialUrl)
+                    loadUrl(effectiveUrl)
                 }
             }
         )
+        if (loadError.isNotBlank()) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(bg)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CampusEmptyState(
+                    title = "无法打开页面",
+                    subtitle = loadError,
+                    icon = SettingsGlyphs.info,
+                    actionLabel = "重新加载",
+                    onAction = {
+                        loadError = ""
+                        BuptWebSessionBridge.syncCookies(ssoCookies)
+                        BuptWebSessionBridge.seedUcloudSession(teachingSession)
+                        webViewRef?.loadUrl(effectiveUrl)
+                    }
+                )
+            }
+        }
+        }
     }
 }
 

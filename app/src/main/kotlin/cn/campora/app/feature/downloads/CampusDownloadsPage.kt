@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,9 +40,77 @@ import cn.campora.app.school.SchoolConfirmationCard
 
 /** Full-screen in-app downloads manager aligned with Settings / Scanner blur header & 27dp grouped capsules. */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun CampusDownloadsTopRightOverflow(
+    visible: Boolean,
+    alpha: () -> Float,
+    onClearAll: () -> Unit
+) {
+    if (!visible) return
+    val dark = LocalCampusDark.current
+    val ink = CampusPalette.ink(dark)
+    val muted = CampusPalette.muted(dark)
+    val danger = CampusPalette.danger(dark)
+    val headerMenu = remember { MutableTransitionState(false) }
+    var confirmClearAll by remember { mutableStateOf(false) }
+
+    Box(
+        Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .height(68.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Box(Modifier.align(Alignment.TopEnd).graphicsLayer { this.alpha = alpha() }) {
+            val discFill = CampusPalette.card(dark)
+            val discBorder = CampusPalette.cardBorder(dark)
+            Box(
+                Modifier.size(CampusHeaderButtonSize)
+                    .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, CampusHeaderButtonSize / 2, strength = 0.85f) else Modifier)
+                    .clip(CircleShape)
+                    .background(discFill)
+                    .then(if (discBorder.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, discBorder, CircleShape) else Modifier)
+                    .campusClickable(enabled = alpha() > 0.85f, role = Role.Button) { headerMenu.targetState = !headerMenu.targetState }
+                    .semantics { contentDescription = "下载菜单" },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+            }
+            CampusOverflowMenu(
+                state = headerMenu,
+                belowTrigger = true,
+                menuWidth = campusOverflowWidth(listOf("清空记录"))
+            ) {
+                FloatingMenuRow("清空记录", Icons.Default.Delete, danger, first = true, last = true) {
+                    headerMenu.targetState = false
+                    confirmClearAll = true
+                }
+            }
+        }
+    }
+
+    if (confirmClearAll) {
+        SchoolConfirmationCard(
+            title = "清空全部下载记录？",
+            message = "将同时移除列表记录与「下载 / Campora」中的对应文件，此操作无法撤销。",
+            confirmLabel = "确认清空",
+            panel = CampusPalette.panel(dark),
+            ink = ink,
+            muted = muted,
+            confirmInk = danger,
+            onDismiss = { confirmClearAll = false },
+            onConfirm = {
+                confirmClearAll = false
+                onClearAll()
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun CampusDownloadsPage(
     repo: CampusDownloadsRepository,
     active: Boolean,
+    showHeaderButtons: Boolean = true,
+    onRequestClearAll: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val items by repo.items.collectAsStateWithLifecycle()
@@ -135,46 +204,48 @@ import cn.campora.app.school.SchoolConfirmationCard
             }
         }
 
-        // Pinned top-left 48dp back disc + optional top-right overflow button
-        Row(
-            Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                .height(68.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Spacer(Modifier.size(CampusHeaderButtonSize))
-            if (items.isNotEmpty()) {
-                Box {
-                    val discFill = CampusPalette.card(dark)
-                    val discBorder = CampusPalette.cardBorder(dark)
-                    Box(
-                        Modifier.size(CampusHeaderButtonSize)
-                            .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, CampusHeaderButtonSize, strength = 0.85f) else Modifier)
-                            .clip(CircleShape)
-                            .background(discFill)
-                            .then(if (discBorder.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, discBorder, CircleShape) else Modifier)
-                            .campusClickable(role = Role.Button) { headerMenu.targetState = !headerMenu.targetState }
-                            .semantics { contentDescription = "下载菜单" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
-                    }
-                    CampusOverflowMenu(
-                        state = headerMenu,
-                        belowTrigger = true,
-                        menuWidth = campusOverflowWidth(listOf("清空记录"))
-                    ) {
-                        FloatingMenuRow("清空记录", Icons.Default.Delete, danger, first = true, last = true) {
-                            headerMenu.targetState = false
-                            confirmClearAll = true
+        if (showHeaderButtons) {
+            // Pinned top-left 48dp back disc + optional top-right overflow button
+            Row(
+                Modifier.fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                    .height(68.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.size(CampusHeaderButtonSize))
+                if (items.isNotEmpty()) {
+                    Box {
+                        val discFill = CampusPalette.card(dark)
+                        val discBorder = CampusPalette.cardBorder(dark)
+                        Box(
+                            Modifier.size(CampusHeaderButtonSize)
+                                .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, CampusHeaderButtonSize, strength = 0.85f) else Modifier)
+                                .clip(CircleShape)
+                                .background(discFill)
+                                .then(if (discBorder.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, discBorder, CircleShape) else Modifier)
+                                .campusClickable(role = Role.Button) { headerMenu.targetState = !headerMenu.targetState }
+                                .semantics { contentDescription = "下载菜单" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.MoreVert, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+                        }
+                        CampusOverflowMenu(
+                            state = headerMenu,
+                            belowTrigger = true,
+                            menuWidth = campusOverflowWidth(listOf("清空记录"))
+                        ) {
+                            FloatingMenuRow("清空记录", Icons.Default.Delete, danger, first = true, last = true) {
+                                headerMenu.targetState = false
+                                onRequestClearAll?.invoke() ?: run { confirmClearAll = true }
+                            }
                         }
                     }
                 }
             }
+            CampusHeaderBackDisc(dark = dark, ink = ink, onClick = onBack)
         }
-        CampusHeaderBackDisc(dark = dark, ink = ink, onClick = onBack)
         SnackbarHost(
             hostState = snackbar,
             modifier = Modifier

@@ -1,3 +1,23 @@
+# 1.3.30 / 124（欢迎页转场统一与对勾停留修复、下载顶栏与文件名解码修复、云平台与校园通知网页修复）
+
+- **欢迎页、登录流程转场与提示条（`MainActivity.kt` / `AuthStepMotion.kt` / `CampusAccountOnboarding.kt`）**：
+  - 修复 `MainActivity` 在 `qqState.profile` 到达首帧就提前调用 `markAccountOnboardingSeen()` 打断成功动画的竞态；总停留时间调整为 `700ms`（完整 `360ms` 圆环→对勾绘制 + 约 `340ms` 停留）；
+  - 将欢迎页统一视为 A 类主页面：`欢迎页 ↔ 主页` 改为类比扫一扫的 `320ms FastOutSlowInEasing` 原地淡出盖层（底层主页保持不透明无闪烁，顶栏 `≡` / `+` 随 `1 - p` 柔和淡入，消除首帧硬弹）；`欢迎页 ↔ 表单页` 与 `欢迎页内表单页 → 主页` 统一走 `PageMotion.scalar()` + `5%` 横向位移 + `50/50` 淡入淡出交接；
+  - `AuthStepMotionLayers` 外层容器始终保持不透明 `.background(bg)`（修复 `p = 0.50` 时漏出主页）；移除取消时误执行的 `finally` 状态清空，确保中途反向切换平滑接续；`showOnboarding` 期间固定 `headerMorphBack = 1f`，左上角圆钮以纯 `←` 淡入，退出表单页至主页时才做 `← → ≡` 形变；
+  - 将登录 / 注册表单 4 个步骤内联的 `AuthStatusHint` 改为 `.imePadding()` 底部悬浮圆角提示条（非错误提示 `3.2s` 自动收起，支持点击关闭），弹出与消失时整页完全静止。
+- **应用内下载顶栏固定与文件名解码（`CampusDownloadsPage.kt` / `MainActivity.kt` / `CampusDownloadsRepository.kt` / `CampusDownloadsTest.kt`）**：
+  - 将根层 `CampusFixedHeader` 抬升至 `downloadsActive` 之上并合并 `downloadsAnim.value`，使左上角单一 `48dp` 圆钮固定原地做 `≡ ↔ ←` 平滑形变；新增非滑动的 `CampusDownloadsTopRightOverflow`，右上角 `⋮` 溢出菜单独立固定原地淡入淡出；
+  - 增强 `Content-Disposition` 文件名解码：支持普通 `filename="..."` 里的百分号编码、带语言标签与字符集的 `filename*=`、RFC 2047、`ISO-8859-1`→`UTF-8` 乱码恢复及保留 `+` 号；服务端返回含 `` / `???` 的破损文件名时优先保留正常的 `fallbackName`；补充 4 组回归测试用例。
+- **云平台与校园通知内置网页（`Data.kt` / `BuptWebSessionBridge.kt` / `BuptWebViewerPage.kt`）**：
+  - 暴露 `currentTeachingSession()` 并在打开 `ucloud.bupt.edu.cn` 时将 `iClass-token` / `iClass-uuid` / `saber-access-token` 注入 Cookie 与 `localStorage`（Cookie 编码空格替换 `+` 为 `%20`，回调使用 `rememberUpdatedState` 防止读到旧会话）；
+  - 为无会话的教学云与带 CAS Cookie 的校园通知（`mymob.bupt.edu.cn`）补充 `auth.bupt.edu.cn` SSO 入口封装（`casWrappedUrl`）；
+  - 增加主帧 `onReceivedError`、`onReceivedSslError` 与 `onRenderProcessGone` 错误页面及「重新加载」操作。
+- **验证**：
+  - 本地通过 `:app:testDebugUnitTest`（47 suites / 182 tests / 0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与 `:app:assembleDebug`；
+  - iQOO 13 真机验证（转场手感、对勾时长、悬浮提示、下载顶栏与重下中文文件名、`ucloud` / `mymob` 网页打开）— **未验证**。
+
+---
+
 # 1.3.29 / 123（应用内文件下载、欢迎页与认证动画优化、冷启动防闪屏及内置网页适配）
 
 - **应用内文件下载（`CampusDownloadsRepository.kt` / `CampusDownloadsPage.kt` / `CampusFixedHeader.kt` / `BuptWebViewerPage.kt` / `AcademicAssignmentsPage.kt` / `MainActivity.kt`）**：

@@ -23,6 +23,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URLDecoder
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
+import java.util.Base64
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,9 +55,11 @@ internal data class CampusDownloadItem(
 
 internal object CampusDownloadRules {
     private const val MAX_DOWNLOAD_BYTES = 512L * 1024L * 1024L
-    private val rfc5987Regex = Regex("filename\\*\\s*=\\s*(?:UTF-8|utf-8)''([^;]+)", RegexOption.IGNORE_CASE)
+    private val rfc5987Regex = Regex("filename\\*\\s*=\\s*([^;']+)'[^']*'([^;\\r\\n]+)", RegexOption.IGNORE_CASE)
+    private val rfc2047Regex = Regex("=\\?([^?]+)\\?([BbQq])\\?([^?]+)\\?=")
     private val quotedNameRegex = Regex("filename\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
     private val plainNameRegex = Regex("filename\\s*=\\s*([^;\\r\\n]+)", RegexOption.IGNORE_CASE)
+    private val percentEncodedRegex = Regex("%[0-9A-Fa-f]{2}")
     private val illegalChars = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+")
 
     fun maxDownloadBytes(): Long = MAX_DOWNLOAD_BYTES
@@ -79,6 +85,52 @@ internal object CampusDownloadRules {
         return if (cleaned.length > 120) cleaned.take(120).trimEnd('.', ' ') else cleaned
     }
 
+    private fun decodePercentPreservingPlus(raw: String, charsetName: String = "UTF-8"): String {
+        val safe = raw.replace("+", "%2B")
+        val targetCharset = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
+        return runCatching { URLDecoder.decode(safe, targetCharset.name()) }.getOrDefault(raw)
+    }
+
+    private fun decodeRfc2047(raw: String): String =
+        rfc2047Regex.replace(raw) { m ->
+            val charset = runCatching { Charset.forName(m.groupValues[1].trim()) }.getOrDefault(Charsets.UTF_8)
+            val enc = m.groupValues[2].uppercase(Locale.ROOT)
+            val payload = m.groupValues[3]
+            runCatching {
+                when (enc) {
+                    "B" -> String(Base64.getDecoder().decode(payload), charset)
+                    "Q" -> decodePercentPreservingPlus(payload.replace('_', ' ').replace('=', '%'), charset.name())
+                    else -> m.value
+                }
+            }.getOrDefault(m.value)
+        }
+
+    private fun decodeLatin1MojibakeIfNeeded(raw: String): String {
+        if (raw.none { it.code in 0x80..0xFF } || raw.any { it.code > 0xFF }) return raw
+        val bytes = raw.toByteArray(Charsets.ISO_8859_1)
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return runCatching { decoder.decode(ByteBuffer.wrap(bytes)).toString() }.getOrDefault(raw)
+    }
+
+    private fun decodeHeaderFileName(rawValue: String, declaredCharset: String? = null): String {
+        val trimmed = rawValue.trim().trim('"')
+        if (trimmed.isBlank()) return ""
+        val after2047 = if (trimmed.contains("=?")) decodeRfc2047(trimmed) else trimmed
+        val afterPercent = if (percentEncodedRegex.containsMatchIn(after2047)) {
+            val charset = declaredCharset?.trim()?.takeIf { it.isNotBlank() } ?: "UTF-8"
+            val decoded = decodePercentPreservingPlus(after2047, charset)
+            if (decoded.contains('\uFFFD') && declaredCharset == null) {
+                decodePercentPreservingPlus(after2047, "GB18030")
+            } else decoded
+        } else after2047
+        return decodeLatin1MojibakeIfNeeded(afterPercent)
+    }
+
+    private fun isBrokenFileName(name: String): Boolean =
+        name.contains('\uFFFD') || name.contains("???")
+
     fun resolveDownloadFileName(
         url: String,
         contentDisposition: String?,
@@ -87,24 +139,26 @@ internal object CampusDownloadRules {
     ): String {
         val fromFallback = fallbackName?.trim()?.takeIf { it.isNotBlank() }
         val fromCd = contentDisposition?.let { cd ->
-            rfc5987Regex.find(cd)?.groupValues?.get(1)?.let { encoded ->
-                runCatching { URLDecoder.decode(encoded.trim(), "UTF-8") }.getOrNull()
+            rfc5987Regex.find(cd)?.let { m ->
+                decodeHeaderFileName(m.groupValues[2], m.groupValues[1])
             }
-                ?: quotedNameRegex.find(cd)?.groupValues?.get(1)?.trim()
-                ?: plainNameRegex.find(cd)?.groupValues?.get(1)?.trim()?.trim('"')
-        }
+                ?: quotedNameRegex.find(cd)?.groupValues?.get(1)?.let { decodeHeaderFileName(it) }
+                ?: plainNameRegex.find(cd)?.groupValues?.get(1)?.let { decodeHeaderFileName(it) }
+        }?.takeIf { it.isNotBlank() }
         val fromUrl = runCatching {
             val noQuery = url.substringBefore('#').substringBefore('?')
             val seg = noQuery.substringAfterLast('/')
-            URLDecoder.decode(seg, "UTF-8")
+            if (percentEncodedRegex.containsMatchIn(seg)) decodePercentPreservingPlus(seg) else seg
         }.getOrNull()?.takeIf { it.isNotBlank() }
 
-        val candidate = sanitizeFileName(
-            fromCd?.takeIf { it.isNotBlank() }
-                ?: fromFallback
-                ?: fromUrl
-                ?: "download"
-        )
+        val chosen = when {
+            fromCd != null && !(isBrokenFileName(fromCd) && fromFallback != null) -> fromCd
+            fromFallback != null -> fromFallback
+            fromCd != null -> fromCd
+            fromUrl != null -> fromUrl
+            else -> "download"
+        }
+        val candidate = sanitizeFileName(chosen)
         val hasExt = candidate.contains('.') && candidate.substringAfterLast('.').length in 1..10
         if (hasExt) return candidate
         val cleanMime = mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
