@@ -431,7 +431,7 @@ private fun buildRichText(
                                     Column(
                                         Modifier.weight(1f)
                                             .fillMaxHeight()
-                                            .settingsCapsule(panel, cardBorder)
+                                            .settingsCapsule(panel)
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -457,7 +457,7 @@ private fun buildRichText(
                 is LegalBlock.Intro -> Box(
                     Modifier.fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .settingsCapsule(panel, cardBorder)
+                        .settingsCapsule(panel)
                         .padding(horizontal = 18.dp, vertical = 16.dp)
                 ) {
                     Text(
@@ -510,7 +510,7 @@ private fun buildRichText(
                 }
                 is LegalBlock.Details -> {
                     var expanded by remember(asset, index) { mutableStateOf(false) }
-                    Column(Modifier.fillMaxWidth().settingsCapsule(panel, cardBorder)) {
+                    Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                         Row(
                             Modifier.fillMaxWidth()
                                 .settingsRowHeight()

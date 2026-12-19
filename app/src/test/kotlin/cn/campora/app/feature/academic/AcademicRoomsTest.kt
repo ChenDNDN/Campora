@@ -126,4 +126,48 @@ class AcademicRoomsTest {
         assertEquals(2, searched.size)
         assertFalse(searched.any { s -> s.groups.any { it.building == "教学实验综合楼" } })
     }
+
+    @Test
+    fun countUniqueRoomsDeduplicatesAcrossPeriodsButKeepsDistinctBuildings() {
+        val sections = listOf(
+            RoomPeriodSection(
+                key = "p1", name = "第 1 节", time = "08:00-08:45", periodNum = 1,
+                groups = listOf(
+                    RoomBuildingGroup("教一", listOf(RoomTag("101", "50"), RoomTag("102", "60"))),
+                    RoomBuildingGroup("教二", listOf(RoomTag("101", "80")))
+                ),
+                totalRooms = 3
+            ),
+            RoomPeriodSection(
+                key = "p2", name = "第 2 节", time = "08:50-09:35", periodNum = 2,
+                groups = listOf(
+                    RoomBuildingGroup("教一", listOf(RoomTag("101", "50"), RoomTag("103", "40")))
+                ),
+                totalRooms = 2
+            )
+        )
+        // Unique rooms: 教一-101, 教一-102, 教二-101, 教一-103 -> 4 (not 5!)
+        assertEquals(4, AcademicRoomsLogic.countUniqueRooms("shahe", sections))
+    }
+
+    @Test
+    fun historicalSnapshotIgnoresTodayBusyAndUpcomingFilters() {
+        val today = LocalDate.of(2026, 12, 18)
+        val historical = JSONObject()
+            .put("date", "2026-12-10")
+            .put("periods", JSONArray().put(
+                JSONObject().put("name", "第 1 节").put("time", "08:00-08:45")
+                    .put("rooms", JSONArray(listOf("教一-101(50)")))
+            ))
+        val result = AcademicRoomsLogic.buildSections(
+            snapshot = historical,
+            query = "",
+            avoidBusy = true,
+            occupiedSlots = setOf(1),
+            upcomingOnly = true,
+            today = today,
+            nowTime = LocalTime.of(20, 0)
+        )
+        assertEquals(1, result.size)
+    }
 }

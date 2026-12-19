@@ -30,7 +30,7 @@ import cn.campora.app.feature.account.*
 import cn.campora.app.school.*
 
 @Composable private fun AcademicToggle(label:String,checked:Boolean,enabled:Boolean,panel:Color,outline:Color,ink:Color,onChange:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+    Row(Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
         .toggleable(checked,enabled=enabled,role=Role.Switch,interactionSource=rememberCampusPressSource(),
             indication=LocalIndication.current,onValueChange=onChange)
         .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -87,7 +87,7 @@ import cn.campora.app.school.*
                     interactionSource=rememberCampusPressSource(),
                     enabled=ready,
                     onClick={repo.refresh(campus)},
-                    modifier=Modifier.schoolAuthButtonSize(),
+                    modifier=Modifier.campusPrimaryButtonSize(),
                     shape=RoundedCornerShape(50),
                     contentPadding=SchoolAuthButtonContentPadding
                 ) { CampusCenteredButtonText("使用已保存密码重试") }
@@ -95,7 +95,7 @@ import cn.campora.app.school.*
             }
         } else {
             AcademicToggle("自动刷新",state.autoRefresh,ready,panel,outline,ink,repo::setAutoRefresh)
-            Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
+            Column(Modifier.fillMaxWidth().settingsCapsule(panel)) {
                 MobileQuery.entries.forEachIndexed { i,kind ->
                     if(i>0) SettingsCapsuleDivider()
                     Row(Modifier.fillMaxWidth().settingsRowHeight().campusClickable(enabled=ready) {
@@ -117,7 +117,7 @@ import cn.campora.app.school.*
                 interactionSource=rememberCampusPressSource(),
                 enabled=ready,
                 onClick={repo.refresh(campus)},
-                modifier=Modifier.schoolAuthButtonSize(),
+                modifier=Modifier.campusPrimaryButtonSize(),
                 shape=RoundedCornerShape(50),
                 contentPadding=SchoolAuthButtonContentPadding,
                 colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=buttonInk)

@@ -1,3 +1,29 @@
+# 1.3.27 / 121（全局设计系统统一、认证/考试/空教室/作业修复及大文件拆分）
+
+- **统一设计系统与公共组件（`CampusPalette.kt` / `CampusDesignTokens.kt` / `CampusComponents.kt` / `SettingsCapsule.kt` / `CampusClock.kt`）**：
+  - 统一语义色（`success` / `warning` / `danger` / `link` / `disabled` / `pressed` / `selectedState`）与品牌专用色（浅色欢迎页副标题提深为 WCAG AA 对比度的 `#20765E`），清理全仓分散的 `#187449` / `#7DD7A0` 硬编码；
+  - 新增 `CampusTypography`、`CampusSpacing`、`CampusShapes`、`CampusCard`、`CampusListGroup`、`CampusListRow`、`CampusDivider`、`CampusButton`、`CampusSegmentedControl`、`CampusRefreshButton`、`CampusStatusBadge`、`CampusEmptyState` 与无额外依赖的 `CampusVectorIcons`；
+  - 移除 `settingsCapsule(panel)` 无效的 `outline` 参数；将 `schoolAuthButtonSize()` 重命名为 `campusPrimaryButtonSize()`；
+  - 新增生命周期感知时钟 `CampusClock`（`Asia/Shanghai`、`rememberCampusToday` / `rememberCampusMinuteClock`），后台暂停、回前台校准。
+- **欢迎页、登录流程与转场修复（`MainActivity.kt` / `QqAccountRepository.kt` / `CampusAccountOnboarding.kt` / `AuthFormComponents.kt` / `AuthStepMotion.kt` / `WelcomeAnimatedScreen.kt`）**：
+  - 为欢迎页与登录层补充 `blockChromeTouches()` 兄弟底层拦截，修复点击穿透至主页/设置页按钮的问题；
+  - 对齐非欢迎页登录层与底层页面转场：进入登录页时底层原地淡出、登录层 5% 侧滑淡入；退出时登录层 5% 侧滑淡出、底层原地淡入（保留欢迎页原地仅淡入淡出例外）；
+  - 移除「正在打开 QQ 授权」与「正在打开 QQ 授权绑定」提示行；拆分 `qqBusy` / `emailBusy`，仅在 QQ 按钮满饱和蓝底上居中播白色转圈，其余控件保持原色静止禁点；
+  - 欢迎页移除逐字震动、遵循系统动画开关、后台暂停动画、弱化光标呼吸并修正「多校区实时可用」文案；
+  - 设置密码页首个输入框 IME Next 聚焦确认密码框；密码显隐按步骤隔离并重置；密码登录切验证码登录后返回回到密码登录页；异步回调增加 `authAttemptGen` 守卫；密码规则文案修正为「不能为常见弱密码或与邮箱相同」。
+- **首页、日常、功能、我的、设置与扫一扫优化**：
+  - 首页（`CampusHome.kt` / `HomeNotices.kt` / `HomeCards.kt`）去除普通公告阴影与置顶渐变描边，普通公告中性化，多条普通公告默认保留第 1 条并在标题行右侧内联提供「还有 X 条公告 / 收起」；取消课程卡片持续闪烁圆点，正常在线状态隐藏「最近同步」；统一摘要与服务文案（「待交作业 / 前往同步 / 未来 14 天 / 非实时通知 / 全部 / 空教室 / 班车」）；
+  - 日常频道统一接入 `CampusSegmentedControl` 与 `CampusRefreshButton`；修复作业 `nearestPending` 排序逻辑与重复数量胶囊；修复考试页跨天更新、待考计数口径一致及当天结束时间判断；修复空教室跨时段重复统计（`countUniqueRooms`）与历史快照日期筛选；
+  - 功能页（`CampusHubPages.kt` / `BusinessNavigation.kt`）重建为 27dp 原生分组列表，统一展示名与内外箭头；我的页（`MyPage.kt`）复用统一列表组件并保留无标题/无背景卡头部；
+  - 权限管理迁出至 `PermissionSettingsPage.kt`，移除文本 `"›"` 与不可点行箭头；`NativeSettings.kt` 文本 `"↗"` 改为矢量箭头；
+  - 扫一扫结果页（`CampusScanner.kt`）移除多余阴影与重复复制按钮（网页链接卡片右上角提供复制图标 + 主「打开链接」+ 次「重新扫描」+ 轻量「选择图片」；普通文本主「复制结果」）；
+  - `MyPage.kt` 与 `CampusEditProfilePage.kt` 头像改为按实际展示像素解码，URL+尺寸键控内存缓存且禁用持久磁盘缓存。
+- **测试与验证**：
+  - 新增/更新 `AcademicExamsTest`、`AcademicRoomsTest`、`BuptUcloudAndSessionTest` 回归测试；
+  - 本地通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（46 files / 180 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与 `:app:assembleDebug`；iQOO 13 真机测试尚未执行（未验证）。
+
+---
+
 # 1.3.26 / 120（品牌纯色欢迎页、固定顶栏图标形变及扫一扫结果页与快启优化）
 
 - **欢迎页品牌纯色统一（`CampusAccountOnboarding.kt`）**：

@@ -480,6 +480,16 @@ class MainActivity : ComponentActivity() {
         val drawerVisible=drawerOpen || menuProgress>0f
         val settleLatest by rememberUpdatedState<(Boolean)->Unit>({ settleDrawer(it) })
         val tapFeedback=rememberCampusTapFeedback()
+        val authOverlayShowing = !showOnboarding && authOverlayOpen
+        val authOverlayAnim = remember { Animatable(if (authOverlayShowing) 1f else 0f) }
+        var authOverlayBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+        LaunchedEffect(authOverlayShowing) {
+            authOverlayAnim.animateTo(
+                targetValue = if (authOverlayShowing) 1f else 0f,
+                animationSpec = PageMotion.scalar()
+            )
+        }
+        val authOverlayActive = authOverlayShowing || authOverlayAnim.value > 0.001f
         Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX=size.width*motion.planeOffset(CampusPagePlane.Main)
@@ -520,7 +530,8 @@ class MainActivity : ComponentActivity() {
                 val tabs=listOf("home" to homeNav,"schedule" to scheduleNav,"services" to moreNav,"my" to myNav)
                 Layout(
                     modifier=Modifier.fillMaxSize().imePadding().graphicsLayer {
-                        alpha=motion.planeAlpha(CampusPagePlane.Main)
+                        val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                        alpha=motion.planeAlpha(CampusPagePlane.Main)*overlayFade
                     }.background(MaterialTheme.colorScheme.background),
                     content={
                         tabs.forEach { (tab,controller) ->
@@ -671,7 +682,8 @@ class MainActivity : ComponentActivity() {
                         .imePadding().height(bottomGuard).blockChromeTouches())
                     if(bottomShowing) {
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
-                            alpha=motion.contentVisibility { it.bottom }
+                            val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                            alpha=motion.contentVisibility { it.bottom }*overlayFade
                             translationX=-size.width*motion.planeOffset(CampusPagePlane.Main)
                         }.then(if(motion.busy) Modifier.clearAndSetSemantics { } else Modifier)) {
                             CampusBottomNav(activeTab,design) { key ->
@@ -726,7 +738,8 @@ class MainActivity : ComponentActivity() {
             CampusPredictiveBack(canPreview,motion,previousScene) { commitBack() }
             if(settingsShowing) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha=motion.planeAlpha(CampusPagePlane.Settings)
+                    val overlayFade=if(authOverlayActive) PageMotion.outgoingAlpha(authOverlayAnim.value) else 1f
+                    alpha=motion.planeAlpha(CampusPagePlane.Settings)*overlayFade
                     translationX=size.width*motion.planeOffset(CampusPagePlane.Settings)
                 }.background(MaterialTheme.colorScheme.background).pointerInput(Unit) {
                     awaitPointerEventScope { while(true) { awaitPointerEvent() } }
@@ -750,28 +763,17 @@ class MainActivity : ComponentActivity() {
                         onHeaderCameraVisible={scannerCameraVisible=it})
                 }
             }
-            val authOverlayShowing = !showOnboarding && authOverlayOpen
-            val authOverlayAnim = remember { Animatable(if (authOverlayShowing) 1f else 0f) }
-            var authOverlayBackAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-            LaunchedEffect(authOverlayShowing) {
-                authOverlayAnim.animateTo(
-                    targetValue = if (authOverlayShowing) 1f else 0f,
-                    animationSpec = PageMotion.scalar()
-                )
-            }
-            if(authOverlayShowing || authOverlayAnim.value > 0.001f) {
+            if(authOverlayActive) {
                 Box(
                     Modifier.fillMaxSize()
                         .graphicsLayer {
                             val p = authOverlayAnim.value.coerceIn(0f, 1f)
                             translationX = size.width * PageMotion.distance * (1f - p)
-                            alpha = p
+                            alpha = PageMotion.incomingAlpha(p)
                         }
                         .background(MaterialTheme.colorScheme.background)
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope { while(true) { awaitPointerEvent() } }
-                        }
                 ) {
+                    Box(Modifier.fillMaxSize().blockChromeTouches())
                     CampusAccountOnboardingScreen(
                         repo=vm.qqAccount,
                         appIcon=appIcon,
@@ -821,15 +823,18 @@ class MainActivity : ComponentActivity() {
             enter = fadeIn(tween(220, easing = FastOutSlowInEasing)),
             exit = fadeOut(tween(PageMotion.scannerDurationMs, easing = FastOutSlowInEasing))
         ) {
-            CampusAccountOnboardingScreen(
-                repo=vm.qqAccount,
-                appIcon=appIcon,
-                open=::open,
-                startAtWelcome=true,
-                showTopBackButton=true,
-                onSkip=vm::markAccountOnboardingSeen,
-                onAuthenticated=vm::markAccountOnboardingSeen
-            )
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().blockChromeTouches())
+                CampusAccountOnboardingScreen(
+                    repo=vm.qqAccount,
+                    appIcon=appIcon,
+                    open=::open,
+                    startAtWelcome=true,
+                    showTopBackButton=true,
+                    onSkip=vm::markAccountOnboardingSeen,
+                    onAuthenticated=vm::markAccountOnboardingSeen
+                )
+            }
         }
         val forceUpdateInfo=cloudMeta.versionInfo?.takeIf { it.requiresForceUpdate(BuildConfig.VERSION_CODE) }
         if(forceUpdateInfo!=null) SchoolConfirmationCard(

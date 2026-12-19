@@ -29,31 +29,27 @@ import cn.campora.app.data.*
  *  - Small capsule (single row): 54dp height with 27dp corner = exact full pill.
  *  - Large capsule (two-line row / grouped container): 70dp+ height with 27dp corner. */
 internal object SettingsCapsule {
-    val smallHeight = 54.dp
-    val largeHeight = 70.dp
-    val corner = 27.dp
-    val horizontal = 16.dp
+    val smallHeight = CampusSpacing.singleRowMinHeight
+    val largeHeight = CampusSpacing.doubleRowMinHeight
+    val corner = CampusShapes.settingsGroupRadius
+    val horizontal = CampusSpacing.rowHorizontal
     val vertical = 10.dp
     fun rowHeight(large: Boolean) = if (large) largeHeight else smallHeight
 }
 
-@Composable internal fun Modifier.settingsCapsule(panel: Color, outline: Color): Modifier {
+@Composable internal fun Modifier.settingsCapsule(panel: Color): Modifier {
     val dark = LocalCampusDark.current
-    val shape = RoundedCornerShape(SettingsCapsule.corner)
+    val shape = CampusShapes.settingsGroup
     val stroke = CampusPalette.cardBorder(dark)
     return clip(shape).background(panel)
-        .then(if (stroke.alpha > 0f) Modifier.border(.5.dp, stroke, shape) else Modifier)
+        .then(if (stroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, stroke, shape) else Modifier)
 }
 
 @Composable internal fun SettingsCapsuleDivider(
     startIndent: Dp = SettingsCapsule.horizontal,
     endIndent: Dp = SettingsCapsule.horizontal
 ) {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = startIndent, end = endIndent),
-        thickness = .5.dp,
-        color = CampusPalette.divider(LocalCampusDark.current)
-    )
+    CampusDivider(startIndent = startIndent, endIndent = endIndent)
 }
 
 internal fun Modifier.settingsRowHeight(large: Boolean = false): Modifier =
@@ -61,7 +57,7 @@ internal fun Modifier.settingsRowHeight(large: Boolean = false): Modifier =
 
 internal val SchoolAuthButtonTextSize = 17.sp
 internal val SchoolAuthButtonContentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
-internal fun Modifier.schoolAuthButtonSize(): Modifier = fillMaxWidth().settingsRowHeight()
+internal fun Modifier.campusPrimaryButtonSize(): Modifier = fillMaxWidth().settingsRowHeight()
 
 @Composable internal fun CampusCenteredButtonText(
     text: String,

@@ -49,7 +49,7 @@ import cn.campora.app.school.*
     val dark = LocalCampusDark.current
     val divider = CampusPalette.divider(dark)
     val badgeBg = CampusPalette.control(dark)
-    val successColor = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val successColor = CampusPalette.success(dark)
     var bindEmailDialog by remember { mutableStateOf(false) }
     var changePasswordDialog by remember { mutableStateOf(false) }
     var bindQqConsentDialog by remember { mutableStateOf(false) }

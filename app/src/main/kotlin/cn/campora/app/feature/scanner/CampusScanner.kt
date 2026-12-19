@@ -40,6 +40,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import cn.campora.app.feature.settings.appPermissionSettings
+import cn.campora.app.feature.settings.cameraGranted
+import cn.campora.app.feature.settings.rememberCameraPermission
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,63 +84,6 @@ import cn.campora.app.R
 import cn.campora.app.data.*
 import cn.campora.app.design.*
 import cn.campora.app.motion.*
-
-private fun Context.cameraGranted()=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
-private fun Context.appPermissionSettings() {
-    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName)))
-}
-
-@Composable private fun rememberCameraPermission():Boolean {
-    val context=LocalContext.current
-    val owner=LocalLifecycleOwner.current
-    var granted by remember { mutableStateOf(context.cameraGranted()) }
-    DisposableEffect(owner,context) {
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_RESUME) granted=context.cameraGranted() }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-    return granted
-}
-@Composable internal fun PermissionManagement() {
-    val context=LocalContext.current
-    val current=rememberCameraPermission()
-    var revision by remember { mutableIntStateOf(0) }
-    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
-    val granted=remember(current,revision) { context.cameraGranted() }
-    val dark=MaterialTheme.colorScheme.background==CampusPalette.darkBackground
-    val panel=if(dark) CampusPalette.darkControl else Color(0xFFF3F3F3)
-    val outline=if(dark) CampusPalette.darkOutline else Color(0xFFE0E0E0)
-    val ink=MaterialTheme.colorScheme.onSurface
-    val muted=MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-            PermissionRow("相机","仅用于扫一扫",if(granted) "已授权" else "未授权",ink,muted) {
-                if(granted) context.appPermissionSettings() else launcher.launch(Manifest.permission.CAMERA)
-            }
-            HorizontalDivider(color=outline)
-            PermissionRow("网络","普通权限，无需手动授权","已启用",ink,muted)
-            HorizontalDivider(color=outline)
-            PermissionRow("文件","通过系统文件选择器访问","按需授权",ink,muted)
-        }
-        Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline)) {
-            PermissionRow("系统应用权限设置","管理或撤销授权","",ink,muted) { context.appPermissionSettings() }
-        }
-    }
-}
-
-@Composable private fun PermissionRow(title:String,subtitle:String,status:String,ink:Color,muted:Color,onClick:(()->Unit)?=null) {
-    Row(Modifier.fillMaxWidth().settingsRowHeight(large=true)
-        .then(if(onClick!=null) Modifier.campusClickable(onClick=onClick) else Modifier)
-        .padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
-        verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title,fontSize=16.sp,color=ink)
-            Text(subtitle,fontSize=13.sp,color=muted)
-        }
-        if(status.isNotBlank()) Text(status,fontSize=14.sp,color=muted)
-        if(onClick!=null) { Spacer(Modifier.width(7.dp)); Text("›",fontSize=22.sp,color=muted) }
-    }
-}
 
 /** Bounded local image decoding: no uploads, no broad storage permission. */
 internal fun decodeImageBarcode(context:Context,uri:Uri):List<String>? {
@@ -428,11 +374,10 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                                 ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Main decoded content capsule card
+                            // Main decoded content capsule card (flat neutral surface, no extra shadow)
                             Column(
                                 Modifier.fillMaxWidth()
-                                    .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, SettingsCapsule.corner) else Modifier)
-                                    .settingsCapsule(panel, outline)
+                                    .settingsCapsule(panel)
                                     .padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
@@ -441,35 +386,54 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        Modifier.clip(RoundedCornerShape(50))
-                                            .background(controlBg)
-                                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    CampusStatusBadge(
+                                        text = ScanCodes.label(value),
+                                        tint = muted,
+                                        containerColor = controlBg
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            ScanCodes.label(value),
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = muted
-                                        )
-                                    }
-                                    if (copiedNotice) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449),
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Text(
-                                                "已复制",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
-                                            )
+                                        if (copiedNotice) {
+                                            val successTint = CampusPalette.success(dark)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = successTint,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    "已复制",
+                                                    style = CampusTypography.badge,
+                                                    color = successTint
+                                                )
+                                            }
+                                        }
+                                        // Copy icon lives in the card header for web URLs to eliminate duplicate full-width copy buttons.
+                                        if (isWebUrl) {
+                                            Box(
+                                                Modifier.size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(controlBg)
+                                                    .campusClickable(role = Role.Button) {
+                                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                        clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果", value))
+                                                        copiedNotice = true
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    CampusVectorIcons.copy,
+                                                    contentDescription = "复制链接",
+                                                    tint = ink,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -483,7 +447,7 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                                             val selected = item == value
                                             Box(
                                                 Modifier.height(34.dp)
-                                                    .clip(RoundedCornerShape(50))
+                                                    .clip(CampusShapes.pill)
                                                     .background(if (selected) accent else controlBg)
                                                     .campusClickable(role = Role.Button) {
                                                         result = item
@@ -495,8 +459,7 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                                             ) {
                                                 Text(
                                                     "码 ${i + 1}",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Medium,
+                                                    style = CampusTypography.caption.copy(fontWeight = FontWeight.Medium),
                                                     color = if (selected) onAccent else ink
                                                 )
                                             }
@@ -511,8 +474,7 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                                 ) {
                                     Text(
                                         value,
-                                        fontSize = 16.sp,
-                                        lineHeight = 24.sp,
+                                        style = CampusTypography.body,
                                         color = ink
                                     )
                                 }
@@ -521,76 +483,50 @@ private inline fun NativeScanReader.scanImage(block: NativeScanReader.() -> List
                             Spacer(Modifier.height(4.dp))
 
                             if (isWebUrl) {
-                                Box(
-                                    Modifier.schoolAuthButtonSize()
-                                        .clip(RoundedCornerShape(50))
-                                        .background(accent)
-                                        .campusClickable(role = Role.Button) { onOpen(value) }
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CampusCenteredButtonText("在浏览器中打开链接", color = onAccent)
-                                }
-                            }
-
-                            Box(
-                                Modifier.schoolAuthButtonSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (isWebUrl) controlBg else accent)
-                                    .then(
-                                        if (isWebUrl && CampusPalette.cardBorder(dark).alpha > 0f) {
-                                            Modifier.border(.5.dp, CampusPalette.cardBorder(dark), RoundedCornerShape(50))
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .campusClickable(role = Role.Button) {
+                                CampusButton(
+                                    text = "打开链接",
+                                    style = CampusButtonStyle.PRIMARY,
+                                    onClick = { onOpen(value) }
+                                )
+                            } else {
+                                CampusButton(
+                                    text = "复制结果",
+                                    style = CampusButtonStyle.PRIMARY,
+                                    onClick = {
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         clipboard.setPrimaryClip(ClipData.newPlainText("扫码结果", value))
                                         copiedNotice = true
                                     }
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CampusCenteredButtonText("复制结果", color = if (isWebUrl) ink else onAccent)
+                                )
                             }
 
-                            Box(
-                                Modifier.schoolAuthButtonSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(controlBg)
-                                    .then(
-                                        if (CampusPalette.cardBorder(dark).alpha > 0f) {
-                                            Modifier.border(.5.dp, CampusPalette.cardBorder(dark), RoundedCornerShape(50))
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .campusClickable(enabled = !rescanning, role = Role.Button) {
-                                        if (hasCameraLayer) rescanning = true
-                                        else {
-                                            result = null
-                                            displayedResult = null
-                                            torch = false
-                                            error = null
-                                        }
+                            CampusButton(
+                                text = "重新扫描",
+                                style = CampusButtonStyle.SECONDARY,
+                                enabled = !rescanning,
+                                onClick = {
+                                    if (hasCameraLayer) rescanning = true
+                                    else {
+                                        result = null
+                                        displayedResult = null
+                                        torch = false
+                                        error = null
                                     }
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CampusCenteredButtonText("重新扫描", color = ink)
-                            }
+                                }
+                            )
 
-                            Box(
-                                Modifier.schoolAuthButtonSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (dark) CampusPalette.darkBackground else Color.White)
-                                    .border(.5.dp, outline, RoundedCornerShape(50))
+                            // Lightweight image picker action instead of a 4th full-width button.
+                            Row(
+                                Modifier.align(Alignment.CenterHorizontally)
+                                    .clip(CampusShapes.pill)
                                     .campusClickable(role = Role.Button) { picker.launch("image/*") }
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.Center
+                                    .heightIn(min = 44.dp)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                CampusCenteredButtonText("选择图片", color = muted)
+                                Icon(ScannerGlyphs.image, contentDescription = null, tint = muted, modifier = Modifier.size(18.dp))
+                                Text("选择图片", style = CampusTypography.secondaryBody.copy(fontWeight = FontWeight.Medium), color = muted)
                             }
                         }
                     }

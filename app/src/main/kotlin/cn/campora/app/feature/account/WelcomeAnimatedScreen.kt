@@ -1,0 +1,269 @@
+package cn.campora.app.feature.account
+
+import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import cn.campora.app.design.AppIconOption
+import cn.campora.app.design.CampusPalette
+import cn.campora.app.design.blockChromeTouches
+import kotlinx.coroutines.delay
+
+internal data class WelcomePhrase(
+    val headline: String,
+    val subtitle: String
+)
+
+internal val welcomePhrases = listOf(
+    WelcomePhrase(
+        headline = "欢迎来到 Campora",
+        subtitle = "原生极简校园助手"
+    ),
+    WelcomePhrase(
+        headline = "教务课表一键同步",
+        subtitle = "单屏全显，课前准时提醒"
+    ),
+    WelcomePhrase(
+        headline = "空教室与校车随手查",
+        subtitle = "多校区课表与时刻表随手查"
+    ),
+    WelcomePhrase(
+        headline = "作业日程不错过",
+        subtitle = "截止提醒、附件查看与本地备份"
+    )
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WelcomeAnimatedScreen(
+    appIcon: AppIconOption,
+    dark: Boolean,
+    panel: Color,
+    qqBusy: Boolean,
+    emailBusy: Boolean,
+    onQqClick: () -> Unit,
+    onEmailClick: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var isResumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            isResumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                isResumed = false
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    var phraseIndex by remember { mutableIntStateOf(0) }
+    var visibleChars by remember {
+        mutableIntStateOf(if (animatorsEnabled) 0 else welcomePhrases[0].headline.length)
+    }
+    val phrase = welcomePhrases[phraseIndex]
+
+    // Pause typewriter when backgrounded; show full copy immediately when system animations are off.
+    LaunchedEffect(phraseIndex, isResumed, animatorsEnabled) {
+        val target = phrase.headline.length
+        if (!animatorsEnabled) {
+            visibleChars = target
+            return@LaunchedEffect
+        }
+        if (!isResumed) return@LaunchedEffect
+        visibleChars = 0
+        for (i in 1..target) {
+            delay(72L)
+            visibleChars = i
+        }
+        delay(2_200L)
+        for (i in (target - 1) downTo 0) {
+            delay(32L)
+            visibleChars = i
+        }
+        delay(180L)
+        phraseIndex = (phraseIndex + 1) % welcomePhrases.size
+    }
+
+    val heroBg = if (dark) CampusPalette.brandDarkBg else CampusPalette.brandLightBg
+    val heroAccent = if (dark) CampusPalette.brandDarkPrimary else CampusPalette.brandLightPrimary
+    val heroSubAccent = if (dark) {
+        CampusPalette.brandDarkSecondary.copy(alpha = 0.80f)
+    } else {
+        CampusPalette.brandLightSecondary
+    }
+    val dotScale = if (animatorsEnabled && isResumed) {
+        val pulse by rememberInfiniteTransition(label = "dotPulse").animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(tween(1_100), RepeatMode.Reverse),
+            label = "dotScale"
+        )
+        pulse
+    } else {
+        1f
+    }
+
+    Box(Modifier.fillMaxSize().background(heroBg)) {
+        // Consume unhandled touches on hero/grid so taps never bleed through to underlying App buttons.
+        Box(Modifier.fillMaxSize().blockChromeTouches())
+
+        // Subtle 24dp notebook grid tinted softly in brand green.
+        Canvas(Modifier.fillMaxSize()) {
+            val stepPx = 24.dp.toPx()
+            val gridColor = if (dark) {
+                CampusPalette.brandDarkPrimary.copy(alpha = 0.08f)
+            } else {
+                CampusPalette.brandLightPrimary.copy(alpha = 0.055f)
+            }
+            var x = stepPx
+            while (x < size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += stepPx
+            }
+            var y = stepPx
+            while (y < size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += stepPx
+            }
+        }
+
+        Column(
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+        ) {
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.Start
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(bottom = 18.dp)
+                ) {
+                    Image(
+                        painter = painterResource(appIcon.artworkRes),
+                        contentDescription = "Campora",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(40.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .border(0.5.dp, heroAccent.copy(alpha = 0.16f), RoundedCornerShape(11.dp))
+                    )
+                    Text(
+                        "Campora",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = heroAccent
+                    )
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = phrase.headline.take(visibleChars),
+                        modifier = Modifier.weight(1f, fill = false),
+                        fontSize = 27.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = heroAccent,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.requiredSize(14.dp * dotScale)
+                            .clip(CircleShape)
+                            .background(heroAccent)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                AnimatedContent(
+                    targetState = phrase.subtitle,
+                    transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) },
+                    label = "welcomeSub"
+                ) { sub ->
+                    Text(
+                        sub,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        color = heroSubAccent
+                    )
+                }
+            }
+
+            // Bottom rounded action sheet harmonizing with warm paper / deep moss green brand surface.
+            val sheetBorder = if (dark) CampusPalette.cardBorder(true) else Color(0xFFE4DFD4)
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(panel)
+                    .border(0.5.dp, sheetBorder, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AuthQqBarButton(enabled = !emailBusy, busy = qqBusy, onClick = onQqClick)
+                AuthPillButton(
+                    text = "使用电子邮件继续",
+                    filled = false,
+                    enabled = !emailBusy,
+                    interactive = !(qqBusy || emailBusy),
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.Email,
+                            contentDescription = null,
+                            tint = CampusPalette.ink(dark),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = onEmailClick
+                )
+                AuthPillButton(
+                    text = "跳过",
+                    filled = false,
+                    enabled = !emailBusy,
+                    interactive = !(qqBusy || emailBusy),
+                    ghostOutlined = true,
+                    onClick = onSkip
+                )
+            }
+        }
+    }
+}

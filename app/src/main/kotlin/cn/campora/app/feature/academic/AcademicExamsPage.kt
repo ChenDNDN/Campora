@@ -1,5 +1,6 @@
 package cn.campora.app.feature.academic
 
+import cn.campora.app.feature.home.External
 import cn.campora.app.feature.home.Page
 
 import cn.campora.app.school.bupt.MobileAcademicRepository
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import cn.campora.app.data.*
@@ -62,6 +64,7 @@ internal data class ExamDisplayItem(
 
 internal object AcademicExamsLogic {
     private val dateRegex = Regex("(\\d{4})[-/.年](\\d{1,2})[-/.月](\\d{1,2})")
+    private val timeRegex = Regex("(\\d{1,2}:\\d{2})")
 
     fun parseDate(rawTime: String): LocalDate? {
         val m = dateRegex.find(rawTime) ?: return null
@@ -71,7 +74,19 @@ internal object AcademicExamsLogic {
         return runCatching { LocalDate.of(y, mo, d) }.getOrNull()
     }
 
-    fun buildItems(rows: List<JSONObject>, today: LocalDate): List<ExamDisplayItem> =
+    /** Parses an explicit end time (e.g. 08:30-10:30) without fabricating missing times. */
+    fun parseEndTime(rawTime: String): LocalTime? {
+        val matches = timeRegex.findAll(rawTime).mapNotNull {
+            runCatching { LocalTime.parse(it.groupValues[1].padStart(5, '0')) }.getOrNull()
+        }.toList()
+        return if (matches.size >= 2) matches.last() else null
+    }
+
+    fun buildItems(
+        rows: List<JSONObject>,
+        today: LocalDate,
+        nowTime: LocalTime? = null
+    ): List<ExamDisplayItem> =
         rows.map { row ->
             val name = row.text("name").ifBlank { "未命名考试" }
             val time = row.text("time").ifBlank { "待公布" }
@@ -79,8 +94,10 @@ internal object AcademicExamsLogic {
             val teacher = row.text("teacher")
             val date = parseDate(time)
             val delta = date?.let { ChronoUnit.DAYS.between(today, it) }
+            val endTime = if (delta == 0L && nowTime != null) parseEndTime(time) else null
             val phase = when {
                 delta == null -> ExamPhase.UNDATED
+                delta == 0L && endTime != null && nowTime != null && nowTime.isAfter(endTime) -> ExamPhase.PAST
                 delta == 0L -> ExamPhase.TODAY
                 delta > 0L -> ExamPhase.UPCOMING
                 else -> ExamPhase.PAST
@@ -113,6 +130,10 @@ internal object AcademicExamsLogic {
         "past" -> items.filter { it.phase == ExamPhase.PAST }
         else -> items
     }
+
+    /** Counts dated upcoming + today + undated exams so summary matches the "待考" filter exactly. */
+    fun pendingCount(items: List<ExamDisplayItem>): Int =
+        items.count { it.phase == ExamPhase.TODAY || it.phase == ExamPhase.UPCOMING || it.phase == ExamPhase.UNDATED }
 }
 
 @Composable internal fun AcademicExamsPage(
@@ -130,23 +151,26 @@ internal object AcademicExamsLogic {
     val muted = CampusPalette.muted(dark)
     val accent = CampusPalette.accent(dark)
     val onAccent = CampusPalette.onAccent(dark)
-    val success = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
-    val warn = if (dark) Color(0xFFFFB347) else Color(0xFFC26A00)
+    val success = CampusPalette.success(dark)
+    val warn = CampusPalette.warning(dark)
 
     val online = mobile?.connected == true && repo != null
     val selectedTerm = mobile?.examTerm.orEmpty()
     val snapshot = if (online && selectedTerm.isNotBlank()) mobile?.examReports?.get(selectedTerm) else data.optJSONObject("examSnapshot")
     val rawRows = snapshot?.optJSONArray("items").objects()
-    val todayDate = remember { LocalDate.now(ZoneId.of("Asia/Shanghai")) }
-    val allItems = remember(rawRows, todayDate) { AcademicExamsLogic.buildItems(rawRows, todayDate) }
+    val now by rememberCampusMinuteClock()
+    val todayDate = now.toLocalDate()
+    val nowTime = now.toLocalTime()
+    val allItems = remember(rawRows, todayDate, nowTime) { AcademicExamsLogic.buildItems(rawRows, todayDate, nowTime) }
     var filterMode by rememberSaveable { mutableStateOf("all") }
     val visibleItems = remember(allItems, filterMode) { AcademicExamsLogic.filter(allItems, filterMode) }
-    val upcomingCount = remember(allItems) { allItems.count { it.phase == ExamPhase.TODAY || it.phase == ExamPhase.UPCOMING } }
+    val upcomingCount = remember(allItems) { AcademicExamsLogic.pendingCount(allItems) }
+    val undatedCount = remember(allItems) { allItems.count { it.phase == ExamPhase.UNDATED } }
     val nearestUpcoming = remember(allItems) { allItems.firstOrNull { it.phase == ExamPhase.TODAY || it.phase == ExamPhase.UPCOMING } }
     val refreshing = mobile != null && MobileQuery.EXAMS in mobile.activeQueries
 
     Page {
-        // Timetable-style top capsule toolbar
+        // Unified Daily capsule toolbar
         item(key = "exam-toolbar") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -154,49 +178,19 @@ internal object AcademicExamsLogic {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Segmented capsule filter matching Schedule's "周 / 日" capsule
-                    Row(
-                        Modifier.weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(CampusPalette.control(dark))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        listOf("all" to "全部", "upcoming" to "待考", "past" to "已结束").forEach { (id, label) ->
-                            val active = filterMode == id
-                            Box(
-                                Modifier.weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (active) cardFill else Color.Transparent)
-                                    .campusClickable(role = Role.Tab) { filterMode = id },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) ink else muted,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                    CampusSegmentedControl(
+                        options = listOf("all" to "全部", "upcoming" to "待考", "past" to "已结束"),
+                        selectedOption = filterMode,
+                        modifier = Modifier.weight(1f),
+                        onSelect = { filterMode = it }
+                    )
                     if (online && mobile != null && repo != null) {
-                        Box(
-                            Modifier.size(44.dp)
-                                .clip(CircleShape)
-                                .background(cardFill)
-                                .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, CircleShape) else Modifier)
-                                .campusClickable(enabled = !mobile.busy, role = Role.Button) {
-                                    repo.query(MobileQuery.EXAMS, selectedTerm, campus)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (refreshing) CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Refresh, "刷新考试安排", tint = ink, modifier = Modifier.size(18.dp))
-                        }
+                        CampusRefreshButton(
+                            busy = refreshing,
+                            enabled = !mobile.busy,
+                            contentDescription = "刷新考试",
+                            onClick = { repo.query(MobileQuery.EXAMS, selectedTerm, campus) }
+                        )
                     }
                 }
                 if (online && mobile != null && repo != null && mobile.terms.isNotEmpty()) {
@@ -210,29 +204,34 @@ internal object AcademicExamsLogic {
             }
         }
 
-        // Compact overview card when exams exist
+        // Compact overview card matching Assignments summary hierarchy
         if (allItems.isNotEmpty()) {
             item(key = "exam-summary") {
-                val summaryShape = RoundedCornerShape(24.dp)
+                val summaryShape = CampusShapes.contentCard
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(summaryShape)
                         .background(cardFill)
-                        .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, summaryShape) else Modifier)
+                        .then(if (cardStroke.alpha > 0f) Modifier.border(CampusSpacing.dividerThickness, cardStroke, summaryShape) else Modifier)
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            if (upcomingCount > 0) "待考 $upcomingCount 场 · 共 ${allItems.size} 场" else "共 ${allItems.size} 场考试安排",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            when {
+                                upcomingCount > 0 && undatedCount > 0 && undatedCount < upcomingCount ->
+                                    "待考 $upcomingCount 场（含 $undatedCount 场待公布）"
+                                upcomingCount > 0 -> "待考 $upcomingCount 场"
+                                else -> "共 ${allItems.size} 场考试"
+                            },
+                            style = CampusTypography.listTitleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = ink
                         )
                         Text(
-                            nearestUpcoming?.let { "下一场：${it.name}" } ?: "本学期已公布的考试均已结束或待定",
-                            fontSize = 12.5.sp,
+                            nearestUpcoming?.let { "下一场 · ${it.name}" }
+                                ?: if (undatedCount > 0) "待考时间待公布" else "本学期考试均已结束",
+                            style = CampusTypography.caption,
                             color = muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -241,13 +240,11 @@ internal object AcademicExamsLogic {
                     nearestUpcoming?.let { next ->
                         val urgent = next.phase == ExamPhase.TODAY || (next.daysDelta ?: 99L) <= 3L
                         val pillColor = if (urgent) warn else success
-                        Box(
-                            Modifier.clip(RoundedCornerShape(50))
-                                .background(pillColor.copy(alpha = if (dark) .20f else .12f))
-                                .padding(horizontal = 11.dp, vertical = 5.dp)
-                        ) {
-                            Text(next.badgeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = pillColor)
-                        }
+                        CampusStatusBadge(
+                            text = next.badgeLabel,
+                            tint = pillColor,
+                            containerColor = pillColor.copy(alpha = if (dark) .20f else .12f)
+                        )
                     }
                 }
             }
@@ -371,16 +368,7 @@ internal object AcademicExamsLogic {
                     fontSize = 12.sp,
                     lineHeight = 18.sp
                 )
-                Text(
-                    "在浏览器打开学校教务系统 ↗",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = CampusPalette.glassNavigationAccent(dark),
-                    modifier = Modifier.padding(start = 20.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .campusClickable(role = Role.Button) { open("https://jwgl.bupt.edu.cn/") }
-                        .padding(vertical = 2.dp)
-                )
+                External("https://jwgl.bupt.edu.cn/", "在浏览器打开学校教务系统", open)
             }
         }
     }

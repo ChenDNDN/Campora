@@ -38,7 +38,7 @@ import cn.campora.app.design.*
 import cn.campora.app.feature.account.*
 
 @Composable internal fun AccountCard(panel:Color,outline:Color,content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().settingsCapsule(panel,outline),content=content)
+    Column(Modifier.fillMaxWidth().settingsCapsule(panel),content=content)
 }
 @Composable private fun AccountValue(label:String,value:String,ink:Color) {
     Row(Modifier.fillMaxWidth().settingsRowHeight().padding(horizontal=SettingsCapsule.horizontal,vertical=SettingsCapsule.vertical),
@@ -131,7 +131,7 @@ import cn.campora.app.feature.account.*
             }
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().settingsCapsule(panel,outline).settingsRowHeight()
+                    Modifier.fillMaxWidth().settingsCapsule(panel).settingsRowHeight()
                         .toggleable(value=savedPassword,enabled=!busy,role=Role.Switch,
                             interactionSource=rememberCampusPressSource(),indication=LocalIndication.current,
                             onValueChange={ on ->

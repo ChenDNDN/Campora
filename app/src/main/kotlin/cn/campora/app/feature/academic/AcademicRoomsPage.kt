@@ -66,7 +66,7 @@ import java.time.ZonedDateTime
 import cn.campora.app.data.objects
 import cn.campora.app.data.text
 import cn.campora.app.design.CampusHintNote
-import cn.campora.app.design.CampusPalette
+import cn.campora.app.design.*
 import cn.campora.app.design.LocalCampusDark
 import cn.campora.app.design.campusClickable
 import cn.campora.app.feature.account.CampusDanger
@@ -194,8 +194,9 @@ internal object AcademicRoomsLogic {
             val name = period.text("name").ifBlank { "第 ${idx + 1} 节" }
             val time = period.text("time")
             val num = parsePeriodNumber(name)
-            if (avoidBusy && num != null && num in occupiedSlots) return@mapIndexedNotNull null
-            if (upcomingOnly && !isPeriodUpcoming(time, nowTime, isToday)) return@mapIndexedNotNull null
+            // Only apply today's course schedule & current-time filter when the snapshot matches today.
+            if (isToday && avoidBusy && num != null && num in occupiedSlots) return@mapIndexedNotNull null
+            if (isToday && upcomingOnly && !isPeriodUpcoming(time, nowTime, true)) return@mapIndexedNotNull null
             val rawArr = period.optJSONArray("rooms") ?: return@mapIndexedNotNull null
             val rawList = (0 until rawArr.length()).map { rawArr.optString(it) }
             val groups = groupRoomsByBuilding(rawList, query)
@@ -210,6 +211,19 @@ internal object AcademicRoomsLogic {
                 totalRooms = count
             )
         }
+    }
+
+    /** Counts unique rooms across all visible periods keyed by campus + building + room code. */
+    fun countUniqueRooms(campus: String, sections: List<RoomPeriodSection>): Int {
+        val seen = hashSetOf<String>()
+        sections.forEach { section ->
+            section.groups.forEach { group ->
+                group.rooms.forEach { room ->
+                    seen.add("$campus|${group.building}|${room.label}")
+                }
+            }
+        }
+        return seen.size
     }
 }
 
@@ -228,15 +242,9 @@ internal object AcademicRoomsLogic {
     val divider = CampusPalette.divider(dark)
     val ink = CampusPalette.ink(dark)
     val muted = CampusPalette.muted(dark)
-    val success = if (dark) Color(0xFF7DD7A0) else Color(0xFF187449)
+    val success = CampusPalette.success(dark)
 
-    val zone = ZoneId.of("Asia/Shanghai")
-    val now by produceState(ZonedDateTime.now(zone)) {
-        while (true) {
-            value = ZonedDateTime.now(zone)
-            delay(30_000L)
-        }
-    }
+    val now by rememberCampusMinuteClock()
     val todayDate = now.toLocalDate()
     val nowTime = now.toLocalTime()
 
@@ -250,6 +258,10 @@ internal object AcademicRoomsLogic {
     } else {
         data.optJSONArray("classroomSnapshots").objects().find { it.text("campus") == selectedCampus }
     }
+    val snapshotDateText = snapshot?.text("date").orEmpty()
+    val snapshotDate = remember(snapshotDateText) { runCatching { LocalDate.parse(snapshotDateText) }.getOrNull() }
+    val isSnapshotToday = snapshotDate == todayDate
+    val isLiveToday = snapshot?.optBoolean("mobileLive") == true && isSnapshotToday
 
     var autoQueriedCampuses by remember(mobile?.account, mobile?.connected) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(selectedCampus, online, mobile?.busy) {
@@ -277,7 +289,9 @@ internal object AcademicRoomsLogic {
             nowTime = nowTime
         )
     }
-    val totalRooms = remember(sections) { sections.sumOf { it.totalRooms } }
+    val totalRooms = remember(selectedCampus, sections) {
+        AcademicRoomsLogic.countUniqueRooms(selectedCampus, sections)
+    }
     val refreshing = mobile != null && MobileQuery.ROOMS in mobile.activeQueries
     val focusManager = LocalFocusManager.current
 
@@ -297,51 +311,22 @@ internal object AcademicRoomsLogic {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        Modifier.weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(controlFill)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        listOf("shahe" to "沙河校区", "xitucheng" to "西土城路校区").forEach { (id, label) ->
-                            val active = selectedCampus == id
-                            Box(
-                                Modifier.weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (active) cardFill else Color.Transparent)
-                                    .campusClickable(role = Role.Tab) {
-                                        selectedCampus = id
-                                        userCollapsedAll = false
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) ink else muted,
-                                    maxLines = 1
-                                )
-                            }
+                    CampusSegmentedControl(
+                        options = listOf("shahe" to "沙河校区", "xitucheng" to "西土城路校区"),
+                        selectedOption = selectedCampus,
+                        modifier = Modifier.weight(1f),
+                        onSelect = { id ->
+                            selectedCampus = id
+                            userCollapsedAll = false
                         }
-                    }
+                    )
                     if (online) {
-                        Box(
-                            Modifier.size(44.dp)
-                                .clip(CircleShape)
-                                .background(cardFill)
-                                .then(if (cardStroke.alpha > 0f) Modifier.border(.5.dp, cardStroke, CircleShape) else Modifier)
-                                .campusClickable(enabled = !mobile.busy, role = Role.Button) {
-                                    repo.query(MobileQuery.ROOMS, "", selectedCampus)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (refreshing) CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Refresh, "刷新空闲教室", tint = ink, modifier = Modifier.size(18.dp))
-                        }
+                        CampusRefreshButton(
+                            busy = refreshing,
+                            enabled = !mobile.busy,
+                            contentDescription = "刷新空教室",
+                            onClick = { repo.query(MobileQuery.ROOMS, "", selectedCampus) }
+                        )
                     }
                 }
 
@@ -392,16 +377,19 @@ internal object AcademicRoomsLogic {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CampusPillChip(
-                        selected = upcomingOnly,
-                        label = "仅看当前起"
+                        selected = isSnapshotToday && upcomingOnly,
+                        label = "仅看当前起",
+                        enabled = isSnapshotToday
                     ) {
                         upcomingOnly = !upcomingOnly
                         userCollapsedAll = false
                     }
                     CampusPillChip(
-                        selected = avoidBusy && hasTodayCourseTable,
-                        label = if (hasTodayCourseTable && occupiedSlots.isNotEmpty()) "避开我有课（${occupiedSlots.size}节）" else "避开我有课",
-                        enabled = hasTodayCourseTable
+                        selected = isSnapshotToday && avoidBusy && hasTodayCourseTable,
+                        label = if (isSnapshotToday && hasTodayCourseTable && occupiedSlots.isNotEmpty()) {
+                            "避开我有课（${occupiedSlots.size}节）"
+                        } else "避开我有课",
+                        enabled = isSnapshotToday && hasTodayCourseTable
                     ) {
                         avoidBusy = !avoidBusy
                         userCollapsedAll = false
@@ -427,8 +415,8 @@ internal object AcademicRoomsLogic {
         if (snapshot != null) {
             item(key = "rooms-summary") {
                 val summaryShape = RoundedCornerShape(24.dp)
-                val dateText = snapshot.text("date")
-                val isToday = snapshot.optBoolean("mobileLive") && dateText == todayDate.toString()
+                val dateText = snapshotDateText
+                val isToday = isLiveToday
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(summaryShape)
@@ -442,35 +430,31 @@ internal object AcademicRoomsLogic {
                         Text(
                             if (sections.isNotEmpty()) "${sections.size} 个时段可用 · 空余 $totalRooms 间"
                             else "当前筛选下暂无空教室",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = CampusTypography.listTitleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = ink
                         )
                         Text(
                             listOfNotNull(
                                 campusName(selectedCampus),
-                                dateText.takeIf { it.isNotBlank() },
-                                if (avoidBusy && hasTodayCourseTable && occupiedSlots.isNotEmpty()) "已过滤有课时段" else null
+                                dateText.takeIf { it.isNotBlank() }?.let { if (!isSnapshotToday) "历史数据 $it" else it },
+                                if (isSnapshotToday && avoidBusy && hasTodayCourseTable && occupiedSlots.isNotEmpty()) "已过滤有课时段" else null
                             ).joinToString(" · "),
-                            fontSize = 12.5.sp,
+                            style = CampusTypography.caption,
                             color = muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     val badgeInk = if (isToday) success else muted
-                    Box(
-                        Modifier.clip(RoundedCornerShape(50))
-                            .background(badgeInk.copy(alpha = if (dark) .20f else .12f))
-                            .padding(horizontal = 11.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            if (isToday) "今日" else "参考",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeInk
-                        )
-                    }
+                    CampusStatusBadge(
+                        text = when {
+                            isToday -> "今日在线"
+                            !isSnapshotToday && dateText.isNotBlank() -> "历史"
+                            else -> "离线参考"
+                        },
+                        tint = badgeInk,
+                        containerColor = badgeInk.copy(alpha = if (dark) .20f else .12f)
+                    )
                 }
             }
         }
@@ -490,10 +474,10 @@ internal object AcademicRoomsLogic {
                     val hasAnyPeriod = (snapshot?.optJSONArray("periods")?.length() ?: 0) > 0
                     Text(
                         when {
-                            snapshot == null -> "尚未获取${campusName(selectedCampus)}空闲教室"
+                            snapshot == null -> "尚未获取${campusName(selectedCampus)}空教室"
                             query.isNotBlank() -> "未找到匹配“$query”的教室"
                             hasAnyPeriod -> "当前时段筛选下暂无可用教室"
-                            else -> "${campusName(selectedCampus)}今日暂无空闲教室"
+                            else -> "${campusName(selectedCampus)}今日暂无空教室"
                         },
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Medium,
