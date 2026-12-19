@@ -1,3 +1,17 @@
+# Campora 1.3.27 / 121
+
+基于 `main`（`abfc755` / `1.3.26`），分支 `refactor/global-ui-architecture-polish`，提交 `07acd4f`，合并提交 `9a1b914`（[PR #99](https://github.com/ChenDNDN/Campora-Android/pull/99)）。
+
+- **发布与构建**：
+  - `main` 正式构建：[Build Campora APK（50442055629）](https://github.com/ChenDNDN/Campora-Android/actions/runs/50442055629)（成功）
+  - `main` 卫生检查：[Repository Hygiene（50442055674）](https://github.com/ChenDNDN/Campora-Android/actions/runs/50442055674)（成功）
+  - GitHub Release：[v1.3.27](https://github.com/ChenDNDN/Campora-Android/releases/tag/v1.3.27)（含 `Campora-1.3.27.apk`、`Campora-1.3.27.apk.sha256`、`build-info.txt`）
+- **核心变更**：统一设计系统 Token 与公共组件（`CampusPalette` 扩展、`CampusDesignTokens.kt`、`CampusComponents.kt`、`CampusClock.kt`、`SettingsCapsule.kt` 清理）；欢迎页与登录层触摸穿透修复、非欢迎页登录层进退场转场对齐、移除 QQ 授权打开提示行、QQ 按钮独立满饱和转圈、欢迎页无震动与动画开关/后台暂停、表单 IME Next/显隐隔离/返回路径/异步守卫；首页公告去阴影渐变与内联折叠、课程卡去脉冲圆点与冗余同步标签；日常统一工具栏并修复作业截止排序、考试跨天/待考口径/明确结束时间、空教室去重与历史快照门控；重建功能页、统一我的页、迁出权限管理至 `PermissionSettingsPage.kt`、精简扫一扫结果卡、头像按显示像素解码并完成 8 个内聚文件拆分。
+- **验证状态**：本地与 CI 均通过 `python scripts/prepare_sfcompose_sources.py`、`:app:testDebugUnitTest`（46 files / 180 tests，0 失败 / 0 错误 / 0 跳过）与 `:app:lintDebug`。
+- **剩余未验证项**：iQOO 13（Android 16 / OriginOS）真机覆盖安装、深浅色对比度、Classic / Liquid Glass 标签栏、大字体/窄屏、IME 联动、扫码帘幕过渡与后台恢复时钟校准均**未验证**。`NativeSettings.kt` 与 `CampusScanner.kt` 仍可按需进一步细分。
+
+---
+
 # Campora 1.3.26 / 120
 
 基于 `main`（`5c94397` / `1.3.25`），分支 `feat/brand-welcome-and-scanner-curtain-1.3.26`。

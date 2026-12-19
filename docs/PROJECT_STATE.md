@@ -1,3 +1,15 @@
+## 1.3.27 / 121
+
+基于 `main`（`1.3.26` / `abfc755`），经 [PR #99](https://github.com/ChenDNDN/Campora-Android/pull/99)（合并提交 `9a1b914`）发布 [v1.3.27](https://github.com/ChenDNDN/Campora-Android/releases/tag/v1.3.27)。完成全局设计系统统一、核心逻辑与交互修复及大文件拆分：
+
+- **统一设计系统与公共组件**：扩展 `CampusPalette` 语义色（`success` / `warning` / `danger` / `link` / `disabled` / `pressed` / `selectedState`）与品牌专用色（浅色欢迎页副标题提深为 `#20765E`），清理全仓分散的 `#187449` / `#7DD7A0` 硬编码；新增 `CampusDesignTokens.kt`、`CampusComponents.kt`（含 `CampusVectorIcons`）与生命周期感知时钟 `CampusClock.kt`；移除 `settingsCapsule` 无效 `outline` 参数，重命名 `schoolAuthButtonSize()` → `campusPrimaryButtonSize()`。
+- **欢迎页、认证流程与转场修复**：修复欢迎页与登录层触摸穿透（底层兄弟 `blockChromeTouches()`）；对齐非欢迎页 `authOverlay` 转场（底层原地淡出/淡入、登录层 5% 侧滑，保留欢迎页原地仅淡入淡出例外）；移除「正在打开 QQ 授权（绑定）」提示行，拆分 `qqBusy`/`emailBusy` 仅在满饱和 QQ 蓝按钮播转圈；欢迎页移除逐字震动、遵循系统动画开关、后台暂停动画、修正非实时文案；修复密码框 IME Next、密码显隐按步骤重置、密码切验证码返回路径、异步回调 `authAttemptGen` 守卫与密码规则文案。
+- **首页、日常、功能、我的、设置与扫一扫**：首页公告去除阴影/渐变/彩边并支持普通公告内联折叠（「还有 X 条公告」），取消课程闪烁圆点与正常态「最近同步」；日常各频道统一 `CampusSegmentedControl` 与 `CampusRefreshButton`，修复作业 `nearestPending` 日期排序与重复计数、考试跨天更新与待考口径/明确结束时间判断、空教室 `countUniqueRooms` 去重与历史快照日期门控；重建功能页为 27dp 原生分组列表，统一展示名与内外箭头；我的页接入统一列表组件；权限管理从 `CampusScanner.kt` 迁出至 `PermissionSettingsPage.kt`；扫一扫结果卡去除多余阴影与重复复制按钮；头像按展示像素解码并禁用持久磁盘缓存。
+- **大文件拆分**：拆分出 `AuthFormComponents.kt`、`AuthStepMotion.kt`、`WelcomeAnimatedScreen.kt`、`HomeNotices.kt`、`HomeCards.kt`、`BusAndMapPages.kt`、`MyPage.kt`、`PermissionSettingsPage.kt`。
+- **自动化验证与发布**：本地及 CI 通过 `:app:testDebugUnitTest`（46 files / 180 tests 全通过，0 failures / 0 errors / 0 skipped）、`:app:lintDebug` 与构建（[Actions Run 50442055629](https://github.com/ChenDNDN/Campora-Android/actions/runs/50442055629)）；iQOO 13 真机交互与视觉验收尚未实测（**未验证**）。
+
+---
+
 ## 1.3.26 / 120
 
 基于 `main`（`1.3.25` / `5c94397`），分支 `feat/brand-welcome-and-scanner-curtain-1.3.26`。完成欢迎页品牌纯色化、登录流固定顶栏与模糊对齐、扫一扫结果页重设计与上下帘幕展开/收起及相机快启优化：

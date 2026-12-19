@@ -1,3 +1,18 @@
+## 1.3.27 当前视觉与交互基线
+
+- **统一设计系统 Token 与公共组件**：
+  - `CampusPalette.kt` 统一管理全部通用中性色、语义色（`success` / `warning` / `danger` / `link` / `disabled` / `pressed` / `selectedState`）与品牌专用色（浅色欢迎页副标题提深为 WCAG AA 对比度 `#20765E`）。
+  - `CampusDesignTokens.kt` 集中定义 `CampusTypography`（26 / 22 / 18 / 17 / 16 / 14 / 13 / 12sp）、`CampusSpacing`（20dp 页边距、16dp 卡内边距、12dp 卡间距、24dp 分组间距、54/70dp 行高、44dp 分段器与刷新圆钮）与 `CampusShapes`（24dp 内容卡 / 27dp 分组卡 / 胶囊）。
+  - `CampusComponents.kt` 提供 `CampusCard`、`CampusListGroup`、`CampusListRow`、`CampusDivider`、`CampusButton`、`CampusSegmentedControl`、`CampusRefreshButton`、`CampusStatusBadge`、`CampusEmptyState` 与矢量图标 `CampusVectorIcons`（`externalArrow` / `copy`）。
+  - `SettingsCapsule.kt` 移除无效 `outline` 参数，`schoolAuthButtonSize()` 重命名为 `campusPrimaryButtonSize()`。
+  - `CampusClock.kt` 统一 `Asia/Shanghai` 生命周期感知时钟（`rememberCampusToday` / `rememberCampusMinuteClock`）。
+- **首页**：公告移除普通阴影、置顶渐变与彩色描边；普通公告中性化，仅提醒/重要保留语义色；置顶及提醒/重要公告始终展示，多条普通公告默认保留第 1 条并在标题行右侧内联提供「还有 X 条公告 / 收起」；课程卡取消持续呼吸圆点，正常在线状态隐藏「最近同步」；摘要文案统一为「待交作业 / 前往同步 / 未来 14 天 / 非实时通知 / 全部」。
+- **日常频道**：课程表、空教室、班车、作业、考试统一采用 `CampusSegmentedControl` 与 `CampusRefreshButton`；作业摘要精简为「待交 X 项 + 最近截止」两行且按真实日期排序；考试统计与筛选统一口径并支持明确结束时间判定；空教室按「校区 + 教学楼 + 教室编号」去重且非今日快照禁用今日过滤；班车明确标注离线参考数据。
+- **功能、我的、设置与权限管理**：功能页重建为 27dp 原生分组列表，统一展示名（空教室 / 作业 / 班车 / 考试）与内部右箭头/外部右上矢量箭头；我的页复用统一列表组件并保留无大标题、无背景卡、无右箭头的头部；权限管理独立至 `PermissionSettingsPage.kt`，不可点击项不显示箭头。
+- **欢迎页、登录流与扫一扫**：欢迎页保留纯品牌配色，移除逐字震动，遵循系统动画开关并在后台暂停；非欢迎页登录层与底层页面切换采用「底层原地淡出/淡入 + 登录层 5% 侧滑」（保留欢迎页原地仅淡入淡出例外）；QQ 授权移除打开提示行且转圈仅在满饱和 QQ 蓝按钮上播放；扫一扫结果卡去除多余阴影与重复复制按钮（网页链接右上角复制图标 + 主「打开链接」+ 次「重新扫描」+ 轻量「选择图片」）。
+
+---
+
 ## 1.3.7 当前视觉与交互基线
 
 - **小字提示**使用 `CampusHintNote` 和现有 `SettingsGlyphs.info`，透明底圆圈内为小写字母 i。图标与文字同色，跟随字号缩放，并与多行提示的第一行居中对齐。
