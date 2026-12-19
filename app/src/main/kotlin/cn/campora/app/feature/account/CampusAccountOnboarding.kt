@@ -7,6 +7,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +58,7 @@ internal fun CampusAccountOnboardingScreen(
     active: Boolean = true,
     onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
     onStepChange: ((AuthFlowStep) -> Unit)? = null,
+    onWelcomeFormProgress: ((Float) -> Unit)? = null,
     onHoldForSuccess: ((Boolean) -> Unit)? = null,
     onSkip: () -> Unit,
     onAuthenticated: () -> Unit
@@ -68,6 +71,7 @@ internal fun CampusAccountOnboardingScreen(
         active = active,
         onRegisterBackHandler = onRegisterBackHandler,
         onStepChange = onStepChange,
+        onWelcomeFormProgress = onWelcomeFormProgress,
         onHoldForSuccess = onHoldForSuccess,
         open = open,
         onSkip = onSkip,
@@ -85,6 +89,7 @@ private fun CampusAuthFlowHost(
     active: Boolean = true,
     onRegisterBackHandler: ((() -> Unit) -> Unit)? = null,
     onStepChange: ((AuthFlowStep) -> Unit)? = null,
+    onWelcomeFormProgress: ((Float) -> Unit)? = null,
     onHoldForSuccess: ((Boolean) -> Unit)? = null,
     open: (String) -> Unit,
     openPrivacy: (() -> Unit)? = null,
@@ -153,10 +158,10 @@ private fun CampusAuthFlowHost(
         }
     }
 
-    // Separate effect keyed only on qqSucceeded/emailSucceeded so state.busy changes never cancel the 580ms hold.
+    // Separate effect keyed only on qqSucceeded/emailSucceeded so state.busy changes never cancel the 700ms hold (360ms draw + 340ms hold).
     LaunchedEffect(qqSucceeded, emailSucceeded) {
         if (qqSucceeded || emailSucceeded) {
-            delay(580L)
+            delay(700L)
             onHoldForSuccess?.invoke(false)
             onAuthenticated()
         }
@@ -361,7 +366,11 @@ private fun CampusAuthFlowHost(
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blockChromeTouches())
-        AuthStepMotionLayers(targetStep = step, bg = bg) { currentStep ->
+        AuthStepMotionLayers(
+            targetStep = step,
+            bg = bg,
+            onWelcomeFormProgress = onWelcomeFormProgress
+        ) { currentStep ->
             if (currentStep == AuthFlowStep.WELCOME) {
                 WelcomeAnimatedScreen(
                     appIcon = appIcon,
@@ -486,9 +495,6 @@ private fun CampusAuthFlowHost(
                                             imeAction = ImeAction.Done,
                                             onAction = ::submitEmailContinue
                                         )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
                                         AuthPillButton(
                                             text = "继续",
                                             filled = true,
@@ -554,9 +560,6 @@ private fun CampusAuthFlowHost(
                                             },
                                             onAction = ::submitCodeContinue
                                         )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
                                         AuthPillButton(
                                             text = "继续",
                                             filled = true,
@@ -635,9 +638,6 @@ private fun CampusAuthFlowHost(
                                             },
                                             onAction = ::submitSetPassword
                                         )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
                                         Column(
                                             Modifier.fillMaxWidth()
                                                 .settingsCapsule(panel)
@@ -696,9 +696,6 @@ private fun CampusAuthFlowHost(
                                             },
                                             onAction = ::submitLoginPassword
                                         )
-                                        if (statusMessage.isNotBlank()) {
-                                            AuthStatusHint(statusMessage, statusIsError, accent)
-                                        }
                                         AuthPillButton(
                                             text = "登录",
                                             filled = true,
@@ -740,6 +737,47 @@ private fun CampusAuthFlowHost(
                         }
                     }
                     CampusPageHeaderBackdrop(headerHeight) {}
+                    // Floating bottom pill toast: never occupies form Column space so the layout stays completely static.
+                    var floatingText by remember { mutableStateOf("") }
+                    var floatingIsError by remember { mutableStateOf(false) }
+                    LaunchedEffect(statusMessage, statusIsError) {
+                        if (statusMessage.isNotBlank()) {
+                            floatingText = statusMessage
+                            floatingIsError = statusIsError
+                            if (!statusIsError) {
+                                delay(3_200L)
+                                if (floatingText == statusMessage) floatingText = ""
+                            }
+                        } else {
+                            floatingText = ""
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = floatingText.isNotBlank(),
+                        enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 },
+                        exit = fadeOut(tween(160)) + slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = safeBottom + 16.dp)
+                    ) {
+                        val toastFill = if (dark) CampusPalette.darkPopup else CampusPalette.lightCard
+                        val toastBorder = if (dark) CampusPalette.cardBorder(true) else CampusPalette.divider(false)
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .then(if (!dark) Modifier.campusShadow(CampusElevation.Content, 18.dp, strength = 0.8f) else Modifier)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(toastFill)
+                                .border(CampusSpacing.dividerThickness, toastBorder, RoundedCornerShape(18.dp))
+                                .campusClickable {
+                                    floatingText = ""
+                                    localError = ""
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            AuthStatusHint(floatingText, floatingIsError, accent)
+                        }
+                    }
                 }
             }
         }
