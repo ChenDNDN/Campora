@@ -1,3 +1,15 @@
+# 1.3.28 / 122（欢迎页竖线光标与打字震动、公告视觉样式恢复）
+
+- **欢迎页（`WelcomeAnimatedScreen.kt`）**：
+  - 恢复逐字打字触觉反馈（`rememberCampusTickFeedback()`），同时保留后台暂停与系统关闭动画时不播动画/不震动的保护；
+  - 将跳动圆点替换为拟真输入框竖线光标（`2.5dp × 28dp` 圆角细竖线，打字/删字过程中常亮，停顿等待时按 `530ms` 节拍利落亮灭闪烁，空行贴齐起始位置，后台暂停与关闭动画时常亮）。
+- **首页公告（`HomeNotices.kt`）**：
+  - 恢复 `1.3.26` 公告视觉样式：置顶公告恢复 `24dp` 圆角、语义柔光渐变、`0.75dp` 语义细边、浅色 `campusShadow`、图钉眉标胶囊与日期、4 行正文与语义色「展开全文」；普通公告恢复 `22dp` 圆角 `Surface`、浅色 `campusShadow`、`7dp` 语义圆点、`26dp` 关闭圆钮、3 行正文与 `scaleOut(0.97f)` 退场动画；
+  - 保留 `1.3.27` 的多条普通公告「还有 X 条公告 / 收起」内联折叠。
+- **验证**：本地 `:app:compileDebugKotlin` 编译通过；iQOO 13 真机视觉、闪烁光标与触觉反馈尚未实测（未验证）。
+
+---
+
 # 1.3.27 / 121（全局设计系统统一、认证/考试/空教室/作业修复及大文件拆分）
 
 - **统一设计系统与公共组件（`CampusPalette.kt` / `CampusDesignTokens.kt` / `CampusComponents.kt` / `SettingsCapsule.kt` / `CampusClock.kt`）**：
